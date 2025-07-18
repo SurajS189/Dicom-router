@@ -5,7 +5,7 @@
  */
 
 import { Patient } from "fhir/r4";
-import { PatientModel } from "../../../../../modelsManager/create.patient.model";
+import { PatientModel } from "../../../../../../modelsManager/create.patient.model";
 
 export function fhirToModelPatientCreation(data: Patient): PatientModel {
 

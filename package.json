@@ -2,11 +2,11 @@
   "name": "ixc-router",
   "type": "module",
   "version": "1.0.0",
-  "main": "app.ts",
+  "main": "index.ts",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "ts-node app.ts",
-    "dev": "nodemon app.ts",
+    "start": "node --loader ts-node/esm --experimental-specifier-resolution=node index.ts",
+    "dev": "nodemon index.ts",
     "dev-hl7": "node ./src/hl7Manager/server.js"
   },
   "keywords": [],

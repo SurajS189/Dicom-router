@@ -16,7 +16,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Now resolve JSON file path relative to current file
-const configPath = path.resolve(__dirname, '../../configurationManager/config.json');
+const configPath = path.resolve(__dirname, '../../../configurationManager/config.json');
 
 const senderConfigs = JSON.parse(await fs.readFile(configPath, 'utf-8'));
 
