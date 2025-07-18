@@ -20,24 +20,24 @@
   ],
   "name": [
     {
-      "text": "Arjun Mehta"
+      "text": "John A Doe"
     }
   ],
   "telecom": [
     {
       "system": "phone",
-      "value": "9876543210"
+      "value": "(555)123-4567"
     },
     {
       "system": "email",
-      "value": "arjun.mehta@example.com"
+      "value": "john.doe@example.com"
     }
   ],
   "gender": "male",
-  "birthDate": "1985-10-25",
+  "birthDate": "1980-01-01",
   "address": [
     {
-      "text": "221B Baker Street, Mumbai"
+      "text": "123 Main St, Metropolis, NY 10001"
     }
   ],
   "contact": [
@@ -45,7 +45,7 @@
       "telecom": [
         {
           "system": "phone",
-          "value": "9123456780"
+          "value": "(555)765-4321"
         }
       ],
       "relationship": [
