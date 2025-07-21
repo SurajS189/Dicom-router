@@ -94,8 +94,6 @@ async function sendHL7Response(hl7MessageString, host, port) {
         console.log(`Worker: Attempting to send application response to ${host}:${port}`);
         const ackResponse = await outbound.sendMessage(hl7MessageString);
         console.log('Worker: Application response ACK received from sender\'s listener after sending RSP^K22:');
-        console.log(ackResponse.toString());
-
     } catch (error) {
         console.error(`Worker: Error sending HL7 application response to ${host}:${port}:`, error.message);
     }
