@@ -10,7 +10,7 @@ const CR = String.fromCharCode(0x0d);  // Carriage Return
 
 // Sample HL7 QRY^A19 message (simplified)
 const hl7Message = [
-  'MSH|^~\\&|App|Fac|DestApp|DestFac|20250714||ADT^A04|1234|P|2.6',
+  'MSH|^~\\&|SENDER_QUERY_APP|SENDER_QUERY_FACILITY|DestApp|DestFac|20250714||ADT^A04|1234|P|2.6',
   'PID|1||12345^^^HOSPITAL^MR||Doe^John^A||19800101|M|||123 Main St^^Metropolis^NY^10001||(555)123-4567^NET^Internet^john.doe@example.com||||||123456789012',
   'NK1|1|Doe^Jane|SPO||(555)765-4321'
 ].join('\r');
