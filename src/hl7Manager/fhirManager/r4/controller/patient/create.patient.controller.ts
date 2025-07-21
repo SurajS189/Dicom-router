@@ -10,7 +10,7 @@ import { fhirToModelPatientCreation } from "../../utils/mapper/patient/fhirToMod
 export function createPatient(data: Patient) {
     console.log(`Fhir received data: \n`,JSON.stringify(data));
     const response = fhirToModelPatientCreation(data);
-    console.log(`\n Fhir parsed data: \n`,JSON.stringify(response));
+    console.log(`\n Fhir parsed data: \n`,response);
     return response;
    
 }
