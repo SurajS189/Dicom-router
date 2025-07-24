@@ -1,0 +1,57 @@
+/**
+ * @file  [patient.validator.ts]
+ * @description To validate the fhir json for patient resource.
+ * @author Quest-Global  
+ */
+
+import Ajv from 'ajv';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const metaSchema = JSON.parse(
+  fs.readFileSync(
+    path.resolve(__dirname, '../../../../../../../node_modules/ajv/dist/refs/json-schema-draft-06.json'),
+    'utf-8'
+  )
+);
+
+const fhirSchema = JSON.parse(
+  fs.readFileSync(
+    path.resolve(__dirname, '../../../../fhirschemas/fhir-r4.schema.json'),
+    'utf-8'
+  )
+);
+
+const jsonValidator = new Ajv({ strict: false });
+jsonValidator.addMetaSchema(metaSchema);
+jsonValidator.addSchema(fhirSchema, 'fhir.schema.json');
+
+const rawValidator = jsonValidator.getSchema('fhir.schema.json#/definitions/Patient');
+if (!rawValidator) {
+  throw new Error('Could not load Patient validator from schema.');
+}
+const validatePatient = rawValidator;
+
+export function validatePatientResource(patient: any): {
+  isValid: boolean;
+  message: string;
+} {
+  if (patient?.resourceType !== 'Patient') {
+    return {
+      isValid: false,
+      message: "Validation failed: resourceType must be 'Patient'."
+    };
+  }
+
+  const isValid = validatePatient(patient);
+  return {
+    isValid: Boolean(isValid),
+    message: isValid
+      ? 'Patient resource is valid.'
+      : 'Patient resource is invalid.',
+  };
+}

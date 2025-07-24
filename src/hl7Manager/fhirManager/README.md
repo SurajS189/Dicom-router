@@ -67,3 +67,13 @@
 }
 
 ```
+
+## FHIR SCHEMAS
+
+You can download fhir schemas from respective urls:
+
+#### 🔗 R4 Link: https://hl7.org/fhir/R4/downloads.html
+
+#### 🔗 R5 Link: https://hl7.org/fhir/R5/downloads.html
+
+Both these schemas are making use of json-schema-draft-06 which can be download from 'ajv' library.

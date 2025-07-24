@@ -12,5 +12,5 @@ export default createPatientRouter
     .post('/', (req: Request, res: Response) => {
         const data = req.body;
         const response = createPatientController.createPatient(data);
-        res.json(response);
+        res.status(response.statusCode).json(response.data);
     });

@@ -6,7 +6,7 @@
 
 import express from 'express';
 const app = express();
-const PORT = 3000;
+const PORT: number = parseInt(process.env.FHIR_PORT ?? '3000', 10) || 3000 ;
 
 import commonFhirRoutes from './routes/common.route';
 
@@ -24,7 +24,7 @@ export async function startFHIRServer(): Promise<void> {
   app.use('/fhir', commonFhirRoutes);
 
   app.listen(PORT, () => {
-    console.log(`Router Server listening on port ${PORT}`);
+    console.log(`FHIR Router Server listening on port ${PORT}`);
   });
 
 }
