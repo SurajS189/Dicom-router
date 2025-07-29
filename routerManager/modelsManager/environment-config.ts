@@ -1,0 +1,43 @@
+/**
+ * @file  [environment-config.ts]
+ * @description Defines global application environment variable type.
+ * @author Quest-Global
+ */
+
+export type EnvironmentConfig = {
+  HL7_PORT?: string;
+  FHIR_PORT?: string;
+  DATABASE_SCHEMA?: string;
+  ENVIRONMENT_RESOURCE_PATH?: string;
+  KNEX: {
+    ENVIRONMENT_APP_KNEX_RDS_CLIENT?: string;
+    ENVIRONMENT_APP_KNEX_AWS_VAULT_KEY?: string;
+    ENVIRONMENT_APP_KNEX_RDS_USER?: string;
+    ENVIRONMENT_APP_KNEX_RDS_PASSWORD?: string;
+    ENVIRONMENT_APP_KNEX_RDS_HOST?: string;
+    ENVIRONMENT_APP_KNEX_RDS_DB_NAME?: string;
+    ENVIRONMENT_APP_KNEX_RDS_SSL_ENABLED?: string;
+    ENVIRONMENT_APP_KNEX_ENABLE_LOGS?: string;
+  },
+  AWS: {
+    ENVIRONMENT_APP_AWS_VAULT_ENABLED?: string;
+    ENVIRONMENT_APP_AWS_VAULT_REGION?: string;
+  },
+  REDIS: {
+    ENVIRONMENT_APP_REDIS_AWS_VAULT_KEY?: string;
+    ENVIRONMENT_APP_RDS_PROXY_HOST?: string;
+    ENVIRONMENT_APP_RDS_MIN_CONNECTIONS?: string;
+    ENVIRONMENT_APP_RDS_MAX_CONNECTIONS?: string;
+    ENVIRONMENT_APP_RDS_ACQUIRE_CONNECTION_TIMEOUT?: string;
+    ENVIRONMENT_APP_REDIS_HOST?: string;
+    ENVIRONMENT_APP_REDIS_PORT?: string;
+    ENVIRONMENT_APP_REDIS_PASSWORD?: string;
+  },
+  S3: {
+    ENVIRONMENT_S3_LOGS_BUKET_NAME?: string;
+    ENVIRONMENT_S3_BUKET_REGION?: string;
+    ENVIRONMENT_S3_BUKET_NAME?: string;
+    ENVIRONMENT_S3_BUKET_ACCESS_KEY_ID?: string;
+    ENVIRONMENT_S3_BUKET_ACCESS_KEY?: string;
+  }
+}

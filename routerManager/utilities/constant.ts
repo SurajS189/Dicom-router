@@ -1,0 +1,76 @@
+/**
+ * @file  [constants.ts]
+ * @description Defines global application constants.
+ * @author Quest-Global
+ */
+
+export default {
+  TYPEOF_FUNCTION: 'function',
+  TIMESTAMP_PAD_LENGTH: 2,
+  PADDING_CHAR: '0',
+  ZERO: 0,
+  STRING_BASE: 10,
+  TOKEN_EXPIRATION: 28800000,
+  KNEX_CONFIG: {
+    KNEX_RDS_CLIENT: 'pg',
+    AWS_VAULT_ENABLED: 'Y',
+    KNEX_RDS_SSL_ENABLED: 'N',
+    RDS_MIN_CONNECTIONS: '0',
+    RDS_MAX_CONNECTIONS: '5',
+    RDS_ACQUIRE_CONNECTION_TIMEOUT: '60000',
+  },
+  HL7: {
+    PORT: '2575',
+    PROCESS_INTERVAL_MS: 1000,
+    EXIT_CODE: 0,
+    SERVER_EVENTS: {
+      CLOSE: 'close',
+      ERROR: 'error'
+    },
+    ACK_STATUS: {
+      APPLICATION_ACCEPT: 'AA',
+      APPLICATION_ERROR: 'AE',
+      APPLICATION_REJECT: 'AR',
+    },
+    MESSAGE_HEADER: {
+      HEADER: 'MSH',
+      VERSION: 'MSH.12',
+      SENDING_APP: 'MSH.3',
+      SENDING_FACILITY: 'MSH.4',
+      RECIEVING_APP: 'MSH.5',
+      RECIEVING_FACILITY: 'MSH.6',
+      MESSAGE_TYPE: 'MSH.9.1',
+      TRIGGER_EVENT: 'MSH.9.2',
+      CONTROL_ID: 'MSH.10',
+    },
+    ID_CONFIG: {
+      RANDOM_MAX: 100000,       // Generates numbers 0–99999
+      RANDOM_PAD_LENGTH: 5,     // Ensures 5 digits
+      LENGTH: 20                // Total length of the output string
+    },
+    V2_6: {
+      VERSION: '2.6',
+      QUERY: {
+        MESSAGE_TYPE: 'QBP',
+        EVENT: 'Q22',
+        PATIENT_ID: 'QPD.3.1',
+        ACK: 'QPD.2'
+      },
+      REGISTER_PATIENT: {
+        MESSAGE_TYPE: 'ADT',
+        TRIGGER_EVENT: 'A04',
+        FIRST_NAME: 'PID.5.1',
+        MIDDLE_NAME: 'PID.5.2',
+        LAST_NAME: 'PID.5.3',
+        EMAIL: 'PID.13.4',
+        ADDRESS: 'PID.11.1',
+        PHONE: 'PID.13.1',
+        GENDER: 'PID.8',
+        DOB: 'PID.7',
+        EMERGENCY_CONTACT_FIRST_NAME: 'NK1.2.1',
+        EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
+        AADHAAR: 'PID.19'
+      }
+    }
+  }
+};

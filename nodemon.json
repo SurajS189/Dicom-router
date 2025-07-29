@@ -1,0 +1,4 @@
+{
+  "watch": ["routerManager/*"],
+  "ignore": [".git", "node_modules"]
+}

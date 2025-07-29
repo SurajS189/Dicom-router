@@ -4,11 +4,13 @@
  * @author Quest-Global  
  */
 
-import { startFHIRServer } from "./src/hl7Manager/fhirManager/server";
-import { startHL7Server } from "./src/hl7Manager/hl72xManager/server";
+import './env';
+import { startFHIRServer } from "./routerManager/hl7Manager/fhirManager/server";
+import { startHL7Server } from "./routerManager/hl7Manager/hl72xManager/server";
 
 async function startAllServers(): Promise<void> {
     try {
+        console.log('Starting all servers');
         await startFHIRServer();
         await startHL7Server();
     } catch (e) {
