@@ -4,11 +4,12 @@
  * @author Quest-Global
  */
 
-import { EnvironmentConfig } from "../modelsManager/environment-config";
+import { EnvironmentConfig } from "../modelsManager/environment-config.model";
 
 const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
   HL7_PORT: process.env.HL7_PORT,
   FHIR_PORT: process.env.FHIR_PORT,
+  ORTHANC_MANAGER_PORT: process.env.ORTHANC_MANAGER_PORT,
   ENVIRONMENT_RESOURCE_PATH: process.env.ENVIRONMENT_RESOURCE_PATH,
   DATABASE_SCHEMA: process.env.ENVIRONMENT_APP_KNEX_DB_SCHEMA_NAME,
   KNEX: {
@@ -40,7 +41,9 @@ const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
     ENVIRONMENT_S3_BUKET_REGION: process.env.ENVIRONMENT_APP_AWS_VAULT_REGION,
     ENVIRONMENT_S3_BUKET_NAME: process.env.ENVIRONMENT_S3_BUKET_NAME,
     ENVIRONMENT_S3_BUKET_ACCESS_KEY_ID: process.env.ENVIRONMENT_S3_BUKET_ACCESS_KEY_ID,
-    ENVIRONMENT_S3_BUKET_ACCESS_KEY: process.env.ENVIRONMENT_S3_BUKET_ACCESS_KEY
+    ENVIRONMENT_S3_BUKET_ACCESS_KEY: process.env.ENVIRONMENT_S3_BUKET_ACCESS_KEY,
+    S3UPLOAD_RETRY_COUNT: process.env.S3UPLOAD_RETRY_COUNT,
+
   }
 });
 

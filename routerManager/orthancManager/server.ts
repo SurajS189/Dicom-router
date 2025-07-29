@@ -1,0 +1,33 @@
+/**
+ * @file  [server.ts]
+ * @description Index page to start the Orthanc Manager.
+ * @author Quest-Global  
+ */
+
+import express from 'express';
+import orthancImageHandlerRoutes from './ImageHandler/routes/index';
+import '../S3Manager/workers/stableSeries.worker'
+import '../S3Manager/workers/retryS3Upload.worker'
+import { ENVIRONMENT } from '../utilities';
+
+const app = express();
+const PORT = parseInt(ENVIRONMENT.ORTHANC_MANAGER_PORT ?? "3500", 10) || 3500;
+
+export async function startOrthancServer(): Promise<void> {
+
+  //middleware setup
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
+
+  //routes
+  app.get('/', (req: any, res: any) => {
+    res.send('Orthanc Manager Router Path.');
+  });
+
+  app.use('/orthanc-handler', orthancImageHandlerRoutes);
+
+  app.listen(PORT, () => {
+    console.log(`Orthanc Router Server listening on port ${PORT}`);
+  });
+
+}

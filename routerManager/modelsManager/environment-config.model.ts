@@ -7,6 +7,7 @@
 export type EnvironmentConfig = {
   HL7_PORT?: string;
   FHIR_PORT?: string;
+  ORTHANC_MANAGER_PORT?: string;
   DATABASE_SCHEMA?: string;
   ENVIRONMENT_RESOURCE_PATH?: string;
   KNEX: {
@@ -39,5 +40,6 @@ export type EnvironmentConfig = {
     ENVIRONMENT_S3_BUKET_NAME?: string;
     ENVIRONMENT_S3_BUKET_ACCESS_KEY_ID?: string;
     ENVIRONMENT_S3_BUKET_ACCESS_KEY?: string;
+    S3UPLOAD_RETRY_COUNT?: string;
   }
 }
