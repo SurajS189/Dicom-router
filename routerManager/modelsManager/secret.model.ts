@@ -1,5 +1,5 @@
 /**
- * @file  [secret.model.ts]
+ * @file  secret.model.ts
  * @description Defines the Secret type representing database credentials.
  * @author Quest-Global  
  */

@@ -1,5 +1,5 @@
 /**
- * @file  [environment-config.ts]
+ * @file  environment-config.ts
  * @description Defines global application environment variable type.
  * @author Quest-Global
  */

@@ -1,5 +1,5 @@
 /**
- * @file  [env.ts]
+ * @file  env.ts
  * @description Loads environment variables from a .env file into process.env.
  * @author Quest-Global  
  */

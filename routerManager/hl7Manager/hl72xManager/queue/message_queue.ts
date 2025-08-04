@@ -4,11 +4,11 @@
  * @author Quest-Global 
  */
 
-import { Message } from "node-hl7-client";
 import { CONSTANT } from "../../../utilities";
+import { MessageQueueItem } from "../../types/message-queue.model";
 
 class MessageQueue {
-    private queue: Message[];
+    private queue: MessageQueueItem[];
 
     constructor() {
         this.queue = [];
@@ -17,9 +17,9 @@ class MessageQueue {
 
     /**
      * Adds a message to the end of the queue.
-     * @param message - The message object to enqueue (e.g., parsed HL7 message).
+     * @param message - The MessageQueueItem object to enqueue (e.g., parsed HL7 message and response events).
      */
-    enqueue(message: Message): void {
+    enqueue(message: MessageQueueItem): void {
         this.queue.push(message);
         console.log(`HL7MessageQueue: Message enqueued. Current queue size: ${this.queue.length}`);
     }
@@ -28,10 +28,10 @@ class MessageQueue {
      * Removes and returns the message at the front of the queue.
      * @returns The message object, or undefined if the queue is empty.
      */
-    dequeue(): Message | undefined {
+    dequeue(): MessageQueueItem | undefined {
         if (this.isEmpty()) {
             console.log("HL7MessageQueue: Queue is empty, nothing to dequeue.");
-            return undefined;
+            return;
         }
         const message = this.queue.shift();
         console.log(`HL7MessageQueue: Message dequeued. Current queue size: ${this.queue.length}`);

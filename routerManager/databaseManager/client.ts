@@ -1,5 +1,5 @@
 /**
- * @file  [client.ts]
+ * @file  client.ts
  * @description Initializes and exports a configured Knex instance for database operations.
  * @author Quest-Global  
  */

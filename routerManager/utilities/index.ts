@@ -1,5 +1,5 @@
 /**
- * @file  [index.ts]
+ * @file  index.ts
  * @description Index file to export all utilities.
  * @author Quest-Global
  */

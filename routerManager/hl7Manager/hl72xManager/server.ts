@@ -30,11 +30,9 @@ export async function startHL7Server(): Promise<void> {
                         console.log('Basic MSH validation failed. Please check required fields.');
                         await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
                     } else {
-                        messageQueue.enqueue(parsedMessage);
-                        console.log('Message enqueued for prossesing.')
-                        await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ACCEPT);
+                        messageQueue.enqueue({ message: parsedMessage, response_events: res });
+                        console.log('Message enqueued for prossesing.');
                     }
-
                 } catch (error: any) {
                     console.log(`Internal processing failed: ${String(error.message).substring(0, 100)}...`);
                     await res.sendResponse("AE");

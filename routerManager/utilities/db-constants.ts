@@ -1,6 +1,6 @@
 
 /**
- * @file  [db-constants.ts]
+ * @file  db-constants.ts
  * @description Centralized mapping of logical table identifiers to actual database table names.
  * @author Quest-Global
  */

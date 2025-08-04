@@ -1,5 +1,5 @@
 /**
- * @file  [index.ts]
+ * @file  index.ts
  * @description Index page to start all the servers.
  * @author Quest-Global  
  */

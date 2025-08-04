@@ -1,5 +1,5 @@
 /**
- * @file  [secrets.ts]
+ * @file  secrets.ts
  * @description Fetches secrets from AWS Secrets Manager.
  * @author Quest-Global
  */

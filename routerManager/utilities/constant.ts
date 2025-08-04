@@ -1,5 +1,5 @@
 /**
- * @file  [constants.ts]
+ * @file  constants.ts
  * @description Defines global application constants.
  * @author Quest-Global
  */
@@ -70,6 +70,29 @@ export default {
         EMERGENCY_CONTACT_FIRST_NAME: 'NK1.2.1',
         EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
         AADHAAR: 'PID.19'
+      },
+      QUERY_REPORT: {
+        MESSAGE_TYPE: 'QBP',
+        TRIGGER_EVENT: 'Q11',
+        QUERY: 'QPD',
+        QUERY_NAME: 'QPD.1',
+        QUERY_TAG: 'QPD.2',
+        PATIENT_ID: 'QPD.3.1',
+        RESPONSE: {
+          MESSAGE_TYPE: 'RSP',
+          TRIGGER_EVENT: 'K11',
+        }
+      },
+      QUERY_REPORT_LEGACY: {
+        MESSAGE_TYPE: 'QRY',
+        TRIGGER_EVENT: 'R02',
+        QUERY: 'QRD',
+        PATIENT_ID: 'QRD.8.1',
+        DEPARTMENT_DATA_CODE: 'QRD.10',
+        RESPONSE: {
+          MESSAGE_TYPE: 'ORF',
+          TRIGGER_EVENT: 'R04',
+        }
       }
     }
   }

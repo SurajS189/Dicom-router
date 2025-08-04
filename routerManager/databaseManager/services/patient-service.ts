@@ -1,5 +1,5 @@
 /**
- * @file  [patient-service.ts]
+ * @file  patient-service.ts
  * @description Provides methods to interact with the patient table in the database.
  * @author Quest-Global  
  */

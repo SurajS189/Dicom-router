@@ -1,5 +1,5 @@
 /**
- * @file  [index.ts]
+ * @file  index.ts
  * @description Grouping the routes for all Patient related apis.
  * @author Quest-Global  
  */

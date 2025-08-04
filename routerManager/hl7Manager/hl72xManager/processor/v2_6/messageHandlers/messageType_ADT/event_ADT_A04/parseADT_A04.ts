@@ -4,8 +4,8 @@
  * @author Quest-Global 
  */
 
-import { CONSTANT } from "../../../../../../utilities";
-import { getHl7Element } from "../../../../utils";
+import { CONSTANT } from "../../../../../../../utilities";
+import { getHl7Element } from "../../../../../utils";
 import { Message } from "node-hl7-client";
 
 const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;

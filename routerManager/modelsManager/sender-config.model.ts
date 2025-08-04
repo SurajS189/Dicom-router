@@ -1,5 +1,5 @@
 /**
- * @file  [sender-config.model.ts]
+ * @file  sender-config.model.ts
  * @description Defines the sender configuration.
  * @author Quest-Global  
  */
