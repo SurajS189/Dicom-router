@@ -1,5 +1,5 @@
 /**
- * @file  [message-queue.model.ts]
+ * @file  message-queue.model.ts
  * @description Basic model for message queue item.
  * @author Quest-Global  
  */

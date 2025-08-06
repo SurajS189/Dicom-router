@@ -1,5 +1,5 @@
 /**
- * @file  [getById.patient.controller.ts]
+ * @file  getById.patient.controller.ts
  * @description The controller file for getting patient by id
  * @author Quest-Global  
  */

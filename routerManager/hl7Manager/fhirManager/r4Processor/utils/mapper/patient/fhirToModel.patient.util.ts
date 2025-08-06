@@ -1,5 +1,5 @@
 /**
- * @file  [getById.patient.route.ts]
+ * @file  fhirToModel.patient.util.ts
  * @description To parse the FHIR Json to model.
  * @author Quest-Global  
  */

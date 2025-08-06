@@ -1,15 +1,15 @@
 /**
- * @file  [server.ts]
+ * @file  server.ts
  * @description Index page to start the Fhir Server.
  * @author Quest-Global  
  */
 
 import express from 'express';
 import commonFhirRoutes from './routes/common.route';
-import { ENVIRONMENT } from '../../utilities';
+import { CONSTANT, ENVIRONMENT } from '../../utilities';
 
 const app = express();
-const PORT: number = parseInt(ENVIRONMENT.FHIR_PORT ?? '3000', 10) || 3000 ;
+const PORT: number = parseInt(ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT, CONSTANT.STRING_BASE) || Number(CONSTANT.FHIR.PORT);
 
 export async function startFHIRServer(): Promise<void> {
 

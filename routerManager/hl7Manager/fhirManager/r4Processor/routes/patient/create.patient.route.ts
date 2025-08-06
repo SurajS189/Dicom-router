@@ -1,5 +1,5 @@
 /**
- * @file  [create.patient.route.ts]
+ * @file  create.patient.route.ts
  * @description The router for the create patient
  * @author Quest-Global  
  */

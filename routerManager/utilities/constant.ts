@@ -19,6 +19,10 @@ export default {
     RDS_MAX_CONNECTIONS: '5',
     RDS_ACQUIRE_CONNECTION_TIMEOUT: '60000',
   },
+  STATUS_CODE: {
+    SUCCESS: 200,
+    BAD_REQUEST: 400
+  },
   HL7: {
     PORT: '2575',
     PROCESS_INTERVAL_MS: 1000,
@@ -95,5 +99,10 @@ export default {
         }
       }
     }
+  },
+  FHIR: {
+    PORT: '3000',
+    PATIENT_RESOURCE_TYPE: 'Patient',
+    DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport'
   }
 };

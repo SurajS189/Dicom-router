@@ -1,5 +1,5 @@
 /**
- * @file  [patient.validator.ts]
+ * @file  patient.validator.ts
  * @description To validate the fhir json for patient resource.
  * @author Quest-Global  
  */
@@ -8,6 +8,7 @@ import Ajv from 'ajv';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { CONSTANT } from '../../../../../../utilities';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,10 +41,10 @@ export function validatePatientResource(patient: any): {
   isValid: boolean;
   message: string;
 } {
-  if (patient?.resourceType !== 'Patient') {
+  if (patient?.resourceType !== CONSTANT.FHIR.PATIENT_RESOURCE_TYPE) {
     return {
       isValid: false,
-      message: "Validation failed: resourceType must be 'Patient'."
+      message: `Validation failed: resourceType must be ${CONSTANT.FHIR.PATIENT_RESOURCE_TYPE}.`
     };
   }
 

@@ -1,5 +1,5 @@
 /**
- * @file  [getById.patient.route.ts]
+ * @file  getById.patient.route.ts
  * @description The router for the get patient by id.
  * @author Quest-Global  
  */

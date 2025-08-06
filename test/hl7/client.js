@@ -8,7 +8,7 @@ const SB = String.fromCharCode(0x0b);  // Start Block
 const EB = String.fromCharCode(0x1c);  // End Block
 const CR = String.fromCharCode(0x0d);  // Carriage Return
 
-// Sample HL7 QRY^A19 message
+// Sample HL7 ADT^A04 message
 // const hl7Message = [
 //   'MSH|^~\\&|SENDER_QUERY_APP|SENDER_QUERY_FACILITY|DestApp|DestFac|20250714||ADT^A04|1234|P|2.6',
 //   'PID|1||12345^^^HOSPITAL^MR||Doe^John^A||19800101|M|||123 Main St^^Metropolis^NY^10001||(555)123-4567^NET^Internet^john.doe@example.com||||||123456789012',
