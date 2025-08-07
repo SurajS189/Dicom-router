@@ -114,5 +114,4 @@ setInterval(processNextMessage, CONSTANT.HL7.PROCESS_INTERVAL_MS);
 
 process.on('SIGINT', () => {
   console.log('Worker: Shutting down gracefully...');
-  process.exit(CONSTANT.HL7.EXIT_CODE);
 });

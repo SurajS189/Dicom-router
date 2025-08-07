@@ -55,7 +55,6 @@ export async function startHL7Server(): Promise<void> {
         process.on('SIGINT', async () => {
             console.log('SIGINT received, closing HL7 server...');
             await inboundListener.close();
-            process.exit(0);
         });
     } catch (err) {
         console.log('Fatal error:', err);
