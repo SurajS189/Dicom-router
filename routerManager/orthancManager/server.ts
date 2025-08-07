@@ -6,8 +6,10 @@
 
 import express from 'express';
 import orthancImageHandlerRoutes from './ImageHandler/routes/index';
+import orthancMWLManagerRoutes from './MWLManager/routes/index'
 import '../S3Manager/workers/stableSeries.worker'
 import '../S3Manager/workers/retryS3Upload.worker'
+import './OrthancStarterStop/starterStoper'
 import { ENVIRONMENT } from '../utilities';
 
 const app = express();
@@ -25,6 +27,9 @@ export async function startOrthancServer(): Promise<void> {
   });
 
   app.use('/orthanc-handler', orthancImageHandlerRoutes);
+
+  // For the purpose of testing controllers.
+  app.use('/orthanc-mwl', orthancMWLManagerRoutes);
 
   app.listen(PORT, () => {
     console.log(`Orthanc Router Server listening on port ${PORT}`);

@@ -9,6 +9,10 @@ export type EnvironmentConfig = {
   FHIR_PORT?: string;
   ORTHANC_MANAGER_PORT?: string;
   DATABASE_SCHEMA?: string;
+  ORTHANC_STATUS_URL?: string;
+  ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: string;
+  ORTHANC_START_COMMAND_PATH?: string;
+  ORTHANC_WORKLIST_PATH?: string;
   ENVIRONMENT_RESOURCE_PATH?: string;
   KNEX: {
     ENVIRONMENT_APP_KNEX_RDS_CLIENT?: string;
