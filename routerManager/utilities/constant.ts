@@ -119,5 +119,8 @@ export default {
     PORT: '3000',
     PATIENT_RESOURCE_TYPE: 'Patient',
     DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport'
+  },
+  ORTHANC: {
+    EXPORT_FOLDER: 'OrthancSeriesExports'
   }
 };

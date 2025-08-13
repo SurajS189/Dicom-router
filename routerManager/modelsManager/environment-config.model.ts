@@ -8,13 +8,14 @@ export type EnvironmentConfig = {
   HL7_PORT?: string;
   FHIR_PORT?: string;
   ORTHANC_MANAGER_PORT?: string;
+  NODE_ENV?: string;
+  ENVIRONMENT_NODE_ENV?: string;
   DATABASE_SCHEMA?: string;
   ORTHANC_STATUS_URL?: string;
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: string;
   ORTHANC_START_COMMAND_PATH?: string;
   ORTHANC_WORKLIST_PATH?: string;
   ENVIRONMENT_RESOURCE_PATH?: string;
-  NODE_ENV?: string;
   ENVIRONMENT_LABEL?: string;
   ENVIRONMENT_CHANNEL?: string;
   KNEX: {

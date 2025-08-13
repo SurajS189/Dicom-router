@@ -8,6 +8,8 @@ import path from "path";
 import fsPromises from "fs/promises";
 import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
 import retryS3UploadQueue from "../queue/retryS3Upload.queue";
+import { CONSTANT, S3Service } from "../../utilities";
+import { ENVIRONMENT } from "../../configurationManager";
 
 function extractTimestampFromFilename(filename: string, seriesId: string): number {
     const regex = new RegExp(`^${seriesId}_(\\d{8}_\\d{6})\\.zip$`);
@@ -51,14 +53,38 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         const latestZip = matchingZips[0];
         const latestZipPath = path.join(seriesFolderPath, latestZip.name);
 
-        // Needs to handle for s3 handle.
-        console.log("Needs to handle s3",latestZipPath);
+        const marker = CONSTANT.ORTHANC.EXPORT_FOLDER + path.sep;
+        const index = seriesFolderPath.indexOf(marker);
+
+        if (index === -1) {
+            throw new Error(`Path marker "${marker}" not found in: ${seriesFolderPath}`);
+        }
+
+        const folderName = seriesFolderPath.slice(index + marker.length);
+        const fileName = latestZip.name;
+        const arrayBuffer = await fsPromises.readFile(latestZipPath);
+
+        const uploadDCMFile = {
+            name: fileName,
+            data: arrayBuffer,
+        };
+
+        if (!ENVIRONMENT.ENVIRONMENT_NODE_ENV) {
+            throw new Error("Missing ENVIRONMENT_NODE_ENV");
+        }
+
+        if (!uploadDCMFile.name || !uploadDCMFile.data || !uploadDCMFile.data.length) {
+            throw new Error("Invalid file for upload");
+        }
+
+        const uploadKey = `${ENVIRONMENT.ENVIRONMENT_NODE_ENV}/DICOM/study/${folderName}/series`;
+
+        await S3Service.uploadFile(uploadDCMFile, uploadKey);
 
         // Delete entire folder including all ZIPs
         await fsPromises.rm(seriesFolderPath, { recursive: true, force: true })
             .then(() => console.log(`Deleted folder: ${seriesFolderPath}`))
             .catch(err => console.warn(`Failed to delete folder: ${seriesFolderPath}`, err));
-
 
     } catch (error) {
         const remainingRetries = retries ?? 0;
