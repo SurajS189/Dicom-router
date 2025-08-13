@@ -4,9 +4,9 @@
  * @author Quest-Global  
  */
 
+import { ENVIRONMENT } from "../../configurationManager";
 import { imagePushHandler } from "../processors/imagePushHandler.processor";
 import stableSeriesQueue from "../queue/stableSeries.queue";
-import { ENVIRONMENT } from "../../utilities";
 
 const retryCount = parseInt(ENVIRONMENT.S3.S3UPLOAD_RETRY_COUNT ?? "2", 10) || 2;
 let isProcessing = false;

@@ -8,7 +8,7 @@ import os from 'os';
 import axios from 'axios';
 import { exec, spawn } from 'child_process';
 import path from 'path';
-import { ENVIRONMENT } from '../../utilities';
+import { ENVIRONMENT } from '../../configurationManager';
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL || "http://localhost:8042/system";
 const defaultOrthancPath = path.join(os.homedir(), 'work', 'Orthanc', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');

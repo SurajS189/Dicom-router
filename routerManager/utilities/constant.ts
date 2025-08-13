@@ -11,6 +11,7 @@ export default {
   ZERO: 0,
   STRING_BASE: 10,
   TOKEN_EXPIRATION: 28800000,
+  LOGGER_NAME: 'GRAY LOG',
   KNEX_CONFIG: {
     KNEX_RDS_CLIENT: 'pg',
     AWS_VAULT_ENABLED: 'Y',
@@ -22,6 +23,20 @@ export default {
   STATUS_CODE: {
     SUCCESS: 200,
     BAD_REQUEST: 400
+  },
+  GRAY_LOG2_DEBUG_LEVEL: {
+    WARNING: 'warning',
+    NOTICE: 'notice',
+    INFO: 'info',
+    DEBUG: 'debug',
+  },
+  ENV: {
+    LOCAL_ENV: 'local',
+    TEST_ENV: 'test',
+    CLOUD_ENV: 'deploy',
+    PROD_ENV: 'production',
+    DEFAULT_ENV: 'default',
+    PRD: 'prd',
   },
   HL7: {
     PORT: '2575',

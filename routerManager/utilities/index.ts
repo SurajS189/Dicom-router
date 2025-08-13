@@ -5,13 +5,13 @@
  */
 
 import CONSTANT from './constant';
-import ENVIRONMENT from '../configurationManager/environment';
 import { getDBSecret } from './secrets-client';
 import { TABLES } from './db-constants';
+import loggerService from './logger-service';
 
 export {
   CONSTANT,
-  ENVIRONMENT,
   getDBSecret,
-  TABLES
+  TABLES,
+  loggerService
 };

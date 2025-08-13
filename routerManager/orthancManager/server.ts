@@ -7,10 +7,10 @@
 import express from 'express';
 import orthancImageHandlerRoutes from './ImageHandler/routes/index';
 import orthancMWLManagerRoutes from './MWLManager/routes/index'
-import '../S3Manager/workers/stableSeries.worker'
-import '../S3Manager/workers/retryS3Upload.worker'
+import '../S3Manager/workers/stableSeries.worker';
+import '../S3Manager/workers/retryS3Upload.worker';
 import './OrthancStarterStop/starterStoper'
-import { ENVIRONMENT } from '../utilities';
+import { ENVIRONMENT } from '../configurationManager';
 
 const app = express();
 const PORT = parseInt(ENVIRONMENT.ORTHANC_MANAGER_PORT ?? "3500", 10) || 3500;

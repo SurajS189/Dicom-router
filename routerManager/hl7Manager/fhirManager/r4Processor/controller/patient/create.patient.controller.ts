@@ -11,18 +11,22 @@ import { validatePatientResource } from "../../utils/validator/patient/patient.v
 import { CONSTANT } from "../../../../../utilities";
 
 const STATUS_CODE = CONSTANT.STATUS_CODE;
+import { loggerService } from "../../../../../utilities";
+import { fileURLToPath } from "url";
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
 
 export async function createPatient(data: Patient) {
-    console.log(`Fhir received data: \n`, JSON.stringify(data));
+    logger.info(`Fhir received data: \n`, JSON.stringify(data));
 
     const validationResult = validatePatientResource(data);
     if (!validationResult.isValid) {
-        console.error('FHIR Patient validation failed:', validationResult.message);
+        logger.error('FHIR Patient validation failed:', validationResult.message);
         return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
     }
 
     const response = fhirToModelPatientCreation(data);
     const patient = await PatientService.create(response, '*');
-    console.log(`\n Fhir parsed data: \n`, patient);
+    logger.info(`\n Fhir parsed data: \n`, patient);
     return { statusCode: STATUS_CODE.SUCCESS, data: response };
 }

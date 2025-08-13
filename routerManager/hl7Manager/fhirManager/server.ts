@@ -6,7 +6,12 @@
 
 import express from 'express';
 import commonFhirRoutes from './routes/common.route';
-import { CONSTANT, ENVIRONMENT } from '../../utilities';
+import { ENVIRONMENT } from '../../configurationManager';
+import { CONSTANT } from '../../utilities';
+import { loggerService } from '../../utilities';
+import { fileURLToPath } from 'url';
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
 
 const app = express();
 const PORT: number = parseInt(ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT, CONSTANT.STRING_BASE) || Number(CONSTANT.FHIR.PORT);
@@ -25,7 +30,7 @@ export async function startFHIRServer(): Promise<void> {
   app.use('/fhir', commonFhirRoutes);
 
   app.listen(PORT, () => {
-    console.log(`FHIR Router Server listening on port ${PORT}`);
+    logger.info(`FHIR Router Server listening on port ${PORT}`);
   });
 
 }
