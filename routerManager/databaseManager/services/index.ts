@@ -5,7 +5,9 @@
  */
 
 import PatientService from './patient-service';
+import PatientVisitService from './patient-visit-service';
 
 export {
-  PatientService
+  PatientService,
+  PatientVisitService
 };

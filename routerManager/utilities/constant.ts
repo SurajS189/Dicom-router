@@ -88,7 +88,8 @@ export default {
         DOB: 'PID.7',
         EMERGENCY_CONTACT_FIRST_NAME: 'NK1.2.1',
         EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
-        AADHAAR: 'PID.19'
+        AADHAAR: 'PID.19',
+        ID: 'PID.2'
       },
       QUERY_REPORT: {
         MESSAGE_TYPE: 'QBP',
@@ -112,6 +113,13 @@ export default {
           MESSAGE_TYPE: 'ORF',
           TRIGGER_EVENT: 'R04',
         }
+      },
+      ADMIT_VISIT: {
+        MESSAGE_TYPE: 'ADT',
+        TRIGGER_EVENT: 'A01',
+        PATIENT_CLASS: 'PV1.2',
+        ACCOUNT_STATUS: 'PV1.41',
+        ADMIT_DATE: 'PV1.44'
       }
     }
   },

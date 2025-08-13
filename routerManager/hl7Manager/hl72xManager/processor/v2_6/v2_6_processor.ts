@@ -13,6 +13,7 @@ import { createRSPK11Response } from "./responseHandlers/response_RSP/event_RSP_
 import { handleQBP_Q11 } from "./messageHandlers/messageType_QBP/event_QBP_Q11/handleQBP_Q11";
 import { handleQRY_R02 } from "./messageHandlers/messageType_QRY/event_QRY_R02/handleQRY_R02";
 import { createORFR04Response } from "./responseHandlers/response_ORF/event_ORF_R04/createORF_RO4";
+import { handleADT_A01 } from "./messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01";
 import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
@@ -81,6 +82,11 @@ export class V2_6_Processor extends BaseHL7Processor {
                 const patientDataQRY = await handleQRY_R02(parsedMessage);
                 logger.info('v2.6_Processor: Received HL7 QRY^R02 message, parsed patient:', patientDataQRY);
                 return createORFR04Response(parsedMessage);
+
+            case `${V2_6.ADMIT_VISIT.MESSAGE_TYPE}^${V2_6.ADMIT_VISIT.TRIGGER_EVENT}`:
+                const visitDataADT = await handleADT_A01(parsedMessage);
+                console.log('v2.6_Processor: Received HL7 ADT^A01 message, parsed patient:', visitDataADT);
+                return null;
 
             default:
                 logger.info(`v2.6_Processor: Message type ${messageType}^${triggerEvent} not specifically handled for response generation.`);

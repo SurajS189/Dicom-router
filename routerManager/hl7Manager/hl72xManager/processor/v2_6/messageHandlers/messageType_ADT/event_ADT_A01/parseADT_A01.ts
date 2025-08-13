@@ -1,0 +1,23 @@
+/**
+ * @file parseADT_A01.ts
+ * @description Parses HL7 ADT^A01 message and extracts visit data object.
+ * @author Quest-Global 
+ */
+
+import { CONSTANT } from "../../../../../../../utilities";
+import { getHl7DateElement, getHl7Element } from "../../../../../utils";
+import { Message } from "node-hl7-client";
+
+const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
+const VISIT = CONSTANT.HL7.V2_6.ADMIT_VISIT;
+
+/**
+ * Parses HL7 ADT^A01 message and extracts visit data object.
+ */
+export function parseADT_A01(message: Message, patient_id: string = '') {
+    return {
+        visit_status: getHl7Element(message, VISIT.ACCOUNT_STATUS),
+        visit_date: getHl7DateElement(message, VISIT.ADMIT_DATE),
+        patient_id: patient_id != '' ? patient_id : getHl7Element(message, PATIENT.ID)
+    };
+}
