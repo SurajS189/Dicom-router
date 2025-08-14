@@ -1,4 +1,4 @@
-# ixc-router
+# ixc-dicom-router-app
 
 `ixc-router` is a healthcare message router designed to handle HL7 and FHIR messages. It listens for incoming messages, processes and stores relevant data in a database, and manages outgoing messages by fetching required information from the database.
 
