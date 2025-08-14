@@ -12,6 +12,11 @@ export default {
   STRING_BASE: 10,
   TOKEN_EXPIRATION: 28800000,
   LOGGER_NAME: 'GRAY LOG',
+  EXAM_STATUS:{
+   NOT_STARTED: 'notStarted',
+   SCHEDULED: 'Scheduled',
+   COMPLETED: 'Completed'
+  },
   KNEX_CONFIG: {
     KNEX_RDS_CLIENT: 'pg',
     AWS_VAULT_ENABLED: 'Y',

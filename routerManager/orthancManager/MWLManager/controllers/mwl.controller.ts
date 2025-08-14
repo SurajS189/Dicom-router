@@ -10,12 +10,18 @@ import fs from 'fs/promises';
 import { fileURLToPath } from 'url';
 import { execSaveFile } from '../utils/execSaveFile.util';
 import ENVIRONMENT from '../../../configurationManager/environment';
+import worklistService from '../../../databaseManager/services/worklist-service';
+import { CONSTANT } from '../../../utilities';
+import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
+
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const binDir = path.resolve(__dirname, '../bin');
 const command = path.resolve(binDir, 'dump2dcm-macos');
+
+const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || "./output";
 
 function formatTag(tag: string): string {
   return `(${tag.slice(0, 4)},${tag.slice(4, 8)})`;
@@ -106,26 +112,31 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
 export async function convertAndSaveDicomToTxt(
   dataset: DicomJsonDataset,
   filename: string,
-  folderPath: string = './output'
+  folderPath: string = workListFolderPath
 ): Promise<void> {
   const lines = await convertJsonToTxt(dataset);
   const content = lines.join('\n');
 
   const timestamp = Date.now().toString();
 
-  filename = filename || timestamp;
-  const fullPath = path.join(folderPath, filename.endsWith('.txt') ? filename : `${filename}.txt`);
+  const fileNameToSave = filename || timestamp;
+  const fullPath = path.join(folderPath, `${fileNameToSave}.txt`);
 
-    await fs.mkdir(folderPath, { recursive: true });
-    try {
-      await fs.writeFile(fullPath, content, 'utf-8');
-      const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH ||  "./output";
-      await convertTxtToWL(fullPath, workListFolderPath)
-      console.log(`File saved to: ${fullPath}`);
-    } catch (err) {
-      console.error('Error writing file via execSaveFile:', err);
-      throw err;
-    }
+  await fs.mkdir(folderPath, { recursive: true });
+  try {
+    await fs.writeFile(fullPath, content, 'utf-8');
+    await convertTxtToWL(fullPath, workListFolderPath);
+    console.log(`File saved to: ${fullPath}`);
+  } catch (err) {
+    console.error('Error writing file via execSaveFile:', err);
+    throw err;
+  }
+
+  try {
+    await worklistService.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
+  } catch (error) {
+    console.error(`Error updating status in DB for worklist id: ${filename}`, error);
+  }
 }
 
 export async function convertTxtToWL(inputFilePath: string, outputFolder: string): Promise<string> {
@@ -137,4 +148,11 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
   const outputPath = path.join(outputFolder, fileName);
   await execSaveFile(command, [inputFilePath, outputPath]); // instead of command, use "dump2dcm" if dcmtk installed in system.
   return outputPath;
+}
+
+
+export async function convertJsonToDicomJson(jsonData: any, name: string): Promise<void> {
+  const dicomJson = mapJsonToDicomJson(jsonData);
+  const resp = await convertAndSaveDicomToTxt(dicomJson, name);
+  return resp;
 }

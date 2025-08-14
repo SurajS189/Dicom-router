@@ -10,6 +10,7 @@ import orthancMWLManagerRoutes from './MWLManager/routes/index'
 import '../S3Manager/workers/stableSeries.worker';
 import '../S3Manager/workers/retryS3Upload.worker';
 import './OrthancStarterStop/starterStoper'
+import './MWLManager/workers/retriveWorklistData.worker'
 import { ENVIRONMENT } from '../configurationManager';
 
 const app = express();

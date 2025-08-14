@@ -4,9 +4,9 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../configurationManager/index.js';
-import { TABLES } from '../../utilities/index.js';
-import knex from '../client.js';
+import { ENVIRONMENT } from '../../configurationManager';
+import { TABLES } from '../../utilities';
+import knex from '../client';
 
 class PatientVisitService {
     async create(data: any, returnFields = '*') {
