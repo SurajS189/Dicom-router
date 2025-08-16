@@ -4,23 +4,26 @@
  * @author Quest-Global  
  */
 
-import { CONSTANT } from "../../../../../utilities";
+import { CONSTANT, loggerService } from "../../../../../utilities";
 import { getPDFData } from "../../utils/mapper/diagnosticreport/generatePdf.util";
 import { modelToFhirGetDiagnosticReport } from "../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util";
+import { fileURLToPath } from 'url';
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
 
 const STATUS_CODE = CONSTANT.STATUS_CODE;
 
 export function getDiagnosticReport(id: string) {
-    console.log(`Fhir received data: id: ${id}\n`);
+    logger.info(`Fhir received data: id: ${id}\n`);
 
     if (!id || id === '0') {
-        console.error('FHIR Patient validation failed: id should have a valid non-zero value.');
+        logger.error('FHIR Patient validation failed: id should have a valid non-zero value.');
         return { statusCode: STATUS_CODE.BAD_REQUEST, data: 'Report id is invalid.' };
     }
 
     // TODO: change to get pdf data from s3 rather than local.
     const pdfData = getPDFData(id, '../../../../../../../test/reports/sample_report.pdf');
     const response = modelToFhirGetDiagnosticReport(pdfData);
-    console.log(`\n Fhir parsed response: \n`, response);
+    logger.info(`\n Fhir parsed response: \n`, response);
     return { statusCode: STATUS_CODE.SUCCESS, data: response };
 }
