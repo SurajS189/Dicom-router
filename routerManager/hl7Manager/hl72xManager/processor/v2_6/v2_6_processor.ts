@@ -15,6 +15,7 @@ import { handleQRY_R02 } from "./messageHandlers/messageType_QRY/event_QRY_R02/h
 import { createORFR04Response } from "./responseHandlers/response_ORF/event_ORF_R04/createORF_RO4";
 import { handleADT_A01 } from "./messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01";
 import { fileURLToPath } from "url";
+import { handleORM_O01 } from "./messageHandlers/messageType_ORM/event_ORM_O01/handleORM_O01";
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
@@ -85,7 +86,12 @@ export class V2_6_Processor extends BaseHL7Processor {
 
             case `${V2_6.ADMIT_VISIT.MESSAGE_TYPE}^${V2_6.ADMIT_VISIT.TRIGGER_EVENT}`:
                 const visitDataADT = await handleADT_A01(parsedMessage);
-                console.log('v2.6_Processor: Received HL7 ADT^A01 message, parsed patient:', visitDataADT);
+                logger.info('v2.6_Processor: Received HL7 ADT^A01 message, parsed visit:', visitDataADT);
+                return null;
+
+            case `${V2_6.ORDER_CREATE.MESSAGE_TYPE}^${V2_6.ORDER_CREATE.TRIGGER_EVENT}`:
+                const orderData = await handleORM_O01(parsedMessage);
+                logger.info('v2.6_Processor: Received HL7 ORM^O01 message, parsed order:', orderData);
                 return null;
 
             default:

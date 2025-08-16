@@ -1,35 +1,117 @@
 # ixc-dicom-router-app
 
-`ixc-router` is a healthcare message router designed to handle HL7 and FHIR messages. It listens for incoming messages, processes and stores relevant data in a database, and manages outgoing messages by fetching required information from the database.
+`ixc-dicom-router-app` is a Node.js-based integration service designed to handle healthcare data communication. It supports:
 
-This project simplifies integration between healthcare systems by providing reliable parsing, validation, and routing for both HL7 and FHIR messaging standards.
+- HL7 message ingestion and processing
+- FHIR resource management
+- Orthanc PACS integration for DICOM modality pushes
+- Centralized logging with Winston and Graylog
+- Database logging and audit trails
+
+> Built to streamline interoperability between hospital systems, EMRs, imaging modalities, and backend services.
+
+## Table of Contents
+
+- [Features](#features)
+- [Architecture Overview](#architecture-overview)
+- [Prerequisites](#Prerequisites)
+- [Installation](#Installation)
+- [Configuration](#configuration)
+- [Usage](#usage)
+- [HL7 Message Handler](#hl7-message-handler)
+- [FHIR Message Handler](#fhir-message-handler)
+- [Orthanc Integration](#orthanc-integration)
+- [Logging](#logging)
+- [Troubleshooting](#troubleshooting)
+- [License](#License)
 
 ## Features
 
-- Robust HL7 message handling (versions 2.x)
-- Support for FHIR resource processing
+- Robust HL7 message handling (version 2.6)
+- Support for FHIR resource processing (version r4)
 - Persistent storage of message data for audit and processing
-- Configurable routing and processing pipelines
+- Orthanc integration for DICOM modality push events
+- Centralized logging to Graylog for production
+- Console logging with formatting in local development
+- Environment-based configuration
+
+## Architecture Overview
+
+This application manages the flow of orders, DICOM images, and reports between external systems (HIS/RIS), imaging devices, Orthanc, and S3 storage.
+
+```text
+         ┌──────────────┐
+         │  HIS / RIS   │
+         └────┬──▲──────┘
+              │  │
+    (1. HL7/FHIR Orders)
+              │  │
+              ▼  │
+     ┌────────────────────┐
+     │  IXC-DICOM-ROUTER  │
+     │  (Integration Core)│
+     └────┬────┬───────▲──┘
+          │    │       │
+          │    │       │ (6. HL7/FHIR Report Delivery)
+          │    │       │
+          │    ▼       │
+ (2. MWL) │         [S3 Storage]
+          │             ▲
+          ▼             │
+     ┌────────┐         │
+     │Modality│─────────┘
+     └──┬──▲──┘
+        │  │
+(3. Scan)  │
+        │  │
+        ▼  │
+    ┌──────────┐
+    │ Orthanc  │
+    └────┬─────┘
+         │
+(4. Push Image Metadata via Webhook)
+         │
+         ▼
+┌────────────────────┐
+│  IXC-DICOM-ROUTER  │
+│ (DICOM Handler)    │
+└────────┬───────────┘
+         │
+ (5. Upload DICOM to S3)
+         │
+         ▼
+      [ S3 Storage ]
+         ▲
+         │
+ (6a. Report is generated and stored externally in S3)
+         │
+         ▼
+ (6b. Report is then sent to HIS/RIS via HL7 or FHIR)
+
+```
 
 ## Prerequisites
 
 Before you begin, ensure you have met the following requirements:
 
 - [Node.js](https://nodejs.org/) (v20.15.1 or later)
-- [npm](https://www.npmjs.com/) (v10.7.0 or later) or [yarn](https://yarnpkg.com/) (v1.22.22 or later) (if applicable)
+- [npm](https://www.npmjs.com/) (v10.7.0 or later)
+- PostgreSQL
+- Graylog (optional, for centralized logs)
+- Orthanc (configured to send events to this service)
 
 ## Installation
 
 1. **Clone the repository:**
 
    ```bash
-   git clone https://github.com/eldhoinnovxcare/ixc-router.git
+   git clone https://github.com/InnovXcare/ixc-dicom-router-app.git
    ```
 
 2. **Navigate to the project directory:**
 
    ```bash
-   cd ixc-router
+   cd ixc-dicom-router-app
    ```
 
 3. **Install dependencies:**
@@ -42,11 +124,12 @@ Before you begin, ensure you have met the following requirements:
 ## Configuration (.env)
 
 ```
+# local
 HL7_PORT=2575
 FHIR_PORT=3000
 ORTHANC_MANAGER_PORT=3500
 NODE_TLS_REJECT_UNAUTHORIZED=0
-# local
+NODE_ENV=local
 ENVIRONMENT_NODE_ENV=local
 ENVIRONMENT_RESOURCE_PATH=app
 ENVIRONMENT_APP_AWS_VAULT_ENABLED=N
@@ -69,8 +152,8 @@ ENVIRONMENT_S3_BUKET_ACCESS_KEY_ID=***REMOVED-AWS-KEY***
 ENVIRONMENT_S3_BUKET_ACCESS_KEY=JpXoTzejtx7gE+ERM0monvcJN0mElzCTreKHE5lJ
 ORTHANC_STATUS_URL=http://localhost:8042/system
 ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN=true
-ORTHANC_WORKLIST_PATH=/Users/anum/Documents/Router/Orthanc-MacOS-25.6.4-stable/Worklists
-ORTHANC_START_COMMAND_PATH=/Users/anum/Documents/Router/Orthanc-MacOS-25.6.4-stable/startOrthanc.command
+ORTHANC_WORKLIST_PATH=/Folder/path/to/Orthanc-MacOS-25.6.4-stable/Worklists
+ORTHANC_START_COMMAND_PATH=/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command
 ##not need in cloud
 ENVIRONMENT_APP_KNEX_RDS_CLIENT=pg
 ENVIRONMENT_APP_KNEX_RDS_USER=postgres
@@ -88,7 +171,7 @@ ENVIRONMENT_CHANNEL=stable
 
 ```
 
-### Running the Application
+## Usage
 
 To start the application, use:
 
@@ -102,26 +185,22 @@ To run on local
 yarn dev
 ```
 
-## Usage
+## HL7 Message Handler
 
-1. **HL7:**
-  Run the client application to send HL7 messages to port: 2575
-
-  To test:
+To run the test application:
   ```bash
-   cd test
-   cd hl7
-   ```
+  cd test
+  cd hl7
+  ```
 
-   Run test client:
-   ```bash
-   node client.js
-   ```
+Run test client:
+  ```bash
+  node client.js
+  ```
 
-2. **FHIR API:**
-  Run the client API calls to port: 3000
+## FHIR Message Handler
 
-  For Create Patient - [POST]
+For Create Patient - [POST]
 
 ```http
   post /fhir/r4/patient
@@ -185,9 +264,6 @@ yarn dev
 }
 
 ```
-
-## FHIR SCHEMAS
-
 You can download fhir schemas from respective urls:
 
 #### 🔗 R4 Link: https://hl7.org/fhir/R4/downloads.html
@@ -195,3 +271,33 @@ You can download fhir schemas from respective urls:
 #### 🔗 R5 Link: https://hl7.org/fhir/R5/downloads.html
 
 Both these schemas are making use of json-schema-draft-06 which can be download from 'ajv' library.
+
+## Orthanc Integration
+
+Configure ORTHANC folder path in env. file and run the emulator.
+
+## Logging
+
+Local: logs are colorized in the console
+
+Production: logs are sent to Graylog via UDP
+
+Uses Winston with environment-based transport configuration
+
+- Example usage: 
+```
+import Logger from './logger';
+const logger = new Logger().createLogger(__filename);
+logger.info('Received HL7 message');
+```
+
+## Troubleshooting
+
+**Issue                   Possible Cause	              Solution**
+No logs in Graylog	      UDP blocked or Graylog down	  Check host/port; Set NODE_ENV=production
+No logs in console	      Wrong NODE_ENV or log level	  Set NODE_ENV=local
+HL7 messages not parsed	  Incorrect format	            Use correct delimiters
+Orthanc not triggering	  Webhook not configured	      Set Orthanc HttpPost plugin
+
+## License
+This project is proprietary and confidential. For internal use by INNOVXCARE.

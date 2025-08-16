@@ -94,7 +94,8 @@ export default {
         EMERGENCY_CONTACT_FIRST_NAME: 'NK1.2.1',
         EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
         AADHAAR: 'PID.19',
-        ID: 'PID.2'
+        ID: 'PID.2',
+        ACCOUNT_NUMBER: 'PID.18'
       },
       QUERY_REPORT: {
         MESSAGE_TYPE: 'QBP',
@@ -125,15 +126,34 @@ export default {
         PATIENT_CLASS: 'PV1.2',
         ACCOUNT_STATUS: 'PV1.41',
         ADMIT_DATE: 'PV1.44'
+      },
+      ORDER_CREATE: {
+        MESSAGE_TYPE: 'ORM',
+        TRIGGER_EVENT: 'O01',
+        ORDER_CONTROL: 'ORC.1',
+        STUDY_NUMBER: 'ORC.2',
+        SET_ID: 'OBR.1',
+        STUDY_DESCRIPTION: 'OBR.4',
+        STUDY_DATE: 'OBR.7',
+        CLINICAL_INFO: 'ORB.13',
+        REFERRING_PHYSICIAN: 'OBR.16',
+        MODALITY: 'OBR.24',
+        STATUS: 'OBR.25',
+        ANATOMY: 'OBR.31',
+        REPORTING_DOCTOR: 'OBR.32',
+        SCHEDULED_DATE: 'OBR.36',
       }
     }
   },
   FHIR: {
     PORT: '3000',
     PATIENT_RESOURCE_TYPE: 'Patient',
-    DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport'
+    DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport',
+    VISIT_RESOURCE_TYPE: 'Encounter'
   },
   ORTHANC: {
+    DEVICE: 'ORTHANC',
+    TYPE: 'AUTO',
     EXPORT_FOLDER: 'OrthancSeriesExports'
   }
 };

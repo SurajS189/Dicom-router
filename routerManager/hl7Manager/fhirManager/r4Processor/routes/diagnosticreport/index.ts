@@ -6,8 +6,11 @@
 
 import express from 'express'
 import diagnosticReportRouter from './diagnosticreport.route';
+import { fileURLToPath } from 'url';
+import { loggerService } from '../../../../../utilities';
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
 
-console.log('Inside diagnosticReportRouter')
 const router = express.Router();
 export default router
     .use('/', diagnosticReportRouter);
