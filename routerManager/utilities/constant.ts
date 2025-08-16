@@ -131,7 +131,8 @@ export default {
   FHIR: {
     PORT: '3000',
     PATIENT_RESOURCE_TYPE: 'Patient',
-    DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport'
+    DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport',
+    VISIT_RESOURCE_TYPE: 'Encounter'
   },
   ORTHANC: {
     EXPORT_FOLDER: 'OrthancSeriesExports'
