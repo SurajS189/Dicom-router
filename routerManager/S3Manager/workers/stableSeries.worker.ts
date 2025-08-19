@@ -5,8 +5,13 @@
  */
 
 import { ENVIRONMENT } from "../../configurationManager";
+import { loggerService } from "../../utilities";
 import { imagePushHandler } from "../processors/imagePushHandler.processor";
 import stableSeriesQueue from "../queue/stableSeries.queue";
+import { fileURLToPath } from "url";
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
+
 
 const retryCount = parseInt(ENVIRONMENT.S3.S3UPLOAD_RETRY_COUNT ?? "2", 10) || 2;
 let isProcessing = false;
@@ -18,11 +23,11 @@ async function processStableSeriesQueue() {
   isProcessing = true;
 
   try {
-    console.log(`Processing seriesId: ${stableSeriesData?.seriesId}`);
+    logger.info(`Processing seriesId: ${stableSeriesData?.seriesId}`);
     await imagePushHandler(stableSeriesData, retryCount);
-    console.log(`Processed seriesId ${stableSeriesData?.seriesId} successfully.`);
+    logger.info(`Processed seriesId ${stableSeriesData?.seriesId} successfully.`);
   } catch (error) {
-    console.error(`Failed processing seriesId ${stableSeriesData?.seriesId}:`);
+    logger.error(`Failed processing seriesId ${stableSeriesData?.seriesId}:`);
   } finally {
     isProcessing = false;
   }

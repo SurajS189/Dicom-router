@@ -5,12 +5,17 @@
  */
 
 import express, { Request, Response } from 'express';
-import convertWlToDcmRoute from './mwl.route'
+import convertWlToDcmRoute from './mwl.route';
+import { fileURLToPath } from "url";
+import { loggerService } from '../../../utilities';
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
+
 const indexRouter = express.Router();
 
 export default indexRouter
     .get('/', (req: Request, res: Response) => {
-        console.log("mwl: get request "+ req.params?.id)
+        logger.info(`mwl: index get request `)
         res.json('Index Route of Orthanc MWL Manager');}
     )
         .use('/mwl', convertWlToDcmRoute)

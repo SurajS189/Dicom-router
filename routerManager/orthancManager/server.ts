@@ -12,6 +12,11 @@ import '../S3Manager/workers/retryS3Upload.worker';
 import './OrthancStarterStop/starterStoper'
 import './MWLManager/workers/retriveWorklistData.worker'
 import { ENVIRONMENT } from '../configurationManager';
+import { fileURLToPath } from "url";
+import { loggerService } from '../utilities';
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
+
 
 const app = express();
 const PORT = parseInt(ENVIRONMENT.ORTHANC_MANAGER_PORT ?? "3500", 10) || 3500;
@@ -33,7 +38,7 @@ export async function startOrthancServer(): Promise<void> {
   app.use('/orthanc-mwl', orthancMWLManagerRoutes);
 
   app.listen(PORT, () => {
-    console.log(`Orthanc Router Server listening on port ${PORT}`);
+    logger.info(`Orthanc Router Server listening on port ${PORT}`);
   });
 
 }

@@ -9,6 +9,11 @@ import axios from 'axios';
 import { exec, spawn } from 'child_process';
 import path from 'path';
 import { ENVIRONMENT } from '../../configurationManager';
+import { fileURLToPath } from "url";
+import { loggerService } from '../../utilities';
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
+
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL || "http://localhost:8042/system";
 const defaultOrthancPath = path.join(os.homedir(), 'work', 'Orthanc', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
@@ -18,36 +23,36 @@ let isProcessing = false;
 
 async function checkSystemStatus() {
     if (isProcessing) {
-        console.log(`[${new Date().toISOString()}]: Skipped checking orthanc status due to another in progress...`);
+        logger.info(`Skipped checking orthanc status due to another in progress...`);
         return;
     }
     isProcessing = true;
-    console.log(`[${new Date().toISOString()}]: Starting checkSystemStatus()`);
+    logger.info(`Starting checkSystemStatus()`);
 
     try {
         const response = await axios.get(orthancStatusURL);
         if (response.status === 200) {
-            console.log(`[${new Date().toISOString()}]: Orthanc is running...`);
+            logger.info(`Orthanc is running...`);
         } else {
-            console.warn(`[${new Date().toISOString()}]: Orthanc is not running... status code: ${response.status}`);
+            logger.warn(`Orthanc is not running... status code: ${response.status}`);
             await executeStartOrthanc();
         }
     } catch (error: unknown) {
         if (axios.isAxiosError(error)) {
             if (error.response) {
                 await executeStartOrthanc();
-                console.warn(`[${new Date().toISOString()}]: Orthanc responded with error status: ${error.response.status}`);
+                logger.warn(`Orthanc responded with error status: ${error.response.status}`);
             } else if (error.request) {
                 await executeStartOrthanc();
-                console.warn(`[${new Date().toISOString()}]: No response from Orthanc server. Network error or server down.`);
+                logger.warn(`No response from Orthanc server. Network error or server down.`);
             } else {
-                console.warn(`[${new Date().toISOString()}]: Axios error: ${error.message}`);
+                logger.warn(`Axios error: ${error.message}`);
             }
         } else {
-            console.warn(`[${new Date().toISOString()}]: Error: ${error}`);
+            logger.warn(`Error: ${error}`);
         }
     } finally {
-        console.log(`[${new Date().toISOString()}]: Ending checkSystemStatus()`);
+        logger.info(`Ending checkSystemStatus()`);
         isProcessing = false;
     }
 }
@@ -56,11 +61,11 @@ function stopOrthanc(): Promise<void> {
     return new Promise((resolve, reject) => {
         exec(`pkill Orthanc`, (error, stdout, stderr) => {
             if (error) {
-                console.error('Failed to stop Orthanc:', stderr || error.message);
+                logger.error('Failed to stop Orthanc:', stderr || error.message);
                 reject(error);
                 return;
             }
-            console.log('Orthanc stopped successfully');
+            logger.info('Orthanc stopped successfully');
             resolve();
         });
     });
@@ -68,7 +73,7 @@ function stopOrthanc(): Promise<void> {
 
 function executeStartOrthanc(): Promise<void> {
     return new Promise((resolve, reject) => {
-        console.log(`[${new Date().toISOString()}]: Spawning Orthanc Server...`);
+        logger.info(`Spawning Orthanc Server...`);
 
         const child = spawn('bash', [orthancStartCommandFilePath], {
             detached: true,
@@ -76,7 +81,7 @@ function executeStartOrthanc(): Promise<void> {
         });
 
         child.on('error', (err) => {
-            console.error(`[${new Date().toISOString()}]: Failed to start Orthanc:`, err);
+            logger.error(`Failed to start Orthanc:`, err);
             reject(err);
         });
 
@@ -86,12 +91,12 @@ function executeStartOrthanc(): Promise<void> {
 }
 
 async function gracefulShutdownOrthanc(signal: string) {
-    console.log(`\n[${new Date().toISOString()}]: Received ${signal}. Shutting down Orthanc...`);
+    logger.info(`\nReceived ${signal}. Shutting down Orthanc...`);
     try {
         await stopOrthanc();
-        console.log(`[${new Date().toISOString()}]: Orthanc shutdown complete.`);
+        logger.info(`Orthanc shutdown complete.`);
     } catch (err) {
-        console.error('Error during Orthanc shutdown:', err);
+        logger.error('Error during Orthanc shutdown:', err);
     }
 }
 

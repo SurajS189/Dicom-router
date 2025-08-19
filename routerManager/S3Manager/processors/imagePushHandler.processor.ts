@@ -5,14 +5,20 @@
  */
 
 import path from "path";
+import fs from "fs";
 import fsPromises from "fs/promises";
 import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
 import retryS3UploadQueue from "../queue/retryS3Upload.queue";
-import { CONSTANT, S3Service } from "../../utilities";
+import { CONSTANT, S3Service, loggerService } from "../../utilities";
 import { ENVIRONMENT } from "../../configurationManager";
+import { fileURLToPath } from "url";
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
 
 function extractTimestampFromFilename(filename: string, seriesId: string): number {
-    const regex = new RegExp(`^${seriesId}_(\\d{8}_\\d{6})\\.zip$`);
+    const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const safeSeries = escapeRegExp(seriesId);
+    const regex = new RegExp(`^${safeSeries}_(\\d{8}_\\d{6})\\.zip$`);
     const match = filename.match(regex);
     if (!match) return 0;
 
@@ -20,7 +26,7 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
     const datetimeStr = `${timestampStr.slice(0, 4)}-${timestampStr.slice(4, 6)}-${timestampStr.slice(6, 8)}T${timestampStr.slice(9, 11)}:${timestampStr.slice(11, 13)}:${timestampStr.slice(13, 15)}`;
 
     const parsed = new Date(datetimeStr);
-    return parsed.getTime();
+    return isNaN(parsed.getTime()) ? 0 : parsed.getTime();
 }
 
 
@@ -31,7 +37,17 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         throw new Error("Missing seriesId or exportFolder.");
     }
 
-    const seriesFolderPath = path.join(exportFolder, seriesId);
+    const seriesFolderPath = seriesFolder;
+
+    try {
+        const st = await fsPromises.stat(seriesFolderPath);
+        if (!st.isDirectory()) {
+            throw new Error(`seriesFolderPath is not a directory: ${seriesFolderPath}`);
+        }
+    } catch (err) {
+        logger.warn(`Series folder not found for seriesId = ${seriesId}: ${seriesFolderPath}; error: ${err}`);
+        return;
+    }
 
     try {
 
@@ -46,7 +62,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
             .sort((a, b) => b.timestamp - a.timestamp);
 
         if (matchingZips.length === 0) {
-            console.warn(`No ZIPs found in folder for seriesId: ${seriesId}`);
+            logger.warn(`No ZIPs found in folder for seriesId: ${seriesId}`);
             return;
         }
 
@@ -62,18 +78,19 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
 
         const folderName = seriesFolderPath.slice(index + marker.length);
         const fileName = latestZip.name;
-        const arrayBuffer = await fsPromises.readFile(latestZipPath);
+        const readStream = fs.createReadStream(latestZipPath);
 
         const uploadDCMFile = {
             name: fileName,
-            data: arrayBuffer,
+            data: readStream,
         };
+
 
         if (!ENVIRONMENT.ENVIRONMENT_NODE_ENV) {
             throw new Error("Missing ENVIRONMENT_NODE_ENV");
         }
 
-        if (!uploadDCMFile.name || !uploadDCMFile.data || !uploadDCMFile.data.length) {
+        if (!uploadDCMFile.name || !uploadDCMFile.data) {
             throw new Error("Invalid file for upload");
         }
 
@@ -82,17 +99,20 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         await S3Service.uploadFile(uploadDCMFile, uploadKey);
 
         // Delete entire folder including all ZIPs
-        await fsPromises.rm(seriesFolderPath, { recursive: true, force: true })
-            .then(() => console.log(`Deleted folder: ${seriesFolderPath}`))
-            .catch(err => console.warn(`Failed to delete folder: ${seriesFolderPath}`, err));
+        try {
+            await fsPromises.rm(seriesFolderPath, { recursive: true, force: true });
+            logger.info(`Deleted folder: ${seriesFolderPath}`);
+        } catch (rmErr) {
+            logger.warn(`Failed to delete folder: ${seriesFolderPath}`, { err: (rmErr as Error).message });
+        }
 
     } catch (error) {
         const remainingRetries = retries ?? 0;
-        console.log(`remaining retry upload: `, remainingRetries)
+        logger.info(`remaining retry upload: `, remainingRetries)
         if (remainingRetries > 0) {
             retryS3UploadQueue.enqueue({ ...data, retries: remainingRetries });
         }
-        console.error(`Error uploading ZIP file for seriesId ${data?.seriesId}:`);
+        logger.error(`Error uploading ZIP file for seriesId ${data?.seriesId}`,{ err: (error as Error).message });
         throw error;
     }
 }

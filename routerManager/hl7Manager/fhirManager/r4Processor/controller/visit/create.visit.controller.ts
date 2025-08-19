@@ -20,7 +20,7 @@ export async function createVisit(data: Encounter) {
 
     const validationResult = validateVisitResource(data);
     if (!validationResult.isValid) {
-        console.error('FHIR visit validation failed:', validationResult.message);
+        logger.error('FHIR visit validation failed:', validationResult.message);
         return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
     }
 

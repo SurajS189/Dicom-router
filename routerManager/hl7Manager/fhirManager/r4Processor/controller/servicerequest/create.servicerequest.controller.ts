@@ -20,7 +20,7 @@ export async function createServiceRequest(data: ServiceRequest) {
 
     const validationResult = validateServiceRequestResource(data);
     if (!validationResult.isValid) {
-        console.error('FHIR service request validation failed:', validationResult.message);
+        logger.error('FHIR service request validation failed:', validationResult.message);
         return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
     }
 

@@ -5,6 +5,11 @@
  */
 
 import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
+import { fileURLToPath } from "url";
+import { loggerService } from "../../utilities";
+const __filename = fileURLToPath(import.meta.url);
+const logger = loggerService.createLogger(__filename);
+
 
 type RetryS3UploadMessage = stableSeriesData;
 
@@ -12,7 +17,7 @@ class RetryS3UploadQueue {
   private queue: RetryS3UploadMessage[] = [];
 
   constructor() {
-    console.log("Orthanc-RetryS3UploadQueue for retryUpload initialized.");
+    logger.info("Orthanc-RetryS3UploadQueue for retryUpload initialized.");
   }
 
   /**
@@ -21,7 +26,7 @@ class RetryS3UploadQueue {
    */
   enqueue(message: RetryS3UploadMessage): void {
     this.queue.push(message);
-    console.log(`Orthanc-RetryS3UploadQueue: Enqueued. Queue size: ${this.size()}`);
+    logger.info(`Orthanc-RetryS3UploadQueue: Enqueued. Queue size: ${this.size()}`);
   }
 
   /**
@@ -30,11 +35,11 @@ class RetryS3UploadQueue {
    */
   dequeue(): RetryS3UploadMessage | undefined {
     if (this.isEmpty()) {
-      console.log(`Orthanc-RetryS3UploadQueue: Queue is empty, nothing to dequeue. (Time:${Date.now()})`);
+      logger.info(`Orthanc-RetryS3UploadQueue: Queue is empty, nothing to dequeue. (Time:${Date.now()})`);
       return undefined;
     }
     const message = this.queue.shift();
-    console.log(`Orthanc-RetryS3UploadQueue: Dequeued. Queue size: ${this.size()}`);
+    logger.info(`Orthanc-RetryS3UploadQueue: Dequeued. Queue size: ${this.size()}`);
     return message;
   }
 
