@@ -149,11 +149,14 @@ export default {
     PORT: '3000',
     PATIENT_RESOURCE_TYPE: 'Patient',
     DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport',
-    VISIT_RESOURCE_TYPE: 'Encounter'
+    VISIT_RESOURCE_TYPE: 'Encounter',
+    SERVICE_REQUEST_RESOURCE_TYPE: 'ServiceRequest',
+    STATUS: 'active'
   },
   ORTHANC: {
     DEVICE: 'ORTHANC',
     TYPE: 'AUTO',
-    EXPORT_FOLDER: 'OrthancSeriesExports'
+    EXPORT_FOLDER: 'OrthancSeriesExports',
+    STATUS: 'notStarted'
   }
 };
