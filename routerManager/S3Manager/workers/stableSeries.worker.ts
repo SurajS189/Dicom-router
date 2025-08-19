@@ -12,8 +12,9 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
+const parsedRetries = parseInt(ENVIRONMENT.S3.S3UPLOAD_RETRY_COUNT ?? "2", 10);
+const retryCount = Number.isFinite(parsedRetries) && parsedRetries >= 0 ? parsedRetries : 2;
 
-const retryCount = parseInt(ENVIRONMENT.S3.S3UPLOAD_RETRY_COUNT ?? "2", 10) || 2;
 let isProcessing = false;
 
 async function processStableSeriesQueue() {
