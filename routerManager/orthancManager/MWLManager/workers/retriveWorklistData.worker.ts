@@ -14,6 +14,7 @@ const logger = loggerService.createLogger(__filename);
 
 let isProcessing = false;
 
+//Periodically fetches worklist entries from the database that have not started.
 async function retriveWorklistData() {
     if (isProcessing) return;
     isProcessing = true;

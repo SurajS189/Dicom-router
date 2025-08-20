@@ -12,6 +12,17 @@ import { loggerService } from '../../../utilities';
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
+/**
+ * POST /
+ * Route handler for receiving stable series data.
+ * Validates and forwards the request data to the controller for further processing and enqueuing.
+ *
+ * @route POST /stableseries
+ * @param {Request} req - Express request object containing the `seriesId` in the request body.
+ * @param {Response} res - Express response object
+ * @returns {202} Success response indicating the request has been accepted for processing.
+ * @returns {400} Error response if the input is invalid or enqueuing fails.
+ */
 const getStableseries = express.Router();
 export default getStableseries
     .post('/', async (req: Request, res: Response) => {

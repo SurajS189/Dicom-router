@@ -21,6 +21,12 @@ const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath
 const orthancStartCommandFilePath = path.resolve(commandPath);
 let isProcessing = false;
 
+
+/**
+ * Checks if Orthanc server is running by querying its status endpoint.
+ * If Orthanc is down or unreachable, attempts to start it automatically.
+ * Ensures only one status check runs concurrently.
+ */
 async function checkSystemStatus() {
     if (isProcessing) {
         logger.info(`Skipped checking orthanc status due to another in progress...`);
@@ -57,6 +63,7 @@ async function checkSystemStatus() {
     }
 }
 
+// Stops Orthanc server by killing its process.
 function stopOrthanc(): Promise<void> {
     return new Promise((resolve, reject) => {
         exec(`pkill Orthanc`, (error, stdout, stderr) => {
@@ -71,6 +78,7 @@ function stopOrthanc(): Promise<void> {
     });
 }
 
+// Starts the Orthanc server by spawning the configured start command in detached mode.
 function executeStartOrthanc(): Promise<void> {
     return new Promise((resolve, reject) => {
         logger.info(`Spawning Orthanc Server...`);
@@ -90,6 +98,7 @@ function executeStartOrthanc(): Promise<void> {
     });
 }
 
+// Gracefully shuts down Orthanc by stopping its process when the server receives termination signals.
 async function gracefulShutdownOrthanc(signal: string) {
     logger.info(`\nReceived ${signal}. Shutting down Orthanc...`);
     try {
@@ -100,8 +109,10 @@ async function gracefulShutdownOrthanc(signal: string) {
     }
 }
 
+// Poll Orthanc status every 5 seconds
 setInterval(() => checkSystemStatus(), 5000);
 
+// Listen for shutdown signals to optionally stop Orthanc
 const shutdownSignals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
 shutdownSignals.forEach((signal) => {
     process.on(signal, async () => {

@@ -13,9 +13,24 @@ const logger = loggerService.createLogger(__filename);
 
 const indexRouter = express.Router();
 
-export default indexRouter
-    .get('/', (req: Request, res: Response) => {
-        logger.info(`mwl: index get request `)
-        res.json('Index Route of Orthanc MWL Manager');}
-    )
-        .use('/mwl', convertWlToDcmRoute)
+/**
+ * Testing purpose Only
+ * Base route handler for the MWL Manager.
+ * 
+ * @route GET /
+ * @returns {string} 200 - Returns a message indicating the index route is active
+ * @returns {Error}  default - Unexpected error
+ */
+indexRouter.get('/', (req: Request, res: Response) => {
+    logger.info(`mwl: index get request `)
+    res.json('Index Route of Orthanc MWL Manager');
+});
+
+/**
+ * Delegates routing for MWL-specific operations to the convertWlToDcmRoute module.
+ * 
+ * @route /mwl
+ */
+indexRouter.use('/mwl', convertWlToDcmRoute);
+
+export default indexRouter;

@@ -4,6 +4,8 @@
  * @author Quest-Global
  */
 
+
+// Formats a full name string into DICOM Person Name (PN) format: Family^Given^Middle.
 function formatDicomName(name: string): string {
   const parts = name.trim().split(/\s+/);
   const givenName = parts[0] || '';
@@ -29,6 +31,14 @@ function formatAge(ageStr: string): string {
   return `${String(age).padStart(3, '0')}Y`;
 }
 
+/**
+ * Maps raw JSON data into a DICOM JSON dataset, following appropriate VRs (Value Representations)
+ * for use in DICOM worklist processing.
+ *
+ * @param {any} jsonData - non-Dicom JSON data.
+ * @returns {any} - A properly formatted DICOM JSON dataset.
+ *
+ */
 export const mapJsonToDicomJson = (jsonData: any) => {
 
   const dicomJson: any = {

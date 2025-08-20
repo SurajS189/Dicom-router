@@ -24,10 +24,23 @@ const command = path.resolve(binDir, 'dump2dcm-macos');
 
 const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || "./output";
 
+/**
+ * Formats a DICOM tag string by adding parentheses and separating group and element.
+ * 
+ * @param {string} tag - The DICOM tag (e.g., '00100010').
+ * @returns {string} - Formatted DICOM tag (e.g., '(0010,0010)').
+ */
 function formatTag(tag: string): string {
   return `(${tag.slice(0, 4)},${tag.slice(4, 8)})`;
 }
 
+/**
+ * Formats the value of a DICOM element based on its VR (Value Representation).
+ * 
+ * @param {VR} vr - The VR type (e.g., 'PN', 'SQ', etc.).
+ * @param {any[]} [value] - The value array of the DICOM element.
+ * @returns {string | null} - Formatted string representation of the value.
+ */
 function formatValue(vr: VR, value?: any[]): string | null {
   if (!value || value.length === 0) return '(no value available)';
   if (vr === 'PN') {
@@ -55,10 +68,17 @@ function formatValue(vr: VR, value?: any[]): string | null {
   }
 }
 
+// Returns indentation spaces for formatting the DICOM text output.
 function indent(level = 1): string {
   return '  '.repeat(level);
 }
 
+/**
+ * Converts a DICOM JSON dataset into an array of lines which can be used to save in .txt file.
+ * 
+ * @param {DicomJsonDataset} dataset - The input DICOM JSON dataset.
+ * @returns {Promise<string[]>} - Array of formatted lines representing the dataset.
+ */
 export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<string[]> {
   const lines: string[] = ['# Dicom-Data-Set'];
 
@@ -110,6 +130,15 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
   return lines;
 }
 
+/**
+ * Converts a DICOM JSON dataset to .txt, then uses `dump2dcm` to convert it to .wl format.
+ * Also updates the worklist status in the database.
+ * 
+ * @param {DicomJsonDataset} dataset - The input DICOM JSON dataset.
+ * @param {string} filename - The base name of the file to be saved.
+ * @param {string} [folderPath] - Optional output folder path; defaults to configured path.
+ * @returns {Promise<void>}
+ */
 export async function convertAndSaveDicomToTxt(
   dataset: DicomJsonDataset,
   filename: string,
@@ -140,6 +169,14 @@ export async function convertAndSaveDicomToTxt(
   }
 }
 
+/**
+ * Converts a .txt DICOM dataset file to a .wl file using the `dump2dcm` utility.
+ * 
+ * @param {string} inputFilePath - Path to the input .txt file.
+ * @param {string} outputFolder - Destination folder for the .wl file.
+ * @returns {Promise<string>} - Path to the generated .wl file.
+ * @throws {Error} - If input file is not a .txt file.
+ */
 export async function convertTxtToWL(inputFilePath: string, outputFolder: string): Promise<string> {
   if (!inputFilePath.endsWith('.txt')) {
     throw new Error('Invalid input file. Expected a .txt file');
@@ -151,7 +188,13 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
   return outputPath;
 }
 
-
+/**
+ * Maps generic JSON data to a DICOM JSON dataset and converts it to a worklist file (.wl).
+ * 
+ * @param {any} jsonData - The incoming non-DICOM JSON data.
+ * @param {string} name - Name/ID used for the file.
+ * @returns {Promise<void>}
+ */
 export async function convertJsonToDicomJson(jsonData: any, name: string): Promise<void> {
   const dicomJson = mapJsonToDicomJson(jsonData);
   const resp = await convertAndSaveDicomToTxt(dicomJson, name);

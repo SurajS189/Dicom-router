@@ -32,6 +32,7 @@ export async function startOrthancServer(): Promise<void> {
     res.send('Orthanc Manager Router Path.');
   });
 
+  // Routes for orthanc image handler.
   app.use('/orthanc-handler', orthancImageHandlerRoutes);
 
   // For the purpose of testing controllers.
