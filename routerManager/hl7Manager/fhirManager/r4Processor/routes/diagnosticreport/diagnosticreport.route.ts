@@ -12,7 +12,9 @@ const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
 const diagnosticReportRouter = express.Router();
-
+/**
+ * Router for getting diagnostic report.
+ */
 diagnosticReportRouter.get('/:id', (req, res) => {
     logger.info(`Incoming Request: ${req.method} ${req.url}`);
     const { id } = req.params;

@@ -15,6 +15,12 @@ const logger = loggerService.createLogger(__filename);
 
 const STATUS_CODE = CONSTANT.STATUS_CODE;
 
+/**
+ * This function adds new visit in 'patient visit' DB.
+ *
+ * @param {Encounter} data - Data.
+ * @returns - Creates a visit in patient visit DB and returns status.
+ */
 export async function createVisit(data: Encounter) {
     logger.info(`Fhir received data: \n`, JSON.stringify(data));
 

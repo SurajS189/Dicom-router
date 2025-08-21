@@ -7,6 +7,12 @@
 import { Encounter } from "fhir/r4";
 import { VisitModel } from "../../../../../types/create.visit.model";
 
+/**
+ * This function is to parse the FHIR Json to DB model.
+ * 
+ * @param {any} data - FHIR data.
+ * @returns returns data in DB format.
+ */
 export function fhirToModelVisitCreation(data: Encounter): VisitModel {
 
     return {

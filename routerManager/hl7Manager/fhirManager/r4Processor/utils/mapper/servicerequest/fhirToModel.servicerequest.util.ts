@@ -9,6 +9,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { ServiceRequestModel } from "../../../../../types/create.serviceRequest.model";
 import { CONSTANT } from "../../../../../../utilities";
 
+/**
+ * This function is to parse the FHIR Json to model.
+ * 
+ * @param {any} data - FHIR data.
+ * @returns returns data in DB format.
+ */
 export function fhirToModelServiceRequestCreation(data: ServiceRequest): ServiceRequestModel {
 
     return {

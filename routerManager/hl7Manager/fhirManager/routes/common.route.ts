@@ -16,6 +16,9 @@ const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 const commonRouter = express.Router();
 
+/**
+ * Handles route.
+ */
 export default commonRouter
     .get('/', (req: Request, res: Response) => {res.json('Common Route');})
     .use('/r4/Patient', patientR4Router)

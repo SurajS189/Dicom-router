@@ -8,6 +8,9 @@ import express, { Request, Response } from 'express';
 import { createPatientController } from '../../controller/patient/index';
 
 const createPatientRouter = express.Router();
+/**
+ * Router for creating patient.
+ */
 export default createPatientRouter
     .post('/', async (req: Request, res: Response) => {
         const data = req.body;

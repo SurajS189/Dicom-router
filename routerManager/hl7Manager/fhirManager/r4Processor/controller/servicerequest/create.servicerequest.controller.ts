@@ -15,6 +15,12 @@ const logger = loggerService.createLogger(__filename);
 
 const STATUS_CODE = CONSTANT.STATUS_CODE;
 
+/**
+ * creating service request and add data to worklist DB.
+ *
+ * @param {ServiceRequest} data - service request data.
+ * @returns  - Add data to worklist DB and returns status.
+ */
 export async function createServiceRequest(data: ServiceRequest) {
     logger.info(`Fhir received dataon createServiceRequest: \n`, JSON.stringify(data));
 

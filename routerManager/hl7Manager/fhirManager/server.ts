@@ -26,7 +26,7 @@ export async function startFHIRServer(): Promise<void> {
   app.get('/', (req: any, res: any) => {
     res.send('Hello from Router');
   });
-
+  /* Route for FHIR */
   app.use('/fhir', commonFhirRoutes);
 
   app.listen(PORT, () => {

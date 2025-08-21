@@ -37,6 +37,11 @@ if (!rawValidator) {
 }
 const validateVisit = rawValidator;
 
+/**
+ * To validate the fhir json for visit resource.
+ * @param {any} visit - Visit resource in FHIR format.
+ * @return - returns true or false and message according to the `visit` format.
+ */
 export function validateVisitResource(visit: any): {
   isValid: boolean;
   message: string;

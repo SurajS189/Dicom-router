@@ -37,6 +37,11 @@ if (!rawValidator) {
 }
 const validatePatient = rawValidator;
 
+/**
+ * To validate the fhir json for patient resource.
+ * @param {any} patient - Patient details in FHIR format.
+ * @return - returns true or false and message according to the `patient` DB format.
+ */
 export function validatePatientResource(patient: any): {
   isValid: boolean;
   message: string;

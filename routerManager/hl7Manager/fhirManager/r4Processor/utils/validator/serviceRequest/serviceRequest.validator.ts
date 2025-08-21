@@ -37,6 +37,11 @@ if (!rawValidator) {
 }
 const validateServiceRequest = rawValidator;
 
+/**
+ * To validate the fhir json for service request resource.
+ * @param {any} serviceRequest - Service request resource in FHIR format.
+ * @return - returns true or false and message according to the DB format.
+ */
 export function validateServiceRequestResource(serviceRequest: any): {
   isValid: boolean;
   message: string;
