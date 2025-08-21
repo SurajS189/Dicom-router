@@ -12,11 +12,18 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
+// Parse retry count from environment or default to 2
 const parsedRetries = parseInt(ENVIRONMENT.S3.S3UPLOAD_RETRY_COUNT ?? "2", 10);
 const retryCount = Number.isFinite(parsedRetries) && parsedRetries >= 0 ? parsedRetries : 2;
 
+// Flag to ensure only one process runs at a time
 let isProcessing = false;
 
+/**
+ * Processes the stable series queue by sending stableSeries data to imagePush Handler.
+ *
+ * @returns {Promise<void>} Resolves once the current item (if any) is processed.
+ */
 async function processStableSeriesQueue() {
   if (isProcessing) return;
   const stableSeriesData = stableSeriesQueue.dequeue();

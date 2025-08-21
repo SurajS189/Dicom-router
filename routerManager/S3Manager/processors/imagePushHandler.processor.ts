@@ -15,6 +15,13 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
+/**
+ * Extracts a timestamp from a filename based on the given seriesId.
+ *
+ * @param {string} filename - The name of the file with seriedID & timestamp.
+ * @param {string} seriesId - The ID of the series (used to match filename prefix).
+ * @returns {number} The extracted timestamp in milliseconds, or 0 if invalid.
+ */
 function extractTimestampFromFilename(filename: string, seriesId: string): number {
     const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const safeSeries = escapeRegExp(seriesId);
@@ -29,7 +36,14 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
     return isNaN(parsed.getTime()) ? 0 : parsed.getTime();
 }
 
-
+/**
+ * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
+ * 
+ * @param {stableSeriesData} data - Object containing series information (`seriesId`, `exportFolder`, `seriesFolder`).
+ * @param {number} retries - Number of retries remaining in case of upload failure.
+ * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
+ * 
+ */
 export async function imagePushHandler(data: stableSeriesData, retries: number): Promise<void> {
     const { seriesId, exportFolder, seriesFolder } = data;
 

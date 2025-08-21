@@ -11,9 +11,14 @@ import { loggerService } from "../../utilities";
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
-
+// Flag to ensure only one retry process runs at a time
 let isRetryUploadProcessing = false;
 
+/**
+ * Processes the retry upload queue for failed DICOM uploads.
+ *
+ * @returns {Promise<void>} A Promise that resolves when processing completes.
+ */
 async function processRetryUploadQueue() {
     if (isRetryUploadProcessing) return;
     const stableSeriesData = retryS3UploadQueue.dequeue();
