@@ -15,6 +15,12 @@ const logger = loggerService.createLogger(__filename);
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const QUERY = CONSTANT.HL7.V2_6.QUERY_REPORT;
 
+/**
+ * Create HL7 response message from received data..
+ *
+ * @param {Message} original - HL7 message
+ * @returns - Returns HL7 response message.
+ */
 export function createRSPK11Response(original: Message): string {
     const messageControlId = getHl7Element(original, HEADER.CONTROL_ID).toString();
     const queryTag = getHl7Element(original, QUERY.QUERY_TAG).toString();
@@ -49,6 +55,14 @@ export function createRSPK11Response(original: Message): string {
     return generateHl7ErrorMessage(msh, messageControlId, queryTag, qrdSegment);
 }
 
+/**
+ * Create error response.
+ *
+ * @param {string} msh - HL7 message header
+ * @param {string} messageControlId - Message control id
+ * @param {string} qrdSegment - Query message
+ * @returns - Returns error response.
+ */
 function generateHl7ErrorMessage(msh: string, messageControlId: string, queryTag: string, qrdSegment: string): string {
     const errorResponse = new Message({ text: msh });
 

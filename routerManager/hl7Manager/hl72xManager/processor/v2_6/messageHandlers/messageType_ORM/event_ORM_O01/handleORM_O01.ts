@@ -8,6 +8,12 @@ import { Message } from "node-hl7-client";
 import { parseORM_O01 } from "./parseORM_O01";
 import { WorklistService } from "../../../../../../../databaseManager/services";
 
+/**
+ * Parses HL7 message object and creates worklist in DB.
+ *
+ * @param {Message} message - The patient data to insert.
+ * @returns - Returns work list data.
+ */
 export async function handleORM_O01(message: Message) {
   const orderData = parseORM_O01(message);
   const order = await WorklistService.create(orderData, '*');

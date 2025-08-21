@@ -28,6 +28,10 @@ logger.info('Worker: Message processor worker started. Checking queue every', CO
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const ACK_STATUS = CONSTANT.HL7.ACK_STATUS;
 
+/**
+ * Processing message from message queue.
+ *
+ */
 async function processNextMessage(): Promise<void> {
   const senderConfigs: SenderConfig[] = JSON.parse(await fs.readFile(configPath, 'utf-8'));
   const enqueuedItem = messageQueue.dequeue();

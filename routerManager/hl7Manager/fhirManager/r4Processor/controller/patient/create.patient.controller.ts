@@ -16,6 +16,12 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const logger = loggerService.createLogger(__filename);
 
+/**
+ * Receives patient data and add data to patient list database.
+ * 
+ * @params data - Patient details.
+ * @return returns response whether patient is created or not.
+ */
 export async function createPatient(data: Patient) {
     logger.info(`Fhir received data: \n`, JSON.stringify(data));
 

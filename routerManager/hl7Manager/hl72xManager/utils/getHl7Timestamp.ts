@@ -6,6 +6,11 @@
 
 import { CONSTANT } from "../../../utilities";
 
+/**
+ * To generate HL7 timestamp.
+ *
+ * @returns - Returns HL7 timestamp.
+ */
 export function getHl7Timestamp(): string {
   const now = new Date();
   return (

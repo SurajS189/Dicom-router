@@ -12,6 +12,9 @@ const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
 
 /**
  * Parses HL7 ADT^A04 message and extracts patient data object.
+ *
+ * @param {Message} message - HL7 ADT^A04 message.
+ * @returns - Returns patient data.
  */
 export function parseADT_A04(message: Message) {
     return {

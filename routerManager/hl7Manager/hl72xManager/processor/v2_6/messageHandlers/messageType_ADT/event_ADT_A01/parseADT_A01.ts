@@ -13,6 +13,10 @@ const VISIT = CONSTANT.HL7.V2_6.ADMIT_VISIT;
 
 /**
  * Parses HL7 ADT^A01 message and extracts visit data object.
+ *
+ * @param {Message} message - HL7 ADT^A01 message.
+ * @param {string} patient_id - Patient id.
+ * @returns - Returns patient visit data.
  */
 export function parseADT_A01(message: Message, patient_id: string = '') {
     return {

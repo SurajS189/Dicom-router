@@ -13,6 +13,13 @@ import { handleADT_A04 } from "../event_ADT_A04/handleADT_A04";
 
 const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
 
+/**
+ * Inserts a new patient visit record into the database.
+ *
+ * @param {Message} message - The patient visit data to insert. Must match
+ *                            the schema of the `patient_visit` table.
+ * @returns - Returns visit data.
+ */
 export async function handleADT_A01(message: Message) {
   var visitData;
   if (getHl7Element(message, PATIENT.ID)) {
