@@ -13,6 +13,12 @@ const logger = loggerService.createLogger(__filename);
 
 const STATUS_CODE = CONSTANT.STATUS_CODE;
 
+/**
+ * Receives patient id and returns a diagnostic report.
+ * 
+ * @params id - Patient Id.
+ * @return returns a diagnostic report.
+ */
 export function getDiagnosticReport(id: string) {
     logger.info(`Fhir received data: id: ${id}\n`);
 

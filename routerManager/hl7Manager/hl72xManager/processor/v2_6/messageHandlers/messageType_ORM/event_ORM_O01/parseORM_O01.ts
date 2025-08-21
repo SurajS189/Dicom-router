@@ -14,6 +14,9 @@ const ORDER = CONSTANT.HL7.V2_6.ORDER_CREATE;
 
 /**
  * Parses HL7 ORM^O01 message and extracts order data object.
+ *
+ * @param {Message} message - HL7 ORM^O01 message.
+ * @returns - Returns patient data.
  */
 export function parseORM_O01(message: Message) {
     return {

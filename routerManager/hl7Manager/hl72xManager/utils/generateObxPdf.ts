@@ -11,6 +11,12 @@ import { fileURLToPath } from 'url';
 const __filename: string = fileURLToPath(import.meta.url);
 const __dirname: string = path.dirname(__filename);
 
+/**
+ * This function generates OBX response from report pdf.
+ *
+ * @param {Message} filePath - File path
+ * @returns - Returns generated OBX response.
+ */
 export function createOBXSegmentWithPDF(filePath: string): string {
   const pdfPath = path.resolve(__dirname, filePath);
   if (!fs.existsSync(pdfPath)) {

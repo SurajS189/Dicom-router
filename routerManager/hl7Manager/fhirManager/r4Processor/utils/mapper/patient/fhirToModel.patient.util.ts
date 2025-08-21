@@ -7,6 +7,12 @@
 import { Patient } from "fhir/r4";
 import { PatientModel } from "../../../../../types/create.patient.model";
 
+/**
+ * Receives patient data and convert it to model.
+ * 
+ * @params data - Patient details in FHIR format.
+ * @return returns patient details in database format.
+ */
 export function fhirToModelPatientCreation(data: Patient): PatientModel {
 
     const emergencyPhone = data.contact?.find

@@ -15,6 +15,12 @@ const logger = loggerService.createLogger(__filename);
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const QUERY = CONSTANT.HL7.V2_6.QUERY_REPORT_LEGACY;
 
+/**
+ * Create HL7 response message from received data..
+ *
+ * @param {Message} original - HL7 message
+ * @returns - Returns HL7 response message.
+ */
 export function createORFR04Response(original: Message): string {
     const messageControlId = getHl7Element(original, HEADER.CONTROL_ID).toString();
     const recievingApp = getHl7Element(original, HEADER.RECIEVING_APP).toString();
@@ -43,6 +49,14 @@ export function createORFR04Response(original: Message): string {
     return generateHl7ErrorMessage(msh, messageControlId, qrdSegment);
 }
 
+/**
+ * Create error response.
+ *
+ * @param {string} msh - HL7 message header
+ * @param {string} messageControlId - Message control id
+ * @param {string} qrdSegment - Query message
+ * @returns - Returns error response.
+ */
 function generateHl7ErrorMessage(msh: string, messageControlId: string, qrdSegment: string): string {
     const errorResponse = new Message({ text: msh });
 

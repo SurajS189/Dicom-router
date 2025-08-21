@@ -7,6 +7,13 @@
 
 import { getHl7Element } from "./getHl7Element";
 
+/**
+ * To get the corresponding date element from HL7 message.
+ *
+ * @param {Message} segment - HL7 message
+ * @param {Message} path - Segment field position.
+ * @returns - Returns date.
+ */
 export function getHl7DateElement(segment: any, path: string): Date | null {
 
   const date = getHl7Element(segment, path);
