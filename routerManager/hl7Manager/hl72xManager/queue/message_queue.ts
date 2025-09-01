@@ -4,18 +4,15 @@
  * @author Quest-Global 
  */
 
-import { fileURLToPath } from "url";
-import { CONSTANT, loggerService } from "../../../utilities";
+import { CONSTANT } from "../../../utilities";
 import { MessageQueueItem } from "../../types/message-queue.model";
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 class MessageQueue {
     private queue: MessageQueueItem[];
 
     constructor() {
         this.queue = [];
-        logger.info("HL7MessageQueue initialized.");
+        console.log("HL7MessageQueue initialized.");
     }
 
     /**
@@ -24,7 +21,7 @@ class MessageQueue {
      */
     enqueue(message: MessageQueueItem): void {
         this.queue.push(message);
-        logger.info(`HL7MessageQueue: Message enqueued. Current queue size: ${this.queue.length}`);
+        console.log(`HL7MessageQueue: Message enqueued. Current queue size: ${this.queue.length}`);
     }
 
     /**
@@ -33,11 +30,11 @@ class MessageQueue {
      */
     dequeue(): MessageQueueItem | undefined {
         if (this.isEmpty()) {
-            logger.info("HL7MessageQueue: Queue is empty, nothing to dequeue.");
+            console.log("HL7MessageQueue: Queue is empty, nothing to dequeue.");
             return;
         }
         const message = this.queue.shift();
-        logger.info(`HL7MessageQueue: Message dequeued. Current queue size: ${this.queue.length}`);
+        console.log(`HL7MessageQueue: Message dequeued. Current queue size: ${this.queue.length}`);
         return message;
     }
 

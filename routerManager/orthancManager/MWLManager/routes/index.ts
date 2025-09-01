@@ -6,10 +6,6 @@
 
 import express, { Request, Response } from 'express';
 import convertWlToDcmRoute from './mwl.route';
-import { fileURLToPath } from "url";
-import { loggerService } from '../../../utilities';
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 const indexRouter = express.Router();
 
@@ -22,7 +18,7 @@ const indexRouter = express.Router();
  * @returns {Error}  default - Unexpected error
  */
 indexRouter.get('/', (req: Request, res: Response) => {
-    logger.info(`mwl: index get request `)
+    console.log(`mwl: index get request `)
     res.json('Index Route of Orthanc MWL Manager');
 });
 

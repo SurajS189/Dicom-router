@@ -5,12 +5,9 @@
  */
 
 import Knex, { Knex as KnexType } from 'knex';
-import { CONSTANT, getDBSecret, loggerService } from '../utilities';
+import { CONSTANT, getDBSecret } from '../utilities';
 import { Secret } from '../modelsManager/secret.model';
 import { ENVIRONMENT } from '../configurationManager';
-import { fileURLToPath } from 'url';
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 const KNEX_CONFIG = CONSTANT.KNEX_CONFIG;
 
@@ -18,20 +15,20 @@ const knexInstance = Knex<KnexType.Config>({
   client: ENVIRONMENT.KNEX.ENVIRONMENT_APP_KNEX_RDS_CLIENT || KNEX_CONFIG.KNEX_RDS_CLIENT,
   connection: async (): Promise<KnexType.StaticConnectionConfig> => {
     try {
-      logger.info('AWS Secrets call to fetch new secrets');
+      console.log('AWS Secrets call to fetch new secrets');
 
       let secret: Secret = {};
 
       if (
         ENVIRONMENT.AWS.ENVIRONMENT_APP_AWS_VAULT_ENABLED === KNEX_CONFIG.AWS_VAULT_ENABLED
       ) {
-        logger.info('fetching creds from Vault...');
+        console.log('fetching creds from Vault...');
         secret = await getDBSecret(
           ENVIRONMENT.AWS.ENVIRONMENT_APP_AWS_VAULT_REGION!,
           ENVIRONMENT.KNEX.ENVIRONMENT_APP_KNEX_AWS_VAULT_KEY!
         );
       } else {
-        logger.info('fetching creds from env...');
+        console.log('fetching creds from env...');
         secret = {
           username: ENVIRONMENT.KNEX.ENVIRONMENT_APP_KNEX_RDS_USER,
           password: ENVIRONMENT.KNEX.ENVIRONMENT_APP_KNEX_RDS_PASSWORD,
@@ -56,7 +53,7 @@ const knexInstance = Knex<KnexType.Config>({
         expirationChecker: () => tokenExpiration <= Date.now(),
       };
     } catch (err) {
-      logger.error(err);
+      console.error('knex client error: ', err);
       throw new Error('AWS_SECRET_FETCH_FAILED');
     }
   },

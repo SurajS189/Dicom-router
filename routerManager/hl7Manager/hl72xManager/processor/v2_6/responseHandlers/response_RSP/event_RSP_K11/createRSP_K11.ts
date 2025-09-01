@@ -6,11 +6,8 @@
 
 import { Message } from "node-hl7-client";
 import { getHl7Element, getHl7Timestamp } from "../../../../../utils";
-import { CONSTANT, loggerService } from "../../../../../../../utilities";
+import { CONSTANT } from "../../../../../../../utilities";
 import { createOBXSegmentWithPDF } from "../../../../../utils/generateObxPdf";
-import { fileURLToPath } from "url";
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const QUERY = CONSTANT.HL7.V2_6.QUERY_REPORT;
@@ -44,9 +41,9 @@ export function createRSPK11Response(original: Message): string {
 
     response.addSegment(qrdSegment);
 
-    logger.info(`Recieved query for generating response: ${queryName}`);
+    console.log(`Recieved query for generating response: ${queryName}`);
     if (queryName === "SCAN_REPORT_QUERY") {
-        logger.info("Generating response message for scan report query via RSP^K11 for patient:");
+        console.log("Generating response message for scan report query via RSP^K11 for patient:");
         const obx = createOBXSegmentWithPDF('../../../../test/reports/sample_report.pdf');
         response.addSegment(obx);
         return response.toString();

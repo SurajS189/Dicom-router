@@ -5,11 +5,6 @@
  */
 
 import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
-import { fileURLToPath } from "url";
-import { loggerService } from "../../utilities";
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
-
 
 type Message = stableSeriesData; // We can replace 'object' with 'string' or a specific interface if we want
 
@@ -17,7 +12,7 @@ class OrthancStableSeriesQueue {
   private queue: Message[] = [];
 
   constructor() {
-    logger.info("Orthanc-StableSeriesQueue initialized.");
+    console.log("Orthanc-StableSeriesQueue initialized.");
   }
 
   /**
@@ -26,7 +21,7 @@ class OrthancStableSeriesQueue {
    */
   enqueue(message: Message): void {
     this.queue.push(message);
-    logger.info(`Orthanc-StableSeriesQueue: Enqueued. Queue size: ${this.queue.length}`);
+    console.log(`Orthanc-StableSeriesQueue: Enqueued. Queue size: ${this.queue.length}`);
   }
 
   /**
@@ -35,11 +30,11 @@ class OrthancStableSeriesQueue {
    */
   dequeue(): Message | undefined {
     if (this.isEmpty()) {
-      logger.info(`Orthanc-StableSeriesQueue: Queue is empty, nothing to dequeue. (Time:${Date.now()})`);
+      console.log(`Orthanc-StableSeriesQueue: Queue is empty, nothing to dequeue. (Time:${Date.now()})`);
       return undefined;
     }
     const message = this.queue.shift();
-    logger.info(`Orthanc-StableSeriesQueue: Dequeued. Queue size: ${this.size()}`);
+    console.log(`Orthanc-StableSeriesQueue: Dequeued. Queue size: ${this.size()}`);
     return message;
   }
 

@@ -11,11 +11,6 @@ import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { FileObject } from '../modelsManager/file-object.model';
 import { ENVIRONMENT } from '../configurationManager';
-import { fileURLToPath } from 'url';
-import loggerService from './logger-service';
-
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 const pipeline = promisify(stream.pipeline);
 
 // S3Service provides methods for uploading files and generating signed URLs for AWS S3.
@@ -48,7 +43,7 @@ class S3Service {
    * @returns {Promise<string>} The signed URL.
    */
   async getSignedUploadUrl(Key: string, expiresIn = 3600, tags: Record<string, string> = {}): Promise<string> {
-    logger.info(`S3Service.getSignedUploadUrl :: ${Key}`);
+    console.log(`S3Service.getSignedUploadUrl :: ${Key}`);
     const command = new PutObjectCommand({
       Bucket: this.bucketName,
       Key,
@@ -67,7 +62,7 @@ class S3Service {
    * @returns {Promise<void>} Resolves when the upload is complete.
    */
   async uploadFile(file: FileObject, pathPrefix = '/', tags: Tag[] = []): Promise<void> {
-    logger.info(`S3Service.uploadFile :: ${file.name}`);
+    console.log(`S3Service.uploadFile :: ${file.name}`);
     await new Upload({
       client: this.s3,
       params: {

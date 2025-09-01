@@ -11,13 +11,11 @@ import { fileURLToPath } from 'url';
 import { execSaveFile } from '../utils/execSaveFile.util';
 import ENVIRONMENT from '../../../configurationManager/environment';
 import worklistService from '../../../databaseManager/services/worklist-service';
-import { CONSTANT, loggerService } from '../../../utilities';
+import { CONSTANT } from '../../../utilities';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const logger = loggerService.createLogger(__filename);
 
 const binDir = path.resolve(__dirname, '../bin');
 const command = path.resolve(binDir, 'dump2dcm-macos');
@@ -156,16 +154,16 @@ export async function convertAndSaveDicomToTxt(
   try {
     await fs.writeFile(fullPath, content, 'utf-8');
     await convertTxtToWL(fullPath, workListFolderPath);
-    logger.info(`File saved to: ${fullPath}`);
+    console.log(`File saved to: ${fullPath}`);
   } catch (err) {
-    logger.error('Error writing file via execSaveFile:', err);
+    console.error('Error writing file via execSaveFile:', err);
     throw err;
   }
 
   try {
     await worklistService.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
   } catch (error) {
-    logger.error(`Error updating status in DB for worklist id: ${filename}`, error);
+    console.error(`Error updating status in DB for worklist id: ${filename}`, error);
   }
 }
 

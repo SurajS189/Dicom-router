@@ -5,11 +5,8 @@
  */
 
 import { ENVIRONMENT } from '../../configurationManager';
-import { loggerService, TABLES } from '../../utilities';
+import { TABLES } from '../../utilities';
 import knex from '../client';
-import { fileURLToPath } from 'url';
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 // Service class for handling patient-visit-related database operations.
 class PatientVisitService {
@@ -22,7 +19,7 @@ class PatientVisitService {
    * @returns {Promise<any>} - Return a promise.
    */
     async create(data: any, returnFields = '*') {
-        logger.info(`PatientVisitService.createPatientVisit called`);
+        console.log(`PatientVisitService.createPatientVisit called`);
         return knex(`${ENVIRONMENT.DATABASE_SCHEMA}.${TABLES.PATIENT_VISIT}`).insert(data).returning(returnFields);
     }
 }

@@ -5,15 +5,10 @@
  */
 
 import express, { Request, Response } from 'express';
-import { fileURLToPath } from 'url';
 import patientR4Router from '../r4Processor/routes/patient/index';
 import diagnosticReportRouter from '../r4Processor/routes/diagnosticreport/index';
 import visitRouter from '../r4Processor/routes/visit/index';
 import serviceRequestRouter from '../r4Processor/routes/serviceRequest/index';
-import { loggerService } from '../../../utilities';
-
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 const commonRouter = express.Router();
 
 /**

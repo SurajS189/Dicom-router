@@ -9,11 +9,8 @@ import fs from "fs";
 import fsPromises from "fs/promises";
 import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
 import retryS3UploadQueue from "../queue/retryS3Upload.queue";
-import { CONSTANT, S3Service, loggerService } from "../../utilities";
+import { CONSTANT, S3Service } from "../../utilities";
 import { ENVIRONMENT } from "../../configurationManager";
-import { fileURLToPath } from "url";
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.
@@ -59,7 +56,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
             throw new Error(`seriesFolderPath is not a directory: ${seriesFolderPath}`);
         }
     } catch (err) {
-        logger.warn(`Series folder not found for seriesId = ${seriesId}: ${seriesFolderPath}; error: ${err}`);
+        console.warn(`Series folder not found for seriesId = ${seriesId}: ${seriesFolderPath}; error: ${err}`);
         return;
     }
 
@@ -76,7 +73,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
             .sort((a, b) => b.timestamp - a.timestamp);
 
         if (matchingZips.length === 0) {
-            logger.warn(`No ZIPs found in folder for seriesId: ${seriesId}`);
+            console.warn(`No ZIPs found in folder for seriesId: ${seriesId}`);
             return;
         }
 
@@ -115,18 +112,18 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         // Delete entire folder including all ZIPs
         try {
             await fsPromises.rm(seriesFolderPath, { recursive: true, force: true });
-            logger.info(`Deleted folder: ${seriesFolderPath}`);
+            console.log(`Deleted folder: ${seriesFolderPath}`);
         } catch (rmErr) {
-            logger.warn(`Failed to delete folder: ${seriesFolderPath}`, { err: (rmErr as Error).message });
+            console.warn(`Failed to delete folder: ${seriesFolderPath}`, { err: (rmErr as Error).message });
         }
 
     } catch (error) {
         const remainingRetries = retries ?? 0;
-        logger.info(`remaining retry upload: `, remainingRetries)
+        console.log(`remaining retry upload: `, remainingRetries)
         if (remainingRetries > 0) {
             retryS3UploadQueue.enqueue({ ...data, retries: remainingRetries });
         }
-        logger.error(`Error uploading ZIP file for seriesId ${data?.seriesId}`,{ err: (error as Error).message });
+        console.error(`Error uploading ZIP file for seriesId ${data?.seriesId}`,{ err: (error as Error).message });
         throw error;
     }
 }

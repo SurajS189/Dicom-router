@@ -5,10 +5,6 @@
  */
 
 import { SecretsManagerClient, GetSecretValueCommand, GetSecretValueCommandOutput } from '@aws-sdk/client-secrets-manager';
-import loggerService from './logger-service';
-import { fileURLToPath } from 'url';
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 /**
  * Fetches a secret from AWS Secrets Manager and returns it as a key-value object.
@@ -18,7 +14,7 @@ const logger = loggerService.createLogger(__filename);
  * @returns {Promise<Record<string, string>>} A Promise that resolves to an object containing the secret keys and values.
  */
 export const getDBSecret = async ( awsRegion: string, secretName: string ): Promise<Record<string, string>> => {
-  logger.info(`Fetching secrets from AWS for ${awsRegion} and ${secretName}`);
+  console.log(`Fetching secrets from AWS for ${awsRegion} and ${secretName}`);
 
   const client = new SecretsManagerClient({ region: awsRegion });
 
