@@ -45,10 +45,10 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
  * 
  */
 export async function imagePushHandler(data: stableSeriesData, retries: number): Promise<void> {
-    const { seriesId, exportFolder, seriesFolder } = data;
+    const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
-    if (!seriesId || !exportFolder) {
-        throw new Error("Missing seriesId or exportFolder.");
+    if (!seriesId || !studyId || !exportFolder) {
+        throw new Error("Missing seriesId or studyId or exportFolder.");
     }
 
     const seriesFolderPath = seriesFolder;
@@ -90,10 +90,9 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
             throw new Error(`Path marker "${marker}" not found in: ${seriesFolderPath}`);
         }
 
-        const studyNumber = seriesFolderPath.slice(index + marker.length);
         const fileBuffer = await fsPromises.readFile(latestZipPath);
 
-        const uploadInfo = await S3Client.getUploadUrls(studyNumber, [seriesId]);
+        const uploadInfo = await S3Client.getUploadUrls(studyId, [seriesId]);
 
         const seriesEntry = uploadInfo.series.find((s: UploadSeriesInfo) => s.seriesId === seriesId);
         if (!seriesEntry || !seriesEntry.uploadUrl) {
