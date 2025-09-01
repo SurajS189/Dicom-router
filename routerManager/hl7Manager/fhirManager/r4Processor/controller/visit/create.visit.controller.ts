@@ -5,7 +5,6 @@
  */
 
 import { Encounter } from "fhir/r4";
-import { PatientVisitService } from '../../../../../databaseManager/services/index';
 import { CONSTANT } from "../../../../../utilities";
 import { validateVisitResource } from "../../utils/validator/visit/visit.validator";
 import { fhirToModelVisitCreation } from "../../utils/mapper/visit/fhirToModel.visit.util";
@@ -28,7 +27,7 @@ export async function createVisit(data: Encounter) {
     }
 
     const response = fhirToModelVisitCreation(data);
-    const visit = await PatientVisitService.create(response, '*');
-    console.log(`\n Fhir parsed data: \n`, visit);
+
+    // TODO: Add API call to create patient visit
     return { statusCode: STATUS_CODE.SUCCESS, data: response };
 }

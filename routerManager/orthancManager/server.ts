@@ -12,9 +12,10 @@ import '../S3Manager/workers/retryS3Upload.worker';
 import './OrthancStarterStop/starterStoper'
 import './MWLManager/workers/retriveWorklistData.worker'
 import { ENVIRONMENT } from '../configurationManager';
+import { CONSTANT } from '../utilities';
 
 const app = express();
-const PORT = parseInt(ENVIRONMENT.ORTHANC_MANAGER_PORT ?? "3500", 10) || 3500;
+const PORT = parseInt(ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT, 10) || CONSTANT.ORTHANC.PORT;
 
 export async function startOrthancServer(): Promise<void> {
 

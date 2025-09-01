@@ -5,7 +5,6 @@
 - HL7 message ingestion and processing
 - FHIR resource management
 - Orthanc PACS integration for DICOM modality pushes
-- Database logging and audit trails
 
 > Built to streamline interoperability between hospital systems, EMRs, imaging modalities, and backend services.
 
@@ -15,7 +14,7 @@
 - [Architecture Overview](#architecture-overview)
 - [Prerequisites](#Prerequisites)
 - [Installation](#Installation)
-- [Configuration](#configuration)
+- [Configuration](#Configuration)
 - [Usage](#usage)
 - [HL7 Message Handler](#hl7-message-handler)
 - [FHIR Message Handler](#fhir-message-handler)
@@ -93,7 +92,7 @@ Before you begin, ensure you have met the following requirements:
 
 - [Node.js](https://nodejs.org/) (v20.15.1 or later)
 - [npm](https://www.npmjs.com/) (v10.7.0 or later)
-- PostgreSQL
+- [ixc-worklist-function](https://github.com/InnovXcare/ixc-worklist-function#) (for local development)
 - Orthanc (configured to send events to this service)
 
 ## Installation
@@ -119,44 +118,22 @@ Before you begin, ensure you have met the following requirements:
 
 ## Configuration (.env)
 
+Update below values in ~/.spark-dicom-router/config.json for local development
+
 ```
-# local
-HL7_PORT=2575
-FHIR_PORT=3000
-ORTHANC_MANAGER_PORT=3500
-NODE_TLS_REJECT_UNAUTHORIZED=0
-NODE_ENV=local
-ENVIRONMENT_NODE_ENV=local
-SERVER_API_URL=http://localhost:5005/local/dicom
-SERVER_API_USERNAME=dicomsandbox
-SERVER_API_PASSWORD=D!c0mUser
-ENVIRONMENT_RESOURCE_PATH=app
-ENVIRONMENT_APP_AWS_VAULT_ENABLED=N
-ENVIRONMENT_APP_AWS_VAULT_REGION=ap-south-1
-ENVIRONMENT_APP_KNEX_AWS_VAULT_KEY=ixc-nprd-aps1-rds-key-01
-ENVIRONMENT_APP_REDIS_AWS_VAULT_KEY=ixc-nprd-aps1-cache-key-01
-ENVIRONMENT_APP_KNEX_RDS_DB_NAME=spark
-ENVIRONMENT_APP_KNEX_DB_SCHEMA_NAME=spark
-ENVIRONMENT_APP_RDS_MIN_CONNECTIONS=5
-ENVIRONMENT_APP_RDS_MAX_CONNECTIONS=10
-ENVIRONMENT_APP_RDS_ACQUIRE_CONNECTION_TIMEOUT=60000
-ENVIRONMENT_APP_REDIS_HOST=localhost
-ENVIRONMENT_APP_REDIS_PORT=6379
-ENVIRONMENT_APP_REDIS_PASSWORD=
-NODE_TLS_REJECT_UNAUTHORIZED=true
-ENVIRONMENT_USER_COGNITO_JWKS_URI=https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_YYCfDay7G/.well-known/jwks.json
-ORTHANC_STATUS_URL=http://localhost:8042/system
-ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN=true
-ORTHANC_WORKLIST_PATH=/Folder/path/to/Orthanc-MacOS-25.6.4-stable/Worklists
-ORTHANC_START_COMMAND_PATH=/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command
-##not need in cloud
-ENVIRONMENT_APP_KNEX_RDS_CLIENT=pg
-ENVIRONMENT_APP_KNEX_RDS_USER=postgres
-ENVIRONMENT_APP_KNEX_RDS_PASSWORD=password
-ENVIRONMENT_APP_KNEX_RDS_HOST=localhost
-ENVIRONMENT_APP_KNEX_RDS_SSL_ENABLED=N
-ENVIRONMENT_LABEL=prod
-ENVIRONMENT_CHANNEL=stable
+
+{
+  "HL7_PORT": "2575",
+  "FHIR_PORT": "3000",
+  "ORTHANC_MANAGER_PORT": "3500",
+  "SERVER_API_URL": "http://localhost:5005/local/dicom",
+  "SERVER_API_USERNAME": "dicomsandbox",
+  "SERVER_API_PASSWORD": "D!c0mUser",
+  "ORTHANC_STATUS_URL": "http://localhost:8042/system",
+  "ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN": "true",
+  "ORTHANC_WORKLIST_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/Worklists",
+  "ORTHANC_START_COMMAND_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command"
+}
 
 ```
 
@@ -263,7 +240,7 @@ Both these schemas are making use of json-schema-draft-06 which can be download 
 
 ## Orthanc Integration
 
-Configure ORTHANC folder path in env. file and run the emulator.
+Configure ORTHANC folder path in config file and run the emulator.
 
 ## Troubleshooting
 

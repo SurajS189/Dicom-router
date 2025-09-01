@@ -6,7 +6,6 @@
 
 import { Message } from "node-hl7-client";
 import { parseADT_A01 } from "./parseADT_A01";
-import { PatientVisitService } from "../../../../../../../databaseManager/services";
 import { CONSTANT } from "../../../../../../../utilities";
 import { getHl7Element } from "../../../../../utils";
 import { handleADT_A04 } from "../event_ADT_A04/handleADT_A04";
@@ -29,8 +28,9 @@ export async function handleADT_A01(message: Message) {
     const patient = Array.isArray(patientData) ? patientData[0] : patientData;
     visitData = parseADT_A01(message, patient.patient_id);
   }
-  const visit = await PatientVisitService.create(visitData, '*');
-  return visit;
+
+  // TODO: Add API call to create patient visit
+  return visitData;
 }
 
 

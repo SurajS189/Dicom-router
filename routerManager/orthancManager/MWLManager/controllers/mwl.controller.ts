@@ -10,8 +10,6 @@ import fs from 'fs/promises';
 import { fileURLToPath } from 'url';
 import { execSaveFile } from '../utils/execSaveFile.util';
 import ENVIRONMENT from '../../../configurationManager/environment';
-import worklistService from '../../../databaseManager/services/worklist-service';
-import { CONSTANT } from '../../../utilities';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -160,11 +158,12 @@ export async function convertAndSaveDicomToTxt(
     throw err;
   }
 
-  try {
-    await worklistService.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
-  } catch (error) {
-    console.error(`Error updating status in DB for worklist id: ${filename}`, error);
-  }
+  // TODO: Add API call to get by status
+  // try {
+  //   await worklistService.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
+  // } catch (error) {
+  //   console.error(`Error updating status in DB for worklist id: ${filename}`, error);
+  // }
 }
 
 /**

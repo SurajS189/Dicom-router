@@ -5,11 +5,7 @@
  */
 
 import CONSTANT from './constant';
-import { getDBSecret } from './secrets-client';
-import { TABLES } from './db-constants';
 
 export {
-  CONSTANT,
-  getDBSecret,
-  TABLES,
+  CONSTANT
 };
