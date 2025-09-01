@@ -18,6 +18,10 @@ export type EnvironmentConfig = {
   ENVIRONMENT_RESOURCE_PATH?: string;
   ENVIRONMENT_LABEL?: string;
   ENVIRONMENT_CHANNEL?: string;
+  SERVER_API_URL?: string;
+  SERVER_API_USERNAME?: string;
+  SERVER_API_PASSWORD?: string;
+  S3_UPLOAD_RETRY_COUNT?: string;
   KNEX: {
     ENVIRONMENT_APP_KNEX_RDS_CLIENT?: string;
     ENVIRONMENT_APP_KNEX_AWS_VAULT_KEY?: string;
@@ -41,14 +45,6 @@ export type EnvironmentConfig = {
     ENVIRONMENT_APP_REDIS_HOST?: string;
     ENVIRONMENT_APP_REDIS_PORT?: string;
     ENVIRONMENT_APP_REDIS_PASSWORD?: string;
-  },
-  S3: {
-    ENVIRONMENT_S3_LOGS_BUKET_NAME?: string;
-    ENVIRONMENT_S3_BUKET_REGION?: string;
-    ENVIRONMENT_S3_BUKET_NAME?: string;
-    ENVIRONMENT_S3_BUKET_ACCESS_KEY_ID?: string;
-    ENVIRONMENT_S3_BUKET_ACCESS_KEY?: string;
-    S3UPLOAD_RETRY_COUNT?: string;
   },
   LOGGER: {
     ENVIRONMENT_APP_GRAYLOG_SERVER?: string;

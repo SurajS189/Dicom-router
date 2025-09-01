@@ -12,6 +12,8 @@ export default {
   STRING_BASE: 10,
   TOKEN_EXPIRATION: 28800000,
   LOGGER_NAME: 'GRAY LOG',
+  SERVER_API_URL: 'http://localhost:5005/local/dicom',
+  S3_UPLOAD_RETRY_COUNT: '2',
   EXAM_STATUS:{
    NOT_STARTED: 'notStarted',
    SCHEDULED: 'Scheduled',
