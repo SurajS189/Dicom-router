@@ -11,7 +11,6 @@ export default {
   ZERO: 0,
   STRING_BASE: 10,
   TOKEN_EXPIRATION: 28800000,
-  LOGGER_NAME: 'GRAY LOG',
   SERVER_API_URL: 'http://localhost:5005/local/dicom',
   S3_UPLOAD_RETRY_COUNT: '2',
   EXAM_STATUS:{
@@ -30,12 +29,6 @@ export default {
   STATUS_CODE: {
     SUCCESS: 200,
     BAD_REQUEST: 400
-  },
-  GRAY_LOG2_DEBUG_LEVEL: {
-    WARNING: 'warning',
-    NOTICE: 'notice',
-    INFO: 'info',
-    DEBUG: 'debug',
   },
   ENV: {
     LOCAL_ENV: 'local',

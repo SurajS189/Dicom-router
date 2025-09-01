@@ -5,7 +5,6 @@
 - HL7 message ingestion and processing
 - FHIR resource management
 - Orthanc PACS integration for DICOM modality pushes
-- Centralized logging with Winston and Graylog
 - Database logging and audit trails
 
 > Built to streamline interoperability between hospital systems, EMRs, imaging modalities, and backend services.
@@ -21,7 +20,6 @@
 - [HL7 Message Handler](#hl7-message-handler)
 - [FHIR Message Handler](#fhir-message-handler)
 - [Orthanc Integration](#orthanc-integration)
-- [Logging](#logging)
 - [Troubleshooting](#troubleshooting)
 - [License](#License)
 
@@ -31,7 +29,6 @@
 - Support for FHIR resource processing (version r4)
 - Persistent storage of message data for audit and processing
 - Orthanc integration for DICOM modality push events
-- Centralized logging to Graylog for production
 - Console logging with formatting in local development
 - Environment-based configuration
 
@@ -97,7 +94,6 @@ Before you begin, ensure you have met the following requirements:
 - [Node.js](https://nodejs.org/) (v20.15.1 or later)
 - [npm](https://www.npmjs.com/) (v10.7.0 or later)
 - PostgreSQL
-- Graylog (optional, for centralized logs)
 - Orthanc (configured to send events to this service)
 
 ## Installation
@@ -159,12 +155,6 @@ ENVIRONMENT_APP_KNEX_RDS_USER=postgres
 ENVIRONMENT_APP_KNEX_RDS_PASSWORD=password
 ENVIRONMENT_APP_KNEX_RDS_HOST=localhost
 ENVIRONMENT_APP_KNEX_RDS_SSL_ENABLED=N
-#for testing prod logging
-ENVIRONMENT_APP_GRAYLOG_SERVER=127.0.0.1
-ENVIRONMENT_APP_GRAYLOG_PORT=12201
-ENVIRONMENT_SERVICE_GRAYLOG_LEVEL=info
-ENVIRONMENT_SERVICE_GRAYLOG_APP_NAME=local-test-app
-ENVIRONMENT_SERVICE_GRAYLOG_APP_TYPE=api
 ENVIRONMENT_LABEL=prod
 ENVIRONMENT_CHANNEL=stable
 
@@ -275,26 +265,9 @@ Both these schemas are making use of json-schema-draft-06 which can be download 
 
 Configure ORTHANC folder path in env. file and run the emulator.
 
-## Logging
-
-Local: logs are colorized in the console
-
-Production: logs are sent to Graylog via UDP
-
-Uses Winston with environment-based transport configuration
-
-- Example usage: 
-```
-import Logger from './logger';
-const logger = new Logger().createLogger(__filename);
-logger.info('Received HL7 message');
-```
-
 ## Troubleshooting
 
 **Issue                   Possible Cause	              Solution**
-No logs in Graylog	      UDP blocked or Graylog down	  Check host/port; Set NODE_ENV=production
-No logs in console	      Wrong NODE_ENV or log level	  Set NODE_ENV=local
 HL7 messages not parsed	  Incorrect format	            Use correct delimiters
 Orthanc not triggering	  Webhook not configured	      Set Orthanc HttpPost plugin
 

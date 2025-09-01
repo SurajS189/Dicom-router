@@ -4,10 +4,8 @@
  * @author Quest-Global
  */
 
-import CONFIG from "./configuration";
 import ENVIRONMENT from "./environment";
 
 export {
-  CONFIG,
   ENVIRONMENT
 };

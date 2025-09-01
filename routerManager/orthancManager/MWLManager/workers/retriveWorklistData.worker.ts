@@ -5,11 +5,8 @@
  */
 
 import worklistService from "../../../databaseManager/services/worklist-service";
-import { CONSTANT, loggerService } from "../../../utilities";
+import { CONSTANT } from "../../../utilities";
 import { convertJsonToDicomJson } from "../controllers/mwl.controller";
-import { fileURLToPath } from "url";
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 
 let isProcessing = false;
@@ -22,7 +19,7 @@ async function retriveWorklistData() {
     try {
         const worklists = await worklistService.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED, ['*'], 1);
         for (const item of worklists) {
-            logger.info(`Worklist data from db: `, item)
+            console.log(`Worklist data from db: `, item)
             convertJsonToDicomJson(item, item.id);
         }
 

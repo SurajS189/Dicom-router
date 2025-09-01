@@ -5,11 +5,8 @@
  */
 
 import { Message } from "node-hl7-client";
-import { CONSTANT, loggerService } from '../../../utilities';
+import { CONSTANT } from '../../../utilities';
 import { MessageQueueItem } from '../../types/message-queue.model';
-import { fileURLToPath } from "url";
-const __filename = fileURLToPath(import.meta.url);
-const logger = loggerService.createLogger(__filename);
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 
@@ -22,14 +19,14 @@ export default class BaseHL7Processor {
      */
     validateMessage(parsedMessage: Message | null | undefined): boolean {
         if (!parsedMessage) {
-            logger.error('Processor: Message is null or undefined for validation.');
+            console.error('Processor: Message is null or undefined for validation.');
             return false;
         }
 
         const mshSegment = parsedMessage.get(HEADER.HEADER);
 
         if (!mshSegment) {
-            logger.error('Processor: MSH segment not found or is empty.');
+            console.error('Processor: MSH segment not found or is empty.');
             return false;
         }
 
@@ -39,11 +36,11 @@ export default class BaseHL7Processor {
         const hl7Version = parsedMessage.get(HEADER.VERSION);
 
         if (!messageType || !triggerEvent || !messageControlId || !hl7Version) {
-            logger.error(`Processor: Missing required MSH fields for validation. ${HEADER.MESSAGE_TYPE}: ${messageType}, ${HEADER.TRIGGER_EVENT}: ${triggerEvent}, ${HEADER.CONTROL_ID}: ${messageControlId}, ${HEADER.VERSION}: ${hl7Version}`);
+            console.error(`Processor: Missing required MSH fields for validation. ${HEADER.MESSAGE_TYPE}: ${messageType}, ${HEADER.TRIGGER_EVENT}: ${triggerEvent}, ${HEADER.CONTROL_ID}: ${messageControlId}, ${HEADER.VERSION}: ${hl7Version}`);
             return false;
         }
 
-        logger.info(`Processor: MSH Validation successful for ${messageType}^${triggerEvent}.`);
+        console.log(`Processor: MSH Validation successful for ${messageType}^${triggerEvent}.`);
         return true;
     }
 
@@ -57,16 +54,16 @@ export default class BaseHL7Processor {
         const messageType = parsedMessage.get(HEADER.MESSAGE_TYPE);
         const triggerEvent = parsedMessage.get(HEADER.TRIGGER_EVENT);
 
-        logger.info(`Processor: Attempting to process message type: ${messageType}^${triggerEvent}`);
+        console.log(`Processor: Attempting to process message type: ${messageType}^${triggerEvent}`);
 
         if (`${messageType}` === CONSTANT.HL7.V2_6.QUERY.MESSAGE_TYPE && `${triggerEvent}` === CONSTANT.HL7.V2_6.QUERY.EVENT) {
-            logger.info('Processor: Handling QBP^Q22 - Patient Query message.');
+            console.log('Processor: Handling QBP^Q22 - Patient Query message.');
             const patientId = parsedMessage.get(CONSTANT.HL7.V2_6.QUERY.PATIENT_ID);
-            logger.info(`Processor: Query for Patient ID: ${patientId}`);
+            console.log(`Processor: Query for Patient ID: ${patientId}`);
             // return null to return default acknowledgment
             return null;
         } else {
-            logger.info(`Processor: Message type ${messageType}^${triggerEvent} not specifically handled for response generation.`);
+            console.log(`Processor: Message type ${messageType}^${triggerEvent} not specifically handled for response generation.`);
             return null;
         }
     }
