@@ -20,4 +20,5 @@ export type EnvironmentConfig = {
   SERVER_API_USERNAME?: string;
   SERVER_API_PASSWORD?: string;
   S3_UPLOAD_RETRY_COUNT?: string;
+  TOKEN_RETRY_COUNT?: string;
 }

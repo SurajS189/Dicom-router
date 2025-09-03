@@ -5,7 +5,9 @@
  */
 
 import CONSTANT from './constant';
+import { retry } from './retryUtil';
 
 export {
-  CONSTANT
+  CONSTANT,
+  retry
 };

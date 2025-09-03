@@ -33,6 +33,7 @@ function loadConfigFile(): Partial<EnvironmentConfig> {
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: CONSTANT.ORTHANC.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN,
         ORTHANC_WORKLIST_PATH: '',
         ORTHANC_START_COMMAND_PATH: '',
+        TOKEN_RETRY_COUNT: '3'
       };
 
       fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
@@ -61,6 +62,7 @@ const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: loadedConfig.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN,
   ORTHANC_START_COMMAND_PATH: loadedConfig.ORTHANC_START_COMMAND_PATH,
   ORTHANC_WORKLIST_PATH: loadedConfig.ORTHANC_WORKLIST_PATH,
+  TOKEN_RETRY_COUNT: loadedConfig.TOKEN_RETRY_COUNT,
 });
 
 export default ENVIRONMENT;
