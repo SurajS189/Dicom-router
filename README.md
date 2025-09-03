@@ -327,6 +327,11 @@ For the time being, we need to configure orthanc separately from router.
   "OrthancExplorer2": {
     "Enable": true,
     "IsDefaultOrthancUI": false
+  },
+  
+  "LuaScriptsVariables": {
+    "RouterStableSeriesURL": "http://localhost:3500/orthanc-handler/stableseries",
+    "OrthancSeriesExportFolder": "/Path/to/folder/OrthancSeriesExports"
   }
 }
 
@@ -340,11 +345,17 @@ For the time being, we need to configure orthanc separately from router.
 ```
 -- OnStableSeriesExport.lua
 
--- Get persistent export folder (or default)
-local exportFolder = os.getenv("ORTHANC_EXPORT_DIR") or os.getenv("HOME") .. "/OrthancSeriesExports"
-os.execute("mkdir -p " .. exportFolder)
+-- To get the export path and webhookurl from Orthanc config file
+local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
+local exportFolder = luaConfig["OrthancSeriesExportFolder"]
+local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
 
-local WEBHOOK_URL = "http://localhost:3500/orthanc-handler/stableseries"
+if exportFolder ~= nil then
+  os.execute("mkdir -p " .. exportFolder)
+else
+  error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
+end
+
 
 -- Generic notifier using HttpPost for external URLs
 local function notifyWebhook(eventName, payloadTable)
