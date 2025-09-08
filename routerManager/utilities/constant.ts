@@ -11,18 +11,17 @@ export default {
   ZERO: 0,
   STRING_BASE: 10,
   TOKEN_EXPIRATION: 28800000,
-  EXAM_STATUS:{
-   NOT_STARTED: 'notStarted',
-   SCHEDULED: 'Scheduled',
-   COMPLETED: 'Completed'
-  },
-  KNEX_CONFIG: {
-    KNEX_RDS_CLIENT: 'pg',
-    AWS_VAULT_ENABLED: 'Y',
-    KNEX_RDS_SSL_ENABLED: 'N',
-    RDS_MIN_CONNECTIONS: '0',
-    RDS_MAX_CONNECTIONS: '5',
-    RDS_ACQUIRE_CONNECTION_TIMEOUT: '60000',
+  SERVER_API_URL: 'http://localhost:5005/local/dicom',
+  S3_UPLOAD_RETRY_COUNT: '2',
+  DEFAULT_EXPIRATION_TIME_SECONDS: 60,
+  TOKEN_EXPIRATION_BUFFER_SECONDS: 30,
+  MILLISECONDS_PER_SECOND: 1000,
+  API_RETRY_COUNT: 3,
+  RETRY_DELAY_MS: 1000,
+  EXAM_STATUS: {
+    NOT_STARTED: 'notStarted',
+    SCHEDULED: 'Scheduled',
+    COMPLETED: 'Completed'
   },
   STATUS_CODE: {
     SUCCESS: 200,
@@ -147,9 +146,12 @@ export default {
     STATUS: 'active'
   },
   ORTHANC: {
+    PORT: '3500',
     DEVICE: 'ORTHANC',
     TYPE: 'AUTO',
     EXPORT_FOLDER: 'OrthancSeriesExports',
-    STATUS: 'notStarted'
+    STATUS: 'notStarted',
+    STATUS_URL: 'http://localhost:8042/system',
+    ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
   }
 };

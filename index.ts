@@ -4,7 +4,6 @@
  * @author Quest-Global  
  */
 
-import './env';
 import { startFHIRServer } from "./routerManager/hl7Manager/fhirManager/server";
 import { startHL7Server } from "./routerManager/hl7Manager/hl72xManager/server";
 import { startOrthancServer } from "./routerManager/orthancManager/server";

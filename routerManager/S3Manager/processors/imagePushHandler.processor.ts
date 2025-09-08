@@ -5,12 +5,12 @@
  */
 
 import path from "path";
-import fs from "fs";
 import fsPromises from "fs/promises";
 import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
 import retryS3UploadQueue from "../queue/retryS3Upload.queue";
-import { CONSTANT, S3Service } from "../../utilities";
-import { ENVIRONMENT } from "../../configurationManager";
+import { CONSTANT } from "../../utilities";
+import { S3Client } from "../../apiManager";
+import { UploadSeriesInfo } from "../../modelsManager/upload-series-info.model";
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.
@@ -42,10 +42,10 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
  * 
  */
 export async function imagePushHandler(data: stableSeriesData, retries: number): Promise<void> {
-    const { seriesId, exportFolder, seriesFolder } = data;
+    const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
-    if (!seriesId || !exportFolder) {
-        throw new Error("Missing seriesId or exportFolder.");
+    if (!seriesId || !studyId || !exportFolder) {
+        throw new Error("Missing seriesId or studyId or exportFolder.");
     }
 
     const seriesFolderPath = seriesFolder;
@@ -87,27 +87,20 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
             throw new Error(`Path marker "${marker}" not found in: ${seriesFolderPath}`);
         }
 
-        const folderName = seriesFolderPath.slice(index + marker.length);
-        const fileName = latestZip.name;
-        const readStream = fs.createReadStream(latestZipPath);
+        const fileBuffer = await fsPromises.readFile(latestZipPath);
 
-        const uploadDCMFile = {
-            name: fileName,
-            data: readStream,
-        };
+        const uploadInfo = await S3Client.getUploadUrls(studyId, [seriesId]);
 
-
-        if (!ENVIRONMENT.ENVIRONMENT_NODE_ENV) {
-            throw new Error("Missing ENVIRONMENT_NODE_ENV");
+        const seriesEntry = uploadInfo.series.find((s: UploadSeriesInfo) => s.seriesId === seriesId);
+        if (!seriesEntry || !seriesEntry.uploadUrl) {
+            throw new Error(`Upload URL not found for seriesId: ${seriesId}`);
         }
 
-        if (!uploadDCMFile.name || !uploadDCMFile.data) {
-            throw new Error("Invalid file for upload");
+        const success = await S3Client.uploadToSignedUrl(seriesEntry.uploadUrl, fileBuffer);
+
+        if (!success) {
+            throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
-
-        const uploadKey = `${ENVIRONMENT.ENVIRONMENT_NODE_ENV}/DICOM/study/${folderName}/series`;
-
-        await S3Service.uploadFile(uploadDCMFile, uploadKey);
 
         // Delete entire folder including all ZIPs
         try {

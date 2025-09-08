@@ -6,7 +6,6 @@
 
 import { Message } from "node-hl7-client";
 import { parseORM_O01 } from "./parseORM_O01";
-import { WorklistService } from "../../../../../../../databaseManager/services";
 
 /**
  * Parses HL7 message object and creates worklist in DB.
@@ -16,8 +15,9 @@ import { WorklistService } from "../../../../../../../databaseManager/services";
  */
 export async function handleORM_O01(message: Message) {
   const orderData = parseORM_O01(message);
-  const order = await WorklistService.create(orderData, '*');
-  return order;
+
+  // TODO: Add API call to create worklist
+  return orderData;
 }
 
 

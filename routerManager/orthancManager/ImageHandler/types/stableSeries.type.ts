@@ -7,6 +7,7 @@
 export interface stableSeriesData {
   event?: string;
   seriesId: string;
+  studyId: string;
   timestamp: string;
   filePath: string;
   seriesFolder: string,

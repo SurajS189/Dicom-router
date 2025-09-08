@@ -5,11 +5,12 @@
  */
 
 import { ENVIRONMENT } from "../../configurationManager";
+import { CONSTANT } from "../../utilities";
 import { imagePushHandler } from "../processors/imagePushHandler.processor";
 import stableSeriesQueue from "../queue/stableSeries.queue";
 
 // Parse retry count from environment or default to 2
-const parsedRetries = parseInt(ENVIRONMENT.S3.S3UPLOAD_RETRY_COUNT ?? "2", 10);
+const parsedRetries = parseInt(ENVIRONMENT.S3_UPLOAD_RETRY_COUNT ?? CONSTANT.S3_UPLOAD_RETRY_COUNT, 10);
 const retryCount = Number.isFinite(parsedRetries) && parsedRetries >= 0 ? parsedRetries : 2;
 
 // Flag to ensure only one process runs at a time

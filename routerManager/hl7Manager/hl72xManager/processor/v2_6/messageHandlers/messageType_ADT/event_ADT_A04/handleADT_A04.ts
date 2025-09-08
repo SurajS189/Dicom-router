@@ -5,7 +5,6 @@
  */
 
 import { Message } from "node-hl7-client";
-import { PatientService } from "../../../../../../../databaseManager/services";
 import { parseADT_A04 } from "./parseADT_A04";
 
 /**
@@ -16,7 +15,7 @@ import { parseADT_A04 } from "./parseADT_A04";
  */
 export async function handleADT_A04(message: Message) {
   const patientData = parseADT_A04(message);
-  const patient = await PatientService.create(patientData, '*');
-  return patient;
+  // TODO: Add API call to create patient
+  return patientData;
 }
 

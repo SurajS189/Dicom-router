@@ -5,7 +5,6 @@
  */
 
 import { ServiceRequest } from "fhir/r4";
-import { WorklistService } from '../../../../../databaseManager/services/index';
 import { CONSTANT } from "../../../../../utilities";
 import { validateServiceRequestResource } from "../../utils/validator/serviceRequest/serviceRequest.validator";
 import { fhirToModelServiceRequestCreation } from "../../utils/mapper/servicerequest/fhirToModel.servicerequest.util";
@@ -28,7 +27,7 @@ export async function createServiceRequest(data: ServiceRequest) {
     }
 
     const response = fhirToModelServiceRequestCreation(data);
-    const serviceRequest = await WorklistService.create(response, '*');
-    console.log(`\n Fhir parsed data: \n`, serviceRequest);
+
+    // TODO: Add API call to create worklist
     return { statusCode: STATUS_CODE.SUCCESS, data: response };
 }

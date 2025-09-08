@@ -4,10 +4,7 @@
  * @author Quest-Global  
  */
 
-import worklistService from "../../../databaseManager/services/worklist-service";
-import { CONSTANT } from "../../../utilities";
 import { convertJsonToDicomJson } from "../controllers/mwl.controller";
-
 
 let isProcessing = false;
 
@@ -17,12 +14,12 @@ async function retriveWorklistData() {
     isProcessing = true;
 
     try {
-        const worklists = await worklistService.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED, ['*'], 1);
+        // TODO: Add API call to get by status
+        const worklists: Array<{ [key: string]: any }> = [];
         for (const item of worklists) {
             console.log(`Worklist data from db: `, item)
             convertJsonToDicomJson(item, item.id);
         }
-
 
     } catch (error) {
     } finally {
