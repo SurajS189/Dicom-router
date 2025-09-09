@@ -360,10 +360,11 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
 end
 
 -- Called when a DICOM series becomes stable
-function OnStableSeries(seriesId)
+function OnStableSeries(seriesId, tags)
+  local seriesInstanceUID = tags["SeriesInstanceUID"]
   local timestamp = GetTimestamp()
-  local filename = seriesId .. "_" .. timestamp .. ".zip"
-  local seriesFolder = exportFolder .. "/" .. seriesId
+  local filename = seriesInstanceUID .. "_" .. timestamp .. ".zip"
+  local seriesFolder = exportFolder .. "/" .. seriesInstanceUID
   os.execute("mkdir -p " .. seriesFolder)
   local filePath = seriesFolder .. "/" .. filename
 
@@ -383,7 +384,7 @@ function OnStableSeries(seriesId)
 
   local payload = {
     event = "OnStableSeries",
-    seriesId = seriesId,
+    seriesId = seriesInstanceUID,
     studyId= studyUUID,
     timestamp = timestamp,
     filePath = filePath,
