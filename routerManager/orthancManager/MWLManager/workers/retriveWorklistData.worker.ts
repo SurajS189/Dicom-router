@@ -4,6 +4,7 @@
  * @author Quest-Global  
  */
 
+import { ENVIRONMENT } from "../../../configurationManager";
 import { convertJsonToDicomJson } from "../controllers/mwl.controller";
 
 let isProcessing = false;
@@ -28,4 +29,4 @@ async function retriveWorklistData() {
 }
 
 // We are starting the process and is used in server.ts 
-setInterval(retriveWorklistData, 5000) // every 5 second
+setInterval(retriveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS) 

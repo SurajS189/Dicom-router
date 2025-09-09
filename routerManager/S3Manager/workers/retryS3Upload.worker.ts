@@ -6,6 +6,7 @@
 
 import retryS3UploadQueue from "../queue/retryS3Upload.queue";
 import { imagePushHandler } from "../processors/imagePushHandler.processor";
+import { ENVIRONMENT } from "../../configurationManager";
 
 // Flag to ensure only one retry process runs at a time
 let isRetryUploadProcessing = false;
@@ -40,5 +41,5 @@ async function processRetryUploadQueue() {
     }
 }
 
-// Trigger every 5 seconds
-setInterval(processRetryUploadQueue, 5000);
+// Trigger in intervals
+setInterval(processRetryUploadQueue, ENVIRONMENT.S3UPLOAD_RETRY_PROCESS_INTERVAL_MS);

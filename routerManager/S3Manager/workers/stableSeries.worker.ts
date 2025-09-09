@@ -9,9 +9,9 @@ import { CONSTANT } from "../../utilities";
 import { imagePushHandler } from "../processors/imagePushHandler.processor";
 import stableSeriesQueue from "../queue/stableSeries.queue";
 
-// Parse retry count from environment or default to 2
-const parsedRetries = parseInt(ENVIRONMENT.S3_UPLOAD_RETRY_COUNT ?? CONSTANT.S3_UPLOAD_RETRY_COUNT, 10);
-const retryCount = Number.isFinite(parsedRetries) && parsedRetries >= 0 ? parsedRetries : 2;
+// Parse retry count from environment/constant or default to 2
+const parsedRetries = ENVIRONMENT.S3_UPLOAD_RETRY_COUNT;
+const retryCount = parsedRetries !== undefined && Number.isFinite(parsedRetries) && parsedRetries >= 0 ? parsedRetries : 2;
 
 // Flag to ensure only one process runs at a time
 let isProcessing = false;
@@ -39,4 +39,4 @@ async function processStableSeriesQueue() {
 }
 
 // We are starting the process and is used in server.ts 
-setInterval(processStableSeriesQueue, 1000) // every 1 second
+setInterval(processStableSeriesQueue, ENVIRONMENT.S3UPLOAD_PROCESS_INTERVAL_MS) 

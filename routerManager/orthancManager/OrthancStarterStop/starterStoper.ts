@@ -9,6 +9,7 @@ import axios from 'axios';
 import { exec, spawn } from 'child_process';
 import path from 'path';
 import { ENVIRONMENT } from '../../configurationManager';
+import { CONSTANT } from '../../utilities';
 
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL || "http://localhost:8042/system";
@@ -105,8 +106,8 @@ async function gracefulShutdownOrthanc(signal: string) {
     }
 }
 
-// Poll Orthanc status every 5 seconds
-setInterval(() => checkSystemStatus(), 5000);
+// Poll Orthanc status in interval
+setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_INTERVAL_MS);
 
 // Listen for shutdown signals to optionally stop Orthanc
 const shutdownSignals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
