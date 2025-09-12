@@ -5,6 +5,8 @@
  */
 
 import { ENVIRONMENT } from "../../../configurationManager";
+import { WorklistClient } from "../../../apiManager";
+import { CONSTANT } from "../../../utilities";
 import { convertJsonToDicomJson } from "../controllers/mwl.controller";
 
 let isProcessing = false;
@@ -15,8 +17,7 @@ async function retriveWorklistData() {
     isProcessing = true;
 
     try {
-        // TODO: Add API call to get by status
-        const worklists: Array<{ [key: string]: any }> = [];
+        const worklists = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED, CONSTANT.ORTHANC.WORKLIST_LIMIT);
         for (const item of worklists) {
             console.log(`Worklist data from db: `, item)
             convertJsonToDicomJson(item, item.id);

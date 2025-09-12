@@ -5,7 +5,7 @@
  */
 
 export type VisitModel = {
-    visit_status?: string | null
-    visit_date?: string
-    patient_id?: string
+    visitStatus?: string | null
+    visitDate?: Date | null
+    patientId?: string
 }

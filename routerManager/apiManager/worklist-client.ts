@@ -1,0 +1,77 @@
+/**
+ * @file  worklist-client.ts
+ * @description Utilities like API wrappers for worklist APIs.
+ * @author Quest-Global  
+ */
+
+import { ENVIRONMENT } from '../configurationManager';
+import { axiosInstance, CONSTANT, withRetry } from '../utilities';
+import { ServiceRequestModel } from '../hl7Manager/types/create.serviceRequest.model';
+
+const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
+
+export class WorklistClient {
+    /**
+     * Update the status of a worklist item by its ID.
+     * Sends a PUT request to the API with the worklist ID and new status.
+     * Retries the request on failure using `withRetry`.
+     *
+     * @param worklistId - The unique identifier of the worklist item
+     * @param status - The new status to assign to the worklist item
+     * @returns The API response data confirming the update
+     */
+    static async updateStatusById(worklistId: string, status: string) {
+        try {
+            return await withRetry(async () => {
+                const response = await axiosInstance.put(`${API_BASE}/study/status/${worklistId}/${status}`, {}
+                );
+                return response.data;
+            }, 'updateStatusById');
+        } catch (error) {
+            console.error('Failed to update worklist status by id: ', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Retrieve worklist items filtered by status with an optional limit.
+     * Sends a GET request to the API and retries on failure using `withRetry`.
+     *
+     * @param status - The status to filter worklist items by
+     * @param limit - The maximum number of results to return (as a string)
+     * @returns The API response data containing matching worklist items
+     */
+    static async getByStatus(status: string, limit: string) {
+        try {
+            return await withRetry(async () => {
+                const response = await axiosInstance.get(`${API_BASE}/study/status/${encodeURIComponent(status)}/${encodeURIComponent(limit)}`);
+                return response.data;
+            }, 'getByStatus');
+        } catch (error) {
+            console.error('Failed to get worklist by status: ', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Create a new worklist item using the provided service request data.
+     * Sends a POST request to the API and retries on failure using `withRetry`.
+     *
+     * @param worklist - The service request model containing worklist details
+     * @returns The API response data containing the created worklist item
+     */
+    static async create(worklist: ServiceRequestModel) {
+        try {
+            return await withRetry(async () => {
+                const response = await axiosInstance.post(`${API_BASE}/study/create`,
+                    { ...worklist }
+                );
+                return response.data;
+            }, 'worklistCreate');
+        } catch (error) {
+            console.error('Failed to create worklist: ', error);
+            throw error;
+        }
+    }
+}
+

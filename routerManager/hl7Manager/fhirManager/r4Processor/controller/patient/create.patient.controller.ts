@@ -8,6 +8,7 @@ import { Patient } from "fhir/r4";
 import { fhirToModelPatientCreation } from "../../utils/mapper/patient/fhirToModel.patient.util";
 import { validatePatientResource } from "../../utils/validator/patient/patient.validator";
 import { CONSTANT } from "../../../../../utilities";
+import { PatientClient } from "../../../../../apiManager";
 
 const STATUS_CODE = CONSTANT.STATUS_CODE;
 
@@ -27,6 +28,6 @@ export async function createPatient(data: Patient) {
     }
 
     const response = fhirToModelPatientCreation(data);
-    // TODO: Add API call to create patient
-    return { statusCode: STATUS_CODE.SUCCESS, data: response };
+    const patient = await PatientClient.registerPatient(response);
+    return { statusCode: STATUS_CODE.SUCCESS, data: patient };
 }

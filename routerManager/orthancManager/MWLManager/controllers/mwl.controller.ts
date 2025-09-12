@@ -11,6 +11,8 @@ import { fileURLToPath } from 'url';
 import { execSaveFile } from '../utils/execSaveFile.util';
 import ENVIRONMENT from '../../../configurationManager/environment';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
+import { CONSTANT } from '../../../utilities';
+import { WorklistClient } from '../../../apiManager';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -158,12 +160,11 @@ export async function convertAndSaveDicomToTxt(
     throw err;
   }
 
-  // TODO: Add API call to get by status
-  // try {
-  //   await worklistService.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
-  // } catch (error) {
-  //   console.error(`Error updating status in DB for worklist id: ${filename}`, error);
-  // }
+  try {
+    await WorklistClient.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
+  } catch (error) {
+    console.error(`Error updating status in DB for worklist id: ${filename}`, error);
+  }
 }
 
 /**
@@ -172,7 +173,6 @@ export async function convertAndSaveDicomToTxt(
  * @param {string} inputFilePath - Path to the input .txt file.
  * @param {string} outputFolder - Destination folder for the .wl file.
  * @returns {Promise<string>} - Path to the generated .wl file.
- * @throws {Error} - If input file is not a .txt file.
  */
 export async function convertTxtToWL(inputFilePath: string, outputFolder: string): Promise<string> {
   if (!inputFilePath.endsWith('.txt')) {

@@ -4,8 +4,16 @@
  * @author Quest-Global
  */
 
+import { AuthClient } from "./auth-client";
+import { OrthancClient } from "./orthanc-client";
+import { PatientClient } from "./patient-client";
 import { S3Client } from "./s3-client";
+import { WorklistClient } from "./worklist-client";
 
 export {
-  S3Client
+  AuthClient,
+  S3Client,
+  PatientClient,
+  WorklistClient,
+  OrthancClient,
 };

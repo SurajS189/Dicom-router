@@ -8,6 +8,7 @@ import { ServiceRequest } from "fhir/r4";
 import { CONSTANT } from "../../../../../utilities";
 import { validateServiceRequestResource } from "../../utils/validator/serviceRequest/serviceRequest.validator";
 import { fhirToModelServiceRequestCreation } from "../../utils/mapper/servicerequest/fhirToModel.servicerequest.util";
+import { WorklistClient } from "../../../../../apiManager";
 
 const STATUS_CODE = CONSTANT.STATUS_CODE;
 
@@ -27,7 +28,6 @@ export async function createServiceRequest(data: ServiceRequest) {
     }
 
     const response = fhirToModelServiceRequestCreation(data);
-
-    // TODO: Add API call to create worklist
-    return { statusCode: STATUS_CODE.SUCCESS, data: response };
+    const serviceRequest = await WorklistClient.create(response);
+    return { statusCode: STATUS_CODE.SUCCESS, data: serviceRequest };
 }
