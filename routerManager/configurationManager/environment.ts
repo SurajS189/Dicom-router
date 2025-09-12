@@ -1,15 +1,16 @@
 /**
  * @file environment.ts
  * @description Loads application configuration from ~/.spark-dicom-router/config.json to ENVIRONMENT constant.
- * @author YourName
+ * @author Quest-Global
  */
 
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+import CONSTANT from '../utilities/constant';
 import { EnvironmentConfig } from "../modelsManager/environment-config.model";
-import { CONSTANT } from '../utilities';
+
 
 const CONFIG_DIR = path.join(os.homedir(), '.spark-dicom-router');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
@@ -63,6 +64,11 @@ const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
   ORTHANC_START_COMMAND_PATH: loadedConfig.ORTHANC_START_COMMAND_PATH,
   ORTHANC_WORKLIST_PATH: loadedConfig.ORTHANC_WORKLIST_PATH,
   TOKEN_RETRY_COUNT: loadedConfig.TOKEN_RETRY_COUNT,
+  ORTHANC_START_STOP_PROCESS_INTERVAL_MS: loadedConfig.ORTHANC_START_STOP_PROCESS_INTERVAL_MS || CONSTANT.ORTHANC.ORTHANC_START_STOP_PROCESS_INTERVAL_MS,
+  MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: loadedConfig.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS || CONSTANT.ORTHANC.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS,
+  S3_UPLOAD_RETRY_COUNT: loadedConfig.S3_UPLOAD_RETRY_COUNT || CONSTANT.S3MANAGE.S3_UPLOAD_RETRY_COUNT,
+  S3UPLOAD_PROCESS_INTERVAL_MS: loadedConfig.S3UPLOAD_PROCESS_INTERVAL_MS || CONSTANT.S3MANAGE.S3UPLOAD_PROCESS_INTERVAL_MS,
+  S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: loadedConfig.S3UPLOAD_RETRY_PROCESS_INTERVAL_MS || CONSTANT.S3MANAGE.S3UPLOAD_RETRY_PROCESS_INTERVAL_MS,
 });
 
 export default ENVIRONMENT;

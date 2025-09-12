@@ -6,6 +6,7 @@
 
 import { Message } from "node-hl7-client";
 import { parseADT_A04 } from "./parseADT_A04";
+import { PatientClient } from "../../../../../../../apiManager";
 
 /**
  * Parses HL7 message object into a patient data object and creates patient in DB.
@@ -15,7 +16,7 @@ import { parseADT_A04 } from "./parseADT_A04";
  */
 export async function handleADT_A04(message: Message) {
   const patientData = parseADT_A04(message);
-  // TODO: Add API call to create patient
-  return patientData;
+  const patient = await PatientClient.registerPatient(patientData);
+  return patient;
 }
 

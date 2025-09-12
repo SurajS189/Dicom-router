@@ -9,6 +9,7 @@ import { parseADT_A01 } from "./parseADT_A01";
 import { CONSTANT } from "../../../../../../../utilities";
 import { getHl7Element } from "../../../../../utils";
 import { handleADT_A04 } from "../event_ADT_A04/handleADT_A04";
+import { PatientClient } from "../../../../../../../apiManager";
 
 const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
 
@@ -29,8 +30,8 @@ export async function handleADT_A01(message: Message) {
     visitData = parseADT_A01(message, patient.patient_id);
   }
 
-  // TODO: Add API call to create patient visit
-  return visitData;
+  const visit = await PatientClient.createVisit(visitData);
+  return visit;
 }
 
 

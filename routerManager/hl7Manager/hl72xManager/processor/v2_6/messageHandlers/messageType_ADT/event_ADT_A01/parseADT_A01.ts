@@ -5,6 +5,7 @@
  */
 
 import { CONSTANT } from "../../../../../../../utilities";
+import { VisitModel } from "../../../../../../types/create.visit.model";
 import { getHl7DateElement, getHl7Element } from "../../../../../utils";
 import { Message } from "node-hl7-client";
 
@@ -18,10 +19,10 @@ const VISIT = CONSTANT.HL7.V2_6.ADMIT_VISIT;
  * @param {string} patient_id - Patient id.
  * @returns - Returns patient visit data.
  */
-export function parseADT_A01(message: Message, patient_id: string = '') {
+export function parseADT_A01(message: Message, patient_id: string = ''): VisitModel {
     return {
-        visit_status: getHl7Element(message, VISIT.ACCOUNT_STATUS),
-        visit_date: getHl7DateElement(message, VISIT.ADMIT_DATE),
-        patient_id: patient_id != '' ? patient_id : getHl7Element(message, PATIENT.ID)
+        visitStatus: getHl7Element(message, VISIT.ACCOUNT_STATUS),
+        visitDate: getHl7DateElement(message, VISIT.ADMIT_DATE),
+        patientId: patient_id != '' ? patient_id : getHl7Element(message, PATIENT.ID)
     };
 }

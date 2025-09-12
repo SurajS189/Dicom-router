@@ -9,9 +9,8 @@ import axios from 'axios';
 import { exec, spawn } from 'child_process';
 import path from 'path';
 import { ENVIRONMENT } from '../../configurationManager';
+import { OrthancClient } from '../../apiManager';
 
-
-const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL || "http://localhost:8042/system";
 const defaultOrthancPath = path.join(os.homedir(), 'work', 'Orthanc', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
 const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath;
 const orthancStartCommandFilePath = path.resolve(commandPath);
@@ -32,11 +31,9 @@ async function checkSystemStatus() {
     console.log(`Starting checkSystemStatus()`);
 
     try {
-        const response = await axios.get(orthancStatusURL);
-        if (response.status === 200) {
+        if (await OrthancClient.checkOrthancStatus()) {
             console.log(`Orthanc is running...`);
         } else {
-            console.warn(`Orthanc is not running... status code: ${response.status}`);
             await executeStartOrthanc();
         }
     } catch (error: unknown) {
@@ -105,8 +102,8 @@ async function gracefulShutdownOrthanc(signal: string) {
     }
 }
 
-// Poll Orthanc status every 5 seconds
-setInterval(() => checkSystemStatus(), 5000);
+// Poll Orthanc status in interval
+setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_INTERVAL_MS);
 
 // Listen for shutdown signals to optionally stop Orthanc
 const shutdownSignals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];

@@ -5,12 +5,12 @@
  */
 
 export type PatientModel = {
-  patient_name?: string
-  patient_email?: string
-  patient_address?: string
-  patient_phone?: string
-  patient_gender?: string
-  patient_dob?: string
-  patient_emergencycontact?: string
-  patient_aadhaar_no?: string
+  patientName?: string
+  patientEmail?: string
+  patientAddress?: string
+  patientPhone?: string
+  patientGender?: string
+  patientDob?: string
+  patientEmergencycontact?: string
+  patientAadhaarNo?: string
 }

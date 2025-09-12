@@ -6,7 +6,7 @@
 
 import axios from 'axios';
 import { ENVIRONMENT } from '../configurationManager';
-import { CONSTANT, retry } from '../utilities';
+import { CONSTANT, withRetry } from '../utilities';
 import { AuthResponse } from '../modelsManager/auth-response.model';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
@@ -15,7 +15,14 @@ let cachedToken: string | undefined = undefined;
 let tokenExpiry: number | undefined = undefined;
 
 export class AuthClient {
-    private static async login(retryCount: number = CONSTANT.API_RETRY_COUNT, delay: number = CONSTANT.RETRY_DELAY_MS): Promise<string | undefined> {
+    /**
+     * Authenticate with the API and retrieve a new access token.
+     * Uses configured credentials and retries the request on failure.
+     *
+     * @param retryCount - Number of retry attempts (default: CONSTANT.API_RETRY_COUNT)
+     * @returns A valid access token as a string
+     */
+    private static async login(retryCount: number = CONSTANT.API_RETRY_COUNT): Promise<string | undefined> {
         if (!ENVIRONMENT.SERVER_API_USERNAME || !ENVIRONMENT.SERVER_API_PASSWORD) {
             throw new Error('Missing API credentials');
         }
@@ -25,7 +32,7 @@ export class AuthClient {
         }
 
         try {
-            return await retry(async () => {
+            return await withRetry(async () => {
                 const response = await axios.post<AuthResponse>(`${API_BASE}/auth/token`, {
                     username: ENVIRONMENT.SERVER_API_USERNAME,
                     password: ENVIRONMENT.SERVER_API_PASSWORD,
@@ -39,13 +46,19 @@ export class AuthClient {
                 cachedToken = data.accessToken;
                 tokenExpiry = Date.now() + ((data.expiresIn ?? CONSTANT.DEFAULT_EXPIRATION_TIME_SECONDS) - CONSTANT.TOKEN_EXPIRATION_BUFFER_SECONDS) * CONSTANT.MILLISECONDS_PER_SECOND;
                 return cachedToken;
-            }, retryCount, delay);
+            }, 'login', retryCount);
         } catch (err) {
             console.error('Auth login failed: ', err);
             throw err;
         }
     }
 
+    /**
+     * Retrieve a cached access token if it's still valid,
+     * or authenticate to get a new one if the token is expired or missing.
+     *
+     * @returns A valid access token as a string, or undefined if authentication fails
+     */
     static async getToken(): Promise<string | undefined> {
         if (cachedToken && tokenExpiry && Date.now() < tokenExpiry) {
             return cachedToken;

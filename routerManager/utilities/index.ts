@@ -4,10 +4,13 @@
  * @author Quest-Global
  */
 
+import axiosInstance from './axios-instance';
 import CONSTANT from './constant';
-import { retry } from './retryUtil';
+import { withRetry } from './retry-util';
+
 
 export {
   CONSTANT,
-  retry
+  axiosInstance,
+  withRetry
 };

@@ -16,9 +16,9 @@ import { VisitModel } from "../../../../../types/create.visit.model";
 export function fhirToModelVisitCreation(data: Encounter): VisitModel {
 
     return {
-        visit_status: data.extension?.[0]?.valueString ?? null,
-        visit_date: data?.period?.start,
-        patient_id: data?.subject?.identifier?.value,
+        visitStatus: data.extension?.[0]?.valueString ?? null,
+        visitDate: data?.period?.start ? new Date(data?.period?.start) : null,
+        patientId: data?.subject?.identifier?.value,
     }
 
 }

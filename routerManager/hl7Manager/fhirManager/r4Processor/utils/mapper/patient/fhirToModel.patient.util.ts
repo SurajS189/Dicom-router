@@ -20,14 +20,14 @@ export function fhirToModelPatientCreation(data: Patient): PatientModel {
         ?.telecom?.find(t => t.system === "phone")?.value;
 
     return {
-        patient_name: data.name?.[0]?.text,
-        patient_gender: data?.gender || 'unknown',
-        patient_address: data.address?.[0]?.text,
-        patient_email: data.telecom?.find(t => t.system == "email")?.value,
-        patient_phone: data.telecom?.find(t => t.system == "phone")?.value,
-        patient_aadhaar_no: data.identifier?.find(t => t.system == "https://uidai.gov.in")?.value,
-        patient_dob: data.birthDate,
-        patient_emergencycontact: emergencyPhone
+        patientName: data.name?.[0]?.text,
+        patientGender: data?.gender || 'unknown',
+        patientAddress: data.address?.[0]?.text,
+        patientEmail: data.telecom?.find(t => t.system == "email")?.value,
+        patientPhone: data.telecom?.find(t => t.system == "phone")?.value,
+        patientAadhaarNo: data.identifier?.find(t => t.system == "https://uidai.gov.in")?.value,
+        patientDob: data.birthDate,
+        patientEmergencycontact: emergencyPhone
     }
 
 }
