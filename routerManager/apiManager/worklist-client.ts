@@ -63,7 +63,7 @@ export class WorklistClient {
     static async create(worklist: ServiceRequestModel) {
         try {
             return await withRetry(async () => {
-                const response = await axiosInstance.post(`${API_BASE}/study/create`,
+                const response = await axiosInstance.post(`${API_BASE}/study/`,
                     { ...worklist }
                 );
                 return response.data;
