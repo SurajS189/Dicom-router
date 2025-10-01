@@ -1,7 +1,7 @@
 /**
  * @file  worklist-client.ts
  * @description Utilities like API wrappers for worklist APIs.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import { ENVIRONMENT } from '../configurationManager';
@@ -22,7 +22,7 @@ export class WorklistClient {
      */
     static async updateStatusById(worklistId: string, status: string) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.put(`${API_BASE}/study/status/${worklistId}/${status}`, {}
                 );
                 return response.data;
@@ -43,7 +43,7 @@ export class WorklistClient {
      */
     static async getByStatus(status: string, limit: string) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.get(`${API_BASE}/study/status/${encodeURIComponent(status)}/${encodeURIComponent(limit)}`);
                 return response.data;
             }, 'getByStatus');
@@ -62,7 +62,7 @@ export class WorklistClient {
      */
     static async create(worklist: ServiceRequestModel) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/`,
                     { ...worklist }
                 );

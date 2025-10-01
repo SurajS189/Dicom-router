@@ -1,7 +1,7 @@
 /**
  * @file  s3-client.ts
  * @description Utilities like API wrappers for s3 APIs.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import axios from 'axios';
@@ -25,14 +25,16 @@ export class S3Client {
             throw new Error('Invalid studyNumber: must be a non-empty string.');
         }
 
+        const trimmedStudyNumber = studyNumber.trim();
+
         if (!Array.isArray(series) || series.some(s => typeof s !== 'string' || s.trim() === '')) {
             throw new Error('Invalid series: must be an array of non-empty strings.');
         }
 
         try {
-            return await withRetry(async () => {
-                const response = await axiosInstance.post(`${API_BASE}/study/${studyNumber}/upload`,
-                    { studyNumber, series },
+            return await withRetry(async() => {
+                const response = await axiosInstance.post(`${API_BASE}/study/${trimmedStudyNumber}/upload`,
+                    { studyNumber: trimmedStudyNumber, series },
                 );
 
                 return response.data;
@@ -62,13 +64,13 @@ export class S3Client {
         }
 
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const httpsAgent = new https.Agent({
                     rejectUnauthorized: false,
                 });
                 const response = await axios.put(signedUrl, fileBuffer, {
                     headers: {
-                        "Content-Type": "application/zip",
+                        'Content-Type': CONSTANT.S3MANAGE.CONTENT_TYPE_ZIP,
                         'Content-Length': fileBuffer.length
                     },
                     maxBodyLength: Infinity,

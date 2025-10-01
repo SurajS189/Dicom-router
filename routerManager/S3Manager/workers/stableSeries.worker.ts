@@ -1,13 +1,12 @@
 /**
  * @file  [stableSeries.worker.ts]
  * @description Orthanc worker for stableSeries queue.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import { ENVIRONMENT } from "../../configurationManager";
-import { CONSTANT } from "../../utilities";
-import { imagePushHandler } from "../processors/imagePushHandler.processor";
-import stableSeriesQueue from "../queue/stableSeries.queue";
+import { ENVIRONMENT } from '../../configurationManager';
+import { imagePushHandler } from '../processors/imagePushHandler.processor';
+import stableSeriesQueue from '../queue/stableSeries.queue';
 
 // Parse retry count from environment/constant or default to 2
 const parsedRetries = ENVIRONMENT.S3_UPLOAD_RETRY_COUNT;
@@ -22,21 +21,21 @@ let isProcessing = false;
  * @returns {Promise<void>} Resolves once the current item (if any) is processed.
  */
 async function processStableSeriesQueue() {
-  if (isProcessing) return;
-  const stableSeriesData = stableSeriesQueue.dequeue();
-  if (!stableSeriesData) return;
-  isProcessing = true;
+    if (isProcessing) return;
+    const stableSeriesData = stableSeriesQueue.dequeue();
+    if (!stableSeriesData) return;
+    isProcessing = true;
 
-  try {
-    console.log(`Processing seriesId: ${stableSeriesData?.seriesId}`);
-    await imagePushHandler(stableSeriesData, retryCount);
-    console.log(`Processed seriesId ${stableSeriesData?.seriesId} successfully.`);
-  } catch (error) {
-    console.error(`Failed processing seriesId ${stableSeriesData?.seriesId}:`);
-  } finally {
-    isProcessing = false;
-  }
+    try {
+        console.log(`Processing seriesId: ${stableSeriesData?.seriesId}`);
+        await imagePushHandler(stableSeriesData, retryCount);
+        console.log(`Processed seriesId ${stableSeriesData?.seriesId} successfully.`);
+    } catch (error) {
+        console.error(`Failed processing seriesId ${stableSeriesData?.seriesId}:`, error);
+    } finally {
+        isProcessing = false;
+    }
 }
 
-// We are starting the process and is used in server.ts 
-setInterval(processStableSeriesQueue, ENVIRONMENT.S3UPLOAD_PROCESS_INTERVAL_MS) 
+// We are starting the process and is used in server.ts
+setInterval(processStableSeriesQueue, ENVIRONMENT.S3UPLOAD_PROCESS_INTERVAL_MS);

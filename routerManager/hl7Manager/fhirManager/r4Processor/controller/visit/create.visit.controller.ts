@@ -1,16 +1,16 @@
 /**
  * @file  create.visit.controller.ts
  * @description The controller file for creating a visit.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import { Encounter } from "fhir/r4";
-import { CONSTANT } from "../../../../../utilities";
-import { validateVisitResource } from "../../utils/validator/visit/visit.validator";
-import { fhirToModelVisitCreation } from "../../utils/mapper/visit/fhirToModel.visit.util";
-import { PatientClient } from "../../../../../apiManager";
+import { Encounter } from 'fhir/r4';
+import { CONSTANT } from '../../../../../utilities';
+import { validateVisitResource } from '../../utils/validator/visit/visit.validator';
+import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhirToModel.visit.util';
+import { PatientClient } from '../../../../../apiManager';
 
-const STATUS_CODE = CONSTANT.STATUS_CODE;
+const {STATUS_CODE} = CONSTANT;
 
 /**
  * This function adds new visit in 'patient visit' DB.

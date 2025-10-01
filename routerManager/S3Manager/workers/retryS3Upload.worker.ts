@@ -1,12 +1,12 @@
 /**
  * @file [retryS3Upload.worker.ts]
  * @description Worker for handling failed uploads.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import retryS3UploadQueue from "../queue/retryS3Upload.queue";
-import { imagePushHandler } from "../processors/imagePushHandler.processor";
-import { ENVIRONMENT } from "../../configurationManager";
+import retryS3UploadQueue from '../queue/retryS3Upload.queue';
+import { imagePushHandler } from '../processors/imagePushHandler.processor';
+import { ENVIRONMENT } from '../../configurationManager';
 
 // Flag to ensure only one retry process runs at a time
 let isRetryUploadProcessing = false;
@@ -34,7 +34,7 @@ async function processRetryUploadQueue() {
             retryS3UploadQueue.enqueue({ ...stableSeriesData, retries: remainingRetries - 1 });
             console.warn(`[RetryUploadWorker] Re-enqueued seriesId ${seriesId} with retries left: ${remainingRetries - 1}`);
         } else {
-            console.error(`[RetryUploadWorker] Final retry failed for seriesId ${seriesId}`);
+            console.error(`[RetryUploadWorker] Final retry failed for seriesId ${seriesId}`, error);
         }
     } finally {
         isRetryUploadProcessing = false;

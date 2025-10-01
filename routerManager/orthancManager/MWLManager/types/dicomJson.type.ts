@@ -1,7 +1,7 @@
 /**
  * @file  [dicomJson.type.ts]
  * @description The type for the dicomJson [Structure is defined at https://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_F.2.2.html]
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 export interface DicomJsonElement {
@@ -12,7 +12,7 @@ export interface DicomJsonElement {
 
 export type VR = string;
 
-export type DicomJsonValue = 
+export type DicomJsonValue =
   | string
   | number
   | boolean

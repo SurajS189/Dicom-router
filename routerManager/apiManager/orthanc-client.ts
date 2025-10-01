@@ -1,7 +1,7 @@
 /**
  * @file  orthanc-client.ts
  * @description Utilities like API wrappers for orthanc APIs.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import axios from 'axios';

@@ -1,7 +1,7 @@
 /**
  * @file  patient-client.ts
  * @description Utilities like API wrappers for patient APIs.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import { ENVIRONMENT } from '../configurationManager';
@@ -21,7 +21,7 @@ export class PatientClient {
      */
     static async registerPatient(patient: PatientModel) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/patient/register`,
                     { patient },
                 );
@@ -42,9 +42,9 @@ export class PatientClient {
      */
     static async createVisit(visit: VisitModel) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/patient/visit`,
-                    { visit },
+                    { ...visit },
                 );
                 return response.data;
             }, 'createVisit');

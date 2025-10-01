@@ -1,25 +1,24 @@
 /**
  * @file  create.patient.controller.ts
  * @description The controller file for creating a patient.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import { Patient } from "fhir/r4";
-import { fhirToModelPatientCreation } from "../../utils/mapper/patient/fhirToModel.patient.util";
-import { validatePatientResource } from "../../utils/validator/patient/patient.validator";
-import { CONSTANT } from "../../../../../utilities";
-import { PatientClient } from "../../../../../apiManager";
+import { Patient } from 'fhir/r4';
+import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhirToModel.patient.util';
+import { validatePatientResource } from '../../utils/validator/patient/patient.validator';
+import { CONSTANT } from '../../../../../utilities';
+import { PatientClient } from '../../../../../apiManager';
 
-const STATUS_CODE = CONSTANT.STATUS_CODE;
+const {STATUS_CODE} = CONSTANT;
 
 /**
  * Receives patient data and add data to patient list database.
- * 
+ *
  * @params data - Patient details.
  * @return returns response whether patient is created or not.
  */
 export async function createPatient(data: Patient) {
-    console.log(`Fhir received data: \n`, JSON.stringify(data));
 
     const validationResult = validatePatientResource(data);
     if (!validationResult.isValid) {

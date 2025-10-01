@@ -1,16 +1,16 @@
 /**
  * @file  modelToFhir.diagnosticreport.util.ts
  * @description To parse the FHIR Json for report to model.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import { DiagnosticReport } from "fhir/r4";
-import { DiagnosticReportModel } from "../../../../../types/diagnostic-report.model";
+import { DiagnosticReport } from 'fhir/r4';
+import { DiagnosticReportModel } from '../../../../../types/diagnostic-report.model';
 
 /**
  * @function - Receives diagnostic report and
  *             returns the data in a response format.
- * 
+ *
  * @params data - diagnostic report.
  * @return returns a diagnostic report in a response format.
  */

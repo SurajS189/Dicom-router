@@ -1,7 +1,7 @@
 /**
  * @file  [starterStoper.ts]
  * @description This is to start and stop orthanc with status check.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import os from 'os';
@@ -106,9 +106,9 @@ async function gracefulShutdownOrthanc(signal: string) {
 setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_INTERVAL_MS);
 
 // Listen for shutdown signals to optionally stop Orthanc
-const shutdownSignals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
-shutdownSignals.forEach((signal) => {
-    process.on(signal, async () => {
+const shutdownSignals: any = ['SIGINT', 'SIGTERM'];
+shutdownSignals.forEach((signal: string) => {
+    process.on(signal, async() => {
         const shutdownOrthanc = ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?.toLowerCase() === 'true' ? true : false;
         if (shutdownOrthanc) {
             await gracefulShutdownOrthanc(signal);
@@ -116,3 +116,9 @@ shutdownSignals.forEach((signal) => {
     });
 });
 
+process.on('uncaughtException', (err) => {
+    console.error('uncaughtException:', err);
+});
+process.on('unhandledRejection', (reason) => {
+    console.error('unhandledRejection:', reason);
+});

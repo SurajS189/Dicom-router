@@ -1,22 +1,23 @@
 /**
  * @file  common.route.ts
  * @description The common route file for FHIR versions with resourceTypes.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import express, { Request, Response } from 'express';
+import express from 'express';
 import patientR4Router from '../r4Processor/routes/patient/index';
 import diagnosticReportRouter from '../r4Processor/routes/diagnosticreport/index';
 import visitRouter from '../r4Processor/routes/visit/index';
-import serviceRequestRouter from '../r4Processor/routes/serviceRequest/index';
+import serviceRequestRouter from '../r4Processor/routes/servicerequest/index';
+import { CONSTANT } from '../../../utilities';
 const commonRouter = express.Router();
 
 /**
  * Handles route.
  */
 export default commonRouter
-    .get('/', (req: Request, res: Response) => {res.json('Common Route');})
     .use('/r4/Patient', patientR4Router)
     .use('/r4/DiagnosticReport', diagnosticReportRouter)
     .use('/r4/Encounter', visitRouter)
-    .use('/r4/ServiceRequest', serviceRequestRouter);
+    .use('/r4/ServiceRequest', serviceRequestRouter)
+    .use('/', (req, res) => res.sendStatus(CONSTANT.STATUS_CODE.NOT_FOUND));

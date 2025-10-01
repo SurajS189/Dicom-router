@@ -1,13 +1,13 @@
 /**
  * @file parseORM_O01.ts
  * @description Parses HL7 ORM^O01 message and extracts order data object.
- * @author Quest-Global 
+ * @author Quest-Global
  */
 
-import { CONSTANT } from "../../../../../../../utilities";
-import { ServiceRequestModel } from "../../../../../../types/create.serviceRequest.model";
-import { getHl7DateElement, getHl7Element } from "../../../../../utils";
-import { Message } from "node-hl7-client";
+import { CONSTANT } from '../../../../../../../utilities';
+import { ServiceRequestModel } from '../../../../../../types/create.serviceRequest.model';
+import { getHl7DateElement, getHl7Element } from '../../../../../utils';
+import { Message } from 'node-hl7-client';
 
 const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
 const ORDER = CONSTANT.HL7.V2_6.ORDER_CREATE;

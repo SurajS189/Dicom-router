@@ -1,7 +1,7 @@
 /**
  * @file  auth-client.ts
  * @description Defines the APIs to fetch token.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import axios from 'axios';
@@ -32,12 +32,12 @@ export class AuthClient {
         }
 
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axios.post<AuthResponse>(`${API_BASE}/auth/token`, {
                     username: ENVIRONMENT.SERVER_API_USERNAME,
                     password: ENVIRONMENT.SERVER_API_PASSWORD,
                 });
-                const data = response.data;
+                const {data} = response;
 
                 if (!data.accessToken || typeof data.accessToken !== 'string') {
                     throw new Error('Invalid access token received');

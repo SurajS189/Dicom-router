@@ -1,13 +1,13 @@
 /**
  * @file  [retriveWorklistData.worker.ts]
  * @description To retrive data from db to create worklist files.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import { ENVIRONMENT } from "../../../configurationManager";
-import { WorklistClient } from "../../../apiManager";
-import { CONSTANT } from "../../../utilities";
-import { convertJsonToDicomJson } from "../controllers/mwl.controller";
+import { ENVIRONMENT } from '../../../configurationManager';
+import { WorklistClient } from '../../../apiManager';
+import { CONSTANT } from '../../../utilities';
+import { convertJsonToDicomJson } from '../controllers/mwl.controller';
 
 let isProcessing = false;
 
@@ -19,15 +19,16 @@ async function retriveWorklistData() {
     try {
         const worklists = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED, CONSTANT.ORTHANC.WORKLIST_LIMIT);
         for (const item of worklists) {
-            console.log(`Worklist data from db: `, item)
+            console.log(`Worklist data from db: `, item);
             convertJsonToDicomJson(item, item.id);
         }
 
     } catch (error) {
+        console.log('Error on retriveWorklistData', error);
     } finally {
         isProcessing = false;
     }
 }
 
-// We are starting the process and is used in server.ts 
-setInterval(retriveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS) 
+// We are starting the process and is used in server.ts
+setInterval(retriveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS);

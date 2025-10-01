@@ -1,7 +1,7 @@
 /**
  * @file  [index.ts]
  * @description The index route for orthanc image handler
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import express, { Request, Response } from 'express';
@@ -18,9 +18,9 @@ const indexRouter = express.Router();
  * @returns {string} Success message indicating index route is active
  */
 indexRouter.get('/', (req: Request, res: Response) => {
-        console.log('orthanc: GET request', { id: req.params?.id });
-        res.json('Index Route of Orthanc Image Handler');
-    });
+    console.log('orthanc: GET request', { id: req.params?.id });
+    res.json('Index Route of Orthanc Image Handler');
+});
 
 /**
  * Mounts the /stableseries route on the index router.

@@ -1,7 +1,7 @@
 /**
  * @file  diagnostic-report.model.ts
  * @description Basic model file for Diagnostic Report.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 export type DiagnosticReportModel = {

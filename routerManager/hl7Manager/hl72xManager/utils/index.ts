@@ -1,7 +1,7 @@
 /**
  * @file index.ts
  * @description index file for utils.
- * @author Quest-Global 
+ * @author Quest-Global
  */
 
 import { generateMessageId } from './generateMessageId';
@@ -10,8 +10,8 @@ import { getHl7Element } from './getHl7Element';
 import { getHl7Timestamp } from './getHl7Timestamp';
 
 export {
-  generateMessageId,
-  getHl7Element,
-  getHl7Timestamp,
-  getHl7DateElement
+    generateMessageId,
+    getHl7Element,
+    getHl7Timestamp,
+    getHl7DateElement
 };

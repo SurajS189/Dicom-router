@@ -1,7 +1,7 @@
 /**
  * @file  [stableSeries.type.ts]
  * @description The type for stableSeries data that will be used in the queue.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 export interface stableSeriesData {

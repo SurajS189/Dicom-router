@@ -1,7 +1,7 @@
 /**
  * @file  auth-response.model.ts
  * @description Defines the auth response model.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 export type AuthResponse = {

@@ -1,11 +1,11 @@
 /**
  * @file  server.ts
  * @description HL7 TCP server using node-hl7-server
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import { Server, InboundRequest } from 'node-hl7-server';
-import messageQueue from './queue/message_queue';
+import HL7MessageQueue from './queue/hl7_message_queue';
 import './worker/message_processor_worker';
 import { getProcessorByVersion } from './utils/getProcessorByVersion';
 import { CONSTANT } from '../../utilities';
@@ -19,7 +19,7 @@ export async function startHL7Server(): Promise<void> {
 
         const inboundListener = server.createInbound(
             { port: PORT },
-            async (req: InboundRequest, res: any) => {
+            async(req: InboundRequest, res: any) => {
                 console.log(`Message Recieved in HL7 server.`);
                 const parsedMessage = req.getMessage();
 
@@ -31,12 +31,11 @@ export async function startHL7Server(): Promise<void> {
                         console.log('Basic MSH validation failed. Please check required fields.');
                         await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
                     } else {
-                        messageQueue.enqueue({ message: parsedMessage, response_events: res });
-                        console.log('Message enqueued for prossesing.');
+                        HL7MessageQueue.enqueue({ message: parsedMessage, response_events: res });
                     }
                 } catch (error: any) {
                     console.log(`Internal processing failed: ${String(error.message).substring(0, 100)}...`);
-                    await res.sendResponse("AE");
+                    await res.sendResponse('AE');
                 }
             }
         );
@@ -53,10 +52,16 @@ export async function startHL7Server(): Promise<void> {
             console.log('HL7 Server closed');
         });
 
-        process.on('SIGINT', async () => {
+        process.on('SIGINT', async() => {
             console.log('SIGINT received, closing HL7 server...');
             await inboundListener.close();
             process.exit(CONSTANT.HL7.EXIT_CODE);
+        });
+        process.on('uncaughtException', (err) => {
+            console.error('uncaughtException:', err);
+        });
+        process.on('unhandledRejection', (reason) => {
+            console.error('unhandledRejection:', reason);
         });
     } catch (err) {
         console.log('Fatal error:', err);

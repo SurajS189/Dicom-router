@@ -4,20 +4,20 @@
  * @author Quest
  */
 
-import { Message } from "node-hl7-client";
-import BaseHL7Processor from "../base_processor";
-import { handleADT_A04 } from "./messageHandlers/messageType_ADT/event_ADT_A04/handleADT_A04";
-import { CONSTANT } from "../../../../utilities";
-import { MessageQueueItem } from "../../../types/message-queue.model";
-import { createRSPK11Response } from "./responseHandlers/response_RSP/event_RSP_K11/createRSP_K11";
-import { handleQBP_Q11 } from "./messageHandlers/messageType_QBP/event_QBP_Q11/handleQBP_Q11";
-import { handleQRY_R02 } from "./messageHandlers/messageType_QRY/event_QRY_R02/handleQRY_R02";
-import { createORFR04Response } from "./responseHandlers/response_ORF/event_ORF_R04/createORF_RO4";
-import { handleADT_A01 } from "./messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01";
-import { handleORM_O01 } from "./messageHandlers/messageType_ORM/event_ORM_O01/handleORM_O01";
+import { Message } from 'node-hl7-client';
+import BaseHL7Processor from '../base_processor';
+import { handleADT_A04 } from './messageHandlers/messageType_ADT/event_ADT_A04/handleADT_A04';
+import { CONSTANT } from '../../../../utilities';
+import { MessageQueueItem } from '../../../types/message-queue.model';
+import { createRSPK11Response } from './responseHandlers/response_RSP/event_RSP_K11/createRSP_K11';
+import { handleQBP_Q11 } from './messageHandlers/messageType_QBP/event_QBP_Q11/handleQBP_Q11';
+import { handleQRY_R02 } from './messageHandlers/messageType_QRY/event_QRY_R02/handleQRY_R02';
+import { createORFR04Response } from './responseHandlers/response_ORF/event_ORF_R04/createORF_RO4';
+import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01';
+import { handleORM_O01 } from './messageHandlers/messageType_ORM/event_ORM_O01/handleORM_O01';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
-const V2_6 = CONSTANT.HL7.V2_6;
+const {V2_6} = CONSTANT.HL7;
 
 export class V2_6_Processor extends BaseHL7Processor {
 

@@ -1,7 +1,7 @@
 /**
  * @file  create.serviceRequest.model.ts
  * @description Basic sample model file for service request.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 export type ServiceRequestModel = {

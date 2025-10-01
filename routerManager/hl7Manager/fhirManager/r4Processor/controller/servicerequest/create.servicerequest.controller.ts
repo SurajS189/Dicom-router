@@ -1,16 +1,16 @@
 /**
  * @file  create.serviceRequest.controller.ts
  * @description The controller file for creating a service request(orders).
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import { ServiceRequest } from "fhir/r4";
-import { CONSTANT } from "../../../../../utilities";
-import { validateServiceRequestResource } from "../../utils/validator/serviceRequest/serviceRequest.validator";
-import { fhirToModelServiceRequestCreation } from "../../utils/mapper/servicerequest/fhirToModel.servicerequest.util";
-import { WorklistClient } from "../../../../../apiManager";
+import { ServiceRequest } from 'fhir/r4';
+import { CONSTANT } from '../../../../../utilities';
+import { validateServiceRequestResource } from '../../utils/validator/serviceRequest/serviceRequest.validator';
+import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
+import { WorklistClient } from '../../../../../apiManager';
 
-const STATUS_CODE = CONSTANT.STATUS_CODE;
+const {STATUS_CODE} = CONSTANT;
 
 /**
  * creating service request and add data to worklist DB.
@@ -19,7 +19,6 @@ const STATUS_CODE = CONSTANT.STATUS_CODE;
  * @returns  - Add data to worklist DB and returns status.
  */
 export async function createServiceRequest(data: ServiceRequest) {
-    console.log(`Fhir received dataon createServiceRequest: \n`, JSON.stringify(data));
 
     const validationResult = validateServiceRequestResource(data);
     if (!validationResult.isValid) {

@@ -1,16 +1,16 @@
 /**
  * @file  [imagePushHandler.processor.ts]
  * @description Orthanc service to upload zip to external server.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import path from "path";
-import fsPromises from "fs/promises";
-import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
-import retryS3UploadQueue from "../queue/retryS3Upload.queue";
-import { CONSTANT } from "../../utilities";
-import { S3Client } from "../../apiManager";
-import { UploadSeriesInfo } from "../../modelsManager/upload-series-info.model";
+import path from 'path';
+import fsPromises from 'fs/promises';
+import { stableSeriesData } from '../../orthancManager/ImageHandler/types/stableSeries.type';
+import retryS3UploadQueue from '../queue/retryS3Upload.queue';
+import { CONSTANT } from '../../utilities';
+import { S3Client } from '../../apiManager';
+import { UploadSeriesInfo } from '../../modelsManager/upload-series-info.model';
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.
@@ -35,17 +35,17 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
 
 /**
  * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
- * 
+ *
  * @param {stableSeriesData} data - Object containing series information (`seriesId`, `exportFolder`, `seriesFolder`).
  * @param {number} retries - Number of retries remaining in case of upload failure.
  * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
- * 
+ *
  */
 export async function imagePushHandler(data: stableSeriesData, retries: number): Promise<void> {
     const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
     if (!seriesId || !studyId || !exportFolder) {
-        throw new Error("Missing seriesId or studyId or exportFolder.");
+        throw new Error('Missing seriesId or studyId or exportFolder.');
     }
 
     const seriesFolderPath = seriesFolder;
@@ -64,7 +64,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
 
         const files = await fsPromises.readdir(seriesFolderPath);
         const matchingZips = files
-            .filter(file => file.startsWith(`${seriesId}_`) && file.endsWith(".zip"))
+            .filter(file => file.startsWith(`${seriesId}_`) && file.endsWith('.zip'))
             .map(file => ({
                 name: file,
                 timestamp: extractTimestampFromFilename(file, seriesId),
@@ -112,7 +112,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
 
     } catch (error) {
         const remainingRetries = retries ?? 0;
-        console.log(`remaining retry upload: `, remainingRetries)
+        console.log(`remaining retry upload: `, remainingRetries);
         if (remainingRetries > 0) {
             retryS3UploadQueue.enqueue({ ...data, retries: remainingRetries });
         }

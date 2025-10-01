@@ -1,11 +1,14 @@
 /**
  * @file  create.visit.model.ts
  * @description Basic sample model file for visit.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
+import { PatientModel } from './create.patient.model';
+
 export type VisitModel = {
-    visitStatus?: string | null
-    visitDate?: Date | null
-    patientId?: string
+    patientVisit: {
+        visitStatus?: string;
+    }
+    patient?: PatientModel
 }

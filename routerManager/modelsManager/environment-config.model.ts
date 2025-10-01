@@ -25,4 +25,6 @@ export type EnvironmentConfig = {
   MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS?: number;
   S3UPLOAD_PROCESS_INTERVAL_MS?: number;
   S3UPLOAD_RETRY_PROCESS_INTERVAL_MS?: number;
+  HTTP_PROXY?: string;
+  HTTPS_PROXY?: string;
 }

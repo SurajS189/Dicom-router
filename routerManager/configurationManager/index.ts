@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
-import ENVIRONMENT from "./environment";
+import ENVIRONMENT from './environment';
 
 export {
-  ENVIRONMENT
+    ENVIRONMENT
 };

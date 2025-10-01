@@ -1,7 +1,7 @@
 /**
  * @file  retry-util.ts
  * @description Wrap a function with retry logic.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
 import pRetry from 'p-retry';

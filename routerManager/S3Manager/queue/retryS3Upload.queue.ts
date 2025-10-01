@@ -1,58 +1,12 @@
 /**
  * @file  [retryS3Upload.queue.ts]
  * @description Orthanc message queue for queuing failed S3 Uploads.
- * @author Quest-Global  
+ * @author Quest-Global
  */
 
-import { stableSeriesData } from "../../orthancManager/ImageHandler/types/stableSeries.type";
+import { stableSeriesData } from '../../orthancManager/ImageHandler/types/stableSeries.type';
+import { GenericQueue } from '../../utilities';
 
-type RetryS3UploadMessage = stableSeriesData;
+const RetryS3UploadQueue = new GenericQueue<stableSeriesData>('Orthanc-RetryS3UploadQueue');
 
-class RetryS3UploadQueue {
-  private queue: RetryS3UploadMessage[] = [];
-
-  constructor() {
-    console.log("Orthanc-RetryS3UploadQueue for retryUpload initialized.");
-  }
-
-  /**
-   * Adds a message to the end of the queue.
-   * @param message - The message object to enqueue.
-   */
-  enqueue(message: RetryS3UploadMessage): void {
-    this.queue.push(message);
-    console.log(`Orthanc-RetryS3UploadQueue: Enqueued. Queue size: ${this.size()}`);
-  }
-
-  /**
-   * Removes and returns the message at the front of the queue.
-   * @returns The message object, or undefined if the queue is empty.
-   */
-  dequeue(): RetryS3UploadMessage | undefined {
-    if (this.isEmpty()) {
-      console.log(`Orthanc-RetryS3UploadQueue: Queue is empty, nothing to dequeue. (Time:${Date.now()})`);
-      return undefined;
-    }
-    const message = this.queue.shift();
-    console.log(`Orthanc-RetryS3UploadQueue: Dequeued. Queue size: ${this.size()}`);
-    return message;
-  }
-
-  /**
-   * Checks if the queue is empty.
-   * @returns True if the queue is empty, false otherwise.
-   */
-  isEmpty(): boolean {
-    return this.queue.length === 0;
-  }
-
-  /**
-   * Returns the current size of the queue.
-   * @returns The number of messages in the queue.
-   */
-  size(): number {
-    return this.queue.length;
-  }
-}
-
-export default new RetryS3UploadQueue();
+export default RetryS3UploadQueue;

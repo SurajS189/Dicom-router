@@ -1,10 +1,10 @@
 /**
  * @file base_processor.ts
  * @description HL7 message base processor
- * @author Quest-Global 
+ * @author Quest-Global
  */
 
-import { Message } from "node-hl7-client";
+import { Message } from 'node-hl7-client';
 import { CONSTANT } from '../../../utilities';
 import { MessageQueueItem } from '../../types/message-queue.model';
 
@@ -58,8 +58,8 @@ export default class BaseHL7Processor {
 
         if (`${messageType}` === CONSTANT.HL7.V2_6.QUERY.MESSAGE_TYPE && `${triggerEvent}` === CONSTANT.HL7.V2_6.QUERY.EVENT) {
             console.log('Processor: Handling QBP^Q22 - Patient Query message.');
-            const patientId = parsedMessage.get(CONSTANT.HL7.V2_6.QUERY.PATIENT_ID);
-            console.log(`Processor: Query for Patient ID: ${patientId}`);
+            parsedMessage.get(CONSTANT.HL7.V2_6.QUERY.PATIENT_ID);
+
             // return null to return default acknowledgment
             return null;
         } else {

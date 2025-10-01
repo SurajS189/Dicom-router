@@ -1,11 +1,11 @@
 /**
  * @file handleQBP_Q11.ts
  * @description Parses HL7 message object into a patient data.
- * @author Quest-Global 
+ * @author Quest-Global
  */
 
-import { Message } from "node-hl7-client";
-import { parseQBP_Q11 } from "./parseQBP_Q11";
+import { Message } from 'node-hl7-client';
+import { parseQBP_Q11 } from './parseQBP_Q11';
 
 /**
  * Parses QBP^Q11 message object  into a patient data.
@@ -14,6 +14,6 @@ import { parseQBP_Q11 } from "./parseQBP_Q11";
  * @returns - Returns patient data.
  */
 export async function handleQBP_Q11(message: Message) {
-  return parseQBP_Q11(message);
+    return parseQBP_Q11(message);
 }
 

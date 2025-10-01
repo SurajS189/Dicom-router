@@ -1,10 +1,10 @@
 /**
  * @file getHl7Element.ts
  * @description To get the corresponding element from HL7 message.
- * @author Quest-Global 
+ * @author Quest-Global
  */
 
-import { CONSTANT } from "../../../utilities";
+import { CONSTANT } from '../../../utilities';
 
 /**
  * To get the corresponding element value from HL7 message.

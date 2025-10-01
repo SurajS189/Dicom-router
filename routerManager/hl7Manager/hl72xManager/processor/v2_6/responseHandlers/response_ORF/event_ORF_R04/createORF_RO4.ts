@@ -1,13 +1,12 @@
 /**
  * @file createORF_RO4.ts
  * @description Create HL7 response message from received data.
- * @author Quest-Global 
+ * @author Quest-Global
  */
 
-import { Message } from "node-hl7-client";
-import { getHl7Element, getHl7Timestamp } from "../../../../../utils";
-import { CONSTANT } from "../../../../../../../utilities";
-import { createOBXSegmentWithPDF } from "../../../../../utils/generateObxPdf";
+import { Message } from 'node-hl7-client';
+import { getHl7Element, getHl7Timestamp } from '../../../../../utils';
+import { CONSTANT } from '../../../../../../../utilities';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const QUERY = CONSTANT.HL7.V2_6.QUERY_REPORT_LEGACY;
@@ -27,19 +26,16 @@ export function createORFR04Response(original: Message): string {
     const qrdSegment = getHl7Element(original, QUERY.QUERY).toString();
     const queryName = getHl7Element(original, QUERY.DEPARTMENT_DATA_CODE).toString();
     const msh = `${HEADER.HEADER}|^~\\&|${sendingApp}|${sendingFac}|${recievingApp}|${recievingFac}|${getHl7Timestamp()}||ORF^R04|${messageControlId}|P|2.6`;
-    
+
     const response = new Message({ text: msh });
-    const msa = response.addSegment('MSA');
+    const msa = response.addSegment(CONSTANT.HL7.MESSAGE_SEGMENT);
     msa.set(1, CONSTANT.HL7.ACK_STATUS.APPLICATION_ACCEPT);
     msa.set(2, messageControlId);
 
     response.addSegment(qrdSegment);
 
-    console.log(`Recieved query for generating response: ${queryName}`);
-    if (queryName === "REPORT") {
-        console.log("Generating response message for scan report query via RSP^K11 for patient:");
-        const obx = createOBXSegmentWithPDF('../../../../test/reports/sample_report.pdf');
-        response.addSegment(obx);
+    if (queryName === QUERY.REPORT) {
+        // TODO: Add segment for PDF file path with dynamic S3 integration: response.addSegment(obx);
         return response.toString();
     }
 
@@ -57,7 +53,7 @@ export function createORFR04Response(original: Message): string {
 function generateHl7ErrorMessage(msh: string, messageControlId: string, qrdSegment: string): string {
     const errorResponse = new Message({ text: msh });
 
-    const msaError = errorResponse.addSegment('MSA');
+    const msaError = errorResponse.addSegment(CONSTANT.HL7.MESSAGE_SEGMENT);
     msaError.set(1, CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
     msaError.set(2, messageControlId);
 
