@@ -4,27 +4,35 @@
  * @author Quest-Global
  */
 
-import axios, { AxiosInstance, type AxiosProxyConfig } from 'axios';
+import axios, { AxiosInstance } from 'axios';
 import { attachAuthInterceptor } from './auth-interceptor';
 import { ENVIRONMENT } from '../configurationManager';
+import { ProxyAgent } from 'proxy-agent';
 import CONSTANT from './constant';
 
-const proxyUrl = ENVIRONMENT.HTTP_PROXY || ENVIRONMENT.HTTPS_PROXY;
-const trimmedProxyUrl = proxyUrl?.trim();
+const axiosOptions: any = {
+    baseURL: ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL,
+    timeout: CONSTANT.SERVER_API_TIMEOUT,
+    proxy: false,
+};
 
-let proxyConfig: AxiosProxyConfig | false = false;
-
-if (trimmedProxyUrl) {
+const httpProxyUrl = ENVIRONMENT.HTTP_PROXY?.trim();
+if (httpProxyUrl) {
     try {
-        const parsedUrl = new URL(trimmedProxyUrl);
-        proxyConfig = {
-            host: parsedUrl.hostname,
-            port: Number(parsedUrl.port),
-            protocol: parsedUrl.protocol.replace(':', ''),
-        };
-        console.log('Using proxy:', proxyConfig);
-    } catch (error) {
-        console.error(`Invalid proxy URL: ${trimmedProxyUrl}`, error);
+        axiosOptions.httpAgent = new ProxyAgent(httpProxyUrl as any);
+        console.log('Using HTTP proxy:', httpProxyUrl);
+    } catch (err) {
+        console.error('Invalid HTTP proxy:', httpProxyUrl, err);
+    }
+}
+
+const httpsProxyUrl = ENVIRONMENT.HTTPS_PROXY?.trim();
+if (ENVIRONMENT.HTTPS_PROXY?.trim()) {
+    try {
+        axiosOptions.httpsAgent = new ProxyAgent(httpsProxyUrl as any);
+        console.log('Using HTTPS proxy:', ENVIRONMENT.HTTPS_PROXY);
+    } catch (err) {
+        console.error('Invalid HTTPS proxy:', ENVIRONMENT.HTTPS_PROXY, err);
     }
 }
 
@@ -37,11 +45,7 @@ if (trimmedProxyUrl) {
  *
  * @see attachAuthInterceptor - Adds the Authorization header dynamically before each request
  */
-const axiosInstance: AxiosInstance = axios.create({
-    baseURL: ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL,
-    timeout: CONSTANT.SERVER_API_TIMEOUT,
-    proxy: proxyConfig,
-});
+const axiosInstance: AxiosInstance = axios.create(axiosOptions);
 
 attachAuthInterceptor(axiosInstance);
 
