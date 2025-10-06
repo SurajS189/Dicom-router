@@ -27,7 +27,7 @@ if (httpProxyUrl) {
 }
 
 const httpsProxyUrl = ENVIRONMENT.HTTPS_PROXY?.trim();
-if (ENVIRONMENT.HTTPS_PROXY?.trim()) {
+if (httpsProxyUrl) {
     try {
         axiosOptions.httpsAgent = new ProxyAgent(httpsProxyUrl as any);
         console.log('Using HTTPS proxy:', ENVIRONMENT.HTTPS_PROXY);
