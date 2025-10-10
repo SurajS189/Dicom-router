@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Default Sender",
+    "sendingApplication": "SENDER_QUERY_APP",
+    "sendingFacility": "SENDER_QUERY_FACILITY",
+    "IP": "127.0.0.1",
+    "Port": 3001
+  },
+  {
+    "name": "Lab Sender",
+    "sendingApplication": "LAB_APP",
+    "sendingFacility": "LAB_FACILITY",
+    "IP": "127.0.0.1",
+    "Port": 3001
+  },
+  {
+    "name": "Pharmacy Sender",
+    "sendingApplication": "PHARMACY_APP",
+    "sendingFacility": "PHARMACY_FACILITY",
+    "IP": "127.0.0.1",
+    "Port": 3001
+  },
+  {
+    "name": "Admissions Sender",
+    "sendingApplication": "ADMISSIONS_APP",
+    "sendingFacility": "ADMISSIONS_FACILITY",
+    "IP": "127.0.0.1",
+    "Port": 3001
+  }
+]

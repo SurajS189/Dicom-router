@@ -1,0 +1,6 @@
+{
+  "watch": ["routerManager/*"],
+  "ignore": [".git", "node_modules"],
+  "ext": "ts",
+  "exec": "tsx index.ts"
+}

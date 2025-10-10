@@ -1,0 +1,195 @@
+/**
+ * @file  [mwl.controller.ts]
+ * @description The controller to receive dicom json to convert to txt and then to wl file in the worklist folder.
+ * @author Quest-Global
+ */
+
+import { DicomJsonDataset, DicomPersonName, DicomSequenceItem, VR } from '../types/dicomJson.type';
+import path from 'path';
+import fs from 'fs/promises';
+import { execSaveFile } from '../utils/execSaveFile.util';
+import { ENVIRONMENT } from '../../../configurationManager';
+import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
+import { CONSTANT } from '../../../utilities';
+import { WorklistClient } from '../../../apiManager';
+
+const binDir = path.resolve(__dirname, '../bin');
+const command = path.resolve(binDir, 'dump2dcm-macos');
+
+const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
+
+/**
+ * Formats a DICOM tag string by adding parentheses and separating group and element.
+ *
+ * @param {string} tag - The DICOM tag (e.g., '00100010').
+ * @returns {string} - Formatted DICOM tag (e.g., '(0010,0010)').
+ */
+function formatTag(tag: string): string {
+    return `(${tag.slice(0, 4)},${tag.slice(4, 8)})`;
+}
+
+/**
+ * Formats the value of a DICOM element based on its VR (Value Representation).
+ *
+ * @param {VR} vr - The VR type (e.g., 'PN', 'SQ', etc.).
+ * @param {any[]} [value] - The value array of the DICOM element.
+ * @returns {string | null} - Formatted string representation of the value.
+ */
+function formatValue(vr: VR, value?: any[]): string | null {
+    if (!value || value.length === 0) return '(no value available)';
+    if (vr === 'PN') {
+        const formattedNames = value.map((person) => {
+            if (typeof person === 'string') {
+                return person;
+            } else if (typeof person === 'object' && person !== null) {
+                const pn = person as DicomPersonName;
+                const parts = [
+                    pn.Alphabetic ?? '',
+                    pn.Ideographic ?? '',
+                    pn.Phonetic ?? ''
+                ].filter(Boolean);
+                return parts.join('=');
+            } else {
+                return '(no value available)';
+            }
+        });
+
+        return `[${formattedNames.join(', ')}]`;
+    } else if (vr === 'SQ') {
+        return ''; // Handled separately
+    } else {
+        return `[${value[0]}]`;
+    }
+}
+
+// Returns indentation spaces for formatting the DICOM text output.
+function indent(level = 1): string {
+    return '  '.repeat(level);
+}
+
+/**
+ * Converts a DICOM JSON dataset into an array of lines which can be used to save in .txt file.
+ *
+ * @param {DicomJsonDataset} dataset - The input DICOM JSON dataset.
+ * @returns {Promise<string[]>} - Array of formatted lines representing the dataset.
+ */
+export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<string[]> {
+    const lines: string[] = ['# Dicom-Data-Set'];
+
+    for (const tag in dataset) {
+        const element = dataset[tag];
+        const {vr} = element;
+        const value = element.Value;
+        const tagLine = formatTag(tag);
+
+        if (vr === 'SQ') {
+            lines.push(`${tagLine} ${vr}`);
+            const sequenceItems = value || [];
+
+            sequenceItems.forEach((item) => {
+                if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
+                    const dicomItem = item as DicomSequenceItem;
+                    lines.push(`${indent(1)  }(fffe,e000)`);
+                    for (const innerTag in dicomItem) {
+                        const innerElement = dicomItem[innerTag];
+                        const innerVR = innerElement.vr;
+                        const innerValue = innerElement.Value;
+                        const innerTagLine = formatTag(innerTag);
+                        const formatted = formatValue(innerVR, innerValue);
+
+                        if (formatted === null) {
+                            lines.push(`${indent(2)  }${innerTagLine} ${innerVR} (no value available)`);
+                        } else {
+                            lines.push(`${indent(2)  }${innerTagLine} ${innerVR} ${formatted}`);
+                        }
+                    }
+                    lines.push(`${indent(1)  }(fffe,e00d)`);
+                } else {
+                    // Optional: handle invalid or unexpected sequence item types
+                    lines.push(`${indent(1)  }(fffe,e000)`);
+                    lines.push(`${indent(1)  }(fffe,e00d)`);
+                }
+            });
+            lines.push(`(fffe,e0dd)`);
+        } else {
+            const formatted = formatValue(vr, value);
+            if (formatted === null) {
+                lines.push(`${tagLine} ${vr} (no value available)`);
+            } else {
+                lines.push(`${tagLine} ${vr} ${formatted}`);
+            }
+        }
+    }
+
+    return lines;
+}
+
+/**
+ * Converts a DICOM JSON dataset to .txt, then uses `dump2dcm` to convert it to .wl format.
+ * Also updates the worklist status in the database.
+ *
+ * @param {DicomJsonDataset} dataset - The input DICOM JSON dataset.
+ * @param {string} filename - The base name of the file to be saved.
+ * @param {string} [folderPath] - Optional output folder path; defaults to configured path.
+ * @returns {Promise<void>}
+ */
+export async function convertAndSaveDicomToTxt(
+    dataset: DicomJsonDataset,
+    filename: string,
+    folderPath: string = workListFolderPath
+): Promise<void> {
+    const lines = await convertJsonToTxt(dataset);
+    const content = lines.join('\n');
+
+    const timestamp = Date.now().toString();
+
+    const fileNameToSave = filename || timestamp;
+    const fullPath = path.join(folderPath, `${fileNameToSave}.txt`);
+
+    await fs.mkdir(folderPath, { recursive: true });
+    try {
+        await fs.writeFile(fullPath, content, 'utf-8');
+        await convertTxtToWL(fullPath, workListFolderPath);
+        console.log(`File saved to: ${fullPath}`);
+    } catch (err) {
+        console.error('Error writing file via execSaveFile:', err);
+        throw err;
+    }
+
+    try {
+        await WorklistClient.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
+    } catch (error) {
+        console.error(`Error updating status in DB for worklist id: ${filename}`, error);
+    }
+}
+
+/**
+ * Converts a .txt DICOM dataset file to a .wl file using the `dump2dcm` utility.
+ *
+ * @param {string} inputFilePath - Path to the input .txt file.
+ * @param {string} outputFolder - Destination folder for the .wl file.
+ * @returns {Promise<string>} - Path to the generated .wl file.
+ */
+export async function convertTxtToWL(inputFilePath: string, outputFolder: string): Promise<string> {
+    if (!inputFilePath.endsWith('.txt')) {
+        throw new Error('Invalid input file. Expected a .txt file');
+    }
+
+    const fileName = `${path.basename(inputFilePath, '.txt')  }.wl`;
+    const outputPath = path.join(outputFolder, fileName);
+    await execSaveFile(command, [inputFilePath, outputPath]); // instead of command, use "dump2dcm" if dcmtk installed in system.
+    return outputPath;
+}
+
+/**
+ * Maps generic JSON data to a DICOM JSON dataset and converts it to a worklist file (.wl).
+ *
+ * @param {any} jsonData - The incoming non-DICOM JSON data.
+ * @param {string} name - Name/ID used for the file.
+ * @returns {Promise<void>}
+ */
+export async function convertJsonToDicomJson(jsonData: any, name: string): Promise<void> {
+    const dicomJson = mapJsonToDicomJson(jsonData);
+    const resp = await convertAndSaveDicomToTxt(dicomJson, name);
+    return resp;
+}

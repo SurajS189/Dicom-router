@@ -1,0 +1,99 @@
+/**
+ * @file v2_6_processor.ts
+ * @description HL7 message processor for v2.6
+ * @author Quest
+ */
+
+import { Message } from 'node-hl7-client';
+import BaseHL7Processor from '../base_processor';
+import { handleADT_A04 } from './messageHandlers/messageType_ADT/event_ADT_A04/handleADT_A04';
+import { CONSTANT } from '../../../../utilities';
+import { MessageQueueItem } from '../../../types/message-queue.model';
+import { createRSPK11Response } from './responseHandlers/response_RSP/event_RSP_K11/createRSP_K11';
+import { handleQBP_Q11 } from './messageHandlers/messageType_QBP/event_QBP_Q11/handleQBP_Q11';
+import { handleQRY_R02 } from './messageHandlers/messageType_QRY/event_QRY_R02/handleQRY_R02';
+import { createORFR04Response } from './responseHandlers/response_ORF/event_ORF_R04/createORF_RO4';
+import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01';
+import { handleORM_O01 } from './messageHandlers/messageType_ORM/event_ORM_O01/handleORM_O01';
+
+const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
+const {V2_6} = CONSTANT.HL7;
+
+export class V2_6_Processor extends BaseHL7Processor {
+
+    /**
+     * Performs basic validation on the HL7 message header (MSH segment).
+     * @param parsedMessage - The parsed HL7 message object from node-hl7-server.
+     * @returns True if message passes basic validation, false otherwise.
+     */
+    validateMessage(parsedMessage: Message | null | undefined): boolean {
+        if (!parsedMessage) {
+            console.error('v2.6_Processor: Message is null or undefined for validation.');
+            return false;
+        }
+
+        const mshSegment = parsedMessage.get(HEADER.HEADER);
+
+        if (!mshSegment) {
+            console.error('v2.6_Processor: MSH segment not found or is empty.');
+            return false;
+        }
+
+        const messageType = parsedMessage.get(HEADER.MESSAGE_TYPE);
+        const triggerEvent = parsedMessage.get(HEADER.TRIGGER_EVENT);
+        const messageControlId = parsedMessage.get(HEADER.CONTROL_ID);
+        const hl7Version = parsedMessage.get(HEADER.VERSION);
+
+        if (!messageType || !triggerEvent || !messageControlId || !hl7Version) {
+            console.error(`v2.6_Processor: Missing required MSH fields for validation. ${HEADER.MESSAGE_TYPE}: ${messageType}, ${HEADER.TRIGGER_EVENT}: ${triggerEvent}, ${HEADER.CONTROL_ID}: ${messageControlId}, ${HEADER.VERSION}: ${hl7Version}`);
+            return false;
+        }
+
+        console.log(`v2.6_Processor: MSH Validation successful for ${messageType}^${triggerEvent}.`);
+        return true;
+    }
+
+    /**
+     * Processes an HL7 message based on its type and returns a response HL7 string.
+     * @param parsedMessage - The parsed HL7 message object from node-hl7-server.
+     * @returns The HL7 response message string (e.g., RSP^K22) or null if no specific response is needed.
+     */
+    async processMessage(messageQueueItem: MessageQueueItem): Promise<string | null> {
+        const parsedMessage: Message = messageQueueItem.message as Message;
+        const messageType = parsedMessage.get(HEADER.MESSAGE_TYPE);
+        const triggerEvent = parsedMessage.get(HEADER.TRIGGER_EVENT);
+        const key = `${messageType}^${triggerEvent}`;
+
+        console.log(`v2.6_Processor: Attempting to process message type: ${messageType}^${triggerEvent}`);
+        switch (key) {
+            case `${V2_6.REGISTER_PATIENT.MESSAGE_TYPE}^${V2_6.REGISTER_PATIENT.TRIGGER_EVENT}`:
+                const patientDataADT = await handleADT_A04(parsedMessage);
+                console.log('v2.6_Processor: Received HL7 ADT^A04 message, parsed patient:', patientDataADT);
+                return null;
+
+            case `${V2_6.QUERY_REPORT.MESSAGE_TYPE}^${V2_6.QUERY_REPORT.TRIGGER_EVENT}`:
+                const patientDataQBP = await handleQBP_Q11(parsedMessage);
+                console.log('v2.6_Processor: Received HL7 QBP^Q11 message, parsed patient:', patientDataQBP);
+                return createRSPK11Response(parsedMessage);
+
+            case `${V2_6.QUERY_REPORT_LEGACY.MESSAGE_TYPE}^${V2_6.QUERY_REPORT_LEGACY.TRIGGER_EVENT}`:
+                const patientDataQRY = await handleQRY_R02(parsedMessage);
+                console.log('v2.6_Processor: Received HL7 QRY^R02 message, parsed patient:', patientDataQRY);
+                return createORFR04Response(parsedMessage);
+
+            case `${V2_6.ADMIT_VISIT.MESSAGE_TYPE}^${V2_6.ADMIT_VISIT.TRIGGER_EVENT}`:
+                const visitDataADT = await handleADT_A01(parsedMessage);
+                console.log('v2.6_Processor: Received HL7 ADT^A01 message, parsed visit:', visitDataADT);
+                return null;
+
+            case `${V2_6.ORDER_CREATE.MESSAGE_TYPE}^${V2_6.ORDER_CREATE.TRIGGER_EVENT}`:
+                const orderData = await handleORM_O01(parsedMessage);
+                console.log('v2.6_Processor: Received HL7 ORM^O01 message, parsed order:', orderData);
+                return null;
+
+            default:
+                console.log(`v2.6_Processor: Message type ${messageType}^${triggerEvent} not specifically handled for response generation.`);
+                return CONSTANT.HL7.ACK_STATUS.APPLICATION_REJECT;
+        }
+    }
+}

@@ -1,0 +1,34 @@
+/**
+ * @file  diagnosticreport.controller.ts
+ * @description The controller file for creating a diagnostic report.
+ * @author Quest-Global
+ */
+
+import { CONSTANT } from '../../../../../utilities';
+import { DiagnosticReportModel } from '../../../../types/diagnostic-report.model';
+import { modelToFhirGetDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
+
+const {STATUS_CODE} = CONSTANT;
+
+/**
+ * Receives patient id and returns a diagnostic report.
+ *
+ * @param {string} id - Patient Id.
+ * @return returns a diagnostic report.
+ */
+export function getDiagnosticReport(id: string) {
+
+    if (!id || id === '0') {
+        console.error('FHIR Patient validation failed: id should have a valid non-zero value.');
+        return { statusCode: STATUS_CODE.BAD_REQUEST, data: 'Report id is invalid.' };
+    }
+
+    // TODO: Add PDF file path with dynamic S3 integration; pdfData = getPDFData();
+    // Temporary data used for development/testing only.
+    const pdfData: DiagnosticReportModel = {
+        id,
+        base64Pdf: 'dummy-base64-string'
+    };
+    const response = modelToFhirGetDiagnosticReport(pdfData);
+    return { statusCode: STATUS_CODE.SUCCESS, data: response };
+}

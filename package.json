@@ -1,0 +1,65 @@
+{
+  "name": "ixc-router",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "tsx index.ts",
+    "dev": "nodemon",
+    "lint": "eslint . --ext .ts",
+    "lint-fix": "eslint . --ext .ts --fix",
+    "clean": "rimraf dist dist-bundle build",
+    "build": "tsc -p tsconfig.json",
+    "build:bundle": "tsup",
+    "pkg:mac:arm64": "pkg dist-bundle/index.js --targets node18-macos-arm64 --output build/ixc-router-macos-arm64",
+    "pkg:mac:x64": "pkg dist-bundle/index.js --targets node18-macos-x64   --output build/ixc-router-macos-x64",
+    "pkg:linux:x64": "pkg dist-bundle/index.js --targets node18-linux-x64   --output build/ixc-router-linux-x64",
+    "pkg:win:x64": "pkg dist-bundle/index.js --targets node18-win-x64     --output build/ixc-router-win-x64.exe",
+    "pkg:all": "npm run clean && npm run build && npm run build:bundle && npm run pkg:mac:arm64 && npm run pkg:mac:x64 && npm run pkg:linux:x64 && npm run pkg:win:x64"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [],
+  "dependencies": {
+    "@types/express": "^5.0.3",
+    "@types/fhir": "^0.0.41",
+    "ajv": "^8.17.1",
+    "axios": "^1.10.0",
+    "express": "^5.1.0",
+    "node-hl7-server": "^3.3.0",
+    "p-retry": "^7.0.0",
+    "proxy-agent": "^6.5.0",
+    "ts-node": "^10.9.2",
+    "url": "^0.11.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.36.0",
+    "@typescript-eslint/eslint-plugin": "^8.45.0",
+    "@typescript-eslint/parser": "^8.45.0",
+    "eslint": "^9.36.0",
+    "globals": "^16.4.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.3",
+    "nodemon": "^3.1.10",
+    "pkg": "^5.8.1",
+    "prettier": "^3.6.2",
+    "rimraf": "^6.0.0",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.45.0"
+  },
+  "lint-staged": {
+    "*.js": "eslint ./"
+  },
+  "pkg": {
+    "assets": [
+      "configurationManager/config.json",
+      "fhirschemas/*.json",
+      "node_modules/ajv/dist/refs/*.json"
+    ]
+  }
+}

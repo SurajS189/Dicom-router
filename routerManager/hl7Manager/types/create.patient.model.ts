@@ -1,0 +1,17 @@
+/**
+ * @file  create.patient.model.ts
+ * @description Basic sample model file for Patient.
+ * @author Quest-Global
+ */
+
+export type PatientModel = {
+  id?: string
+  name?: string
+  email?: string
+  address?: string
+  phone?: string
+  gender?: string
+  dob?: string
+  emergencyContact?: string
+  aadhaarNo?: string
+}
