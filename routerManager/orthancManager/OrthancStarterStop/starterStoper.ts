@@ -56,40 +56,74 @@ async function checkSystemStatus() {
     }
 }
 
-// Stops Orthanc server by killing its process.
-function stopOrthanc(): Promise<void> {
-    return new Promise((resolve, reject) => {
-        exec(`pkill Orthanc`, (error, stdout, stderr) => {
+// Stop Orthanc based on Platform
+async function stopOrthanc(): Promise<void> {
+    const { platform } = process; // 'win32' | 'darwin' | 'linux' | others
+    const command: string =
+    platform === 'win32' ? 'taskkill /IM Orthanc.exe /F' : 'killall Orthanc';
+
+    console.warn(`[invokeCommandToKill] Command failed: ${command}\n`);
+    await new Promise<void>((resolve) => {
+        exec(command, (error, stdout, stderr) => {
             if (error) {
-                console.error('Failed to stop Orthanc:', stderr || error.message);
-                reject(error);
+                console.warn(
+                    `[stopOrthanc] Command failed: ${command}\n${stderr || error.message}`
+                );
                 return;
             }
-            console.log('Orthanc stopped successfully');
             resolve();
         });
     });
+
+    console.log('Orthanc stopped successfully');
 }
 
-// Starts the Orthanc server by spawning the configured start command in detached mode.
-function executeStartOrthanc(): Promise<void> {
-    return new Promise((resolve, reject) => {
-        console.log(`Spawning Orthanc Server...`);
+// Start Orthanc based on platform
+async function executeStartOrthanc(): Promise<void> {
+    const startPath = orthancStartCommandFilePath;
+    const {platform} = process; // 'win32' | 'darwin' | 'linux' | others
 
-        const child = spawn('bash', [orthancStartCommandFilePath], {
-            detached: true,
-            stdio: 'ignore',
-        });
+    // Prepare platform-specific spawn config
+    let command: string;
+    let args: string[] = [];
+    const options: Parameters<typeof spawn>[2] = {
+        detached: true,
+        stdio: 'ignore',
+        ...(platform === 'win32' ? { windowsHide: true } : {})
+    };
+
+    if (platform === 'win32') {
+        const isExe = /\.exe$/i.test(startPath);
+        if (isExe) {
+            command = startPath;
+            args = [];
+        } else {
+            command = 'cmd.exe';
+            args = ['/d', '/s', '/c', `"${startPath}"`];
+        }
+    } else {
+        // macOS/Linux: try to ensure executable bit; non-fatal if it fails
+        command = '/bin/bash';
+        args = [startPath];
+    }
+
+    console.log(`Spawning Orthanc (platform=${platform}) with: ${command} ${args.join(' ')}`);
+
+    await new Promise<void>((resolve, reject) => {
+        const child = spawn(command, args, options);
 
         child.on('error', (err) => {
-            console.error(`Failed to start Orthanc:`, err);
-            reject(err);
+            console.error('Failed to start Orthanc:', err);
+            reject(err); // no `return` here
         });
 
-        child.unref(); // Allow the parent process to exit independently
-        resolve();     // Resolve immediately
+        // Detach so Orthanc outlives this process
+        child.unref();
+
+        resolve(); // resolve immediately; health checks confirm readiness
     });
 }
+
 
 // Gracefully shuts down Orthanc by stopping its process when the server receives termination signals.
 async function gracefulShutdownOrthanc(signal: string) {

@@ -6,17 +6,61 @@
 
 import { DicomJsonDataset, DicomPersonName, DicomSequenceItem, VR } from '../types/dicomJson.type';
 import path from 'path';
-import fs from 'fs/promises';
 import { execSaveFile } from '../utils/execSaveFile.util';
 import { ENVIRONMENT } from '../../../configurationManager';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 import { CONSTANT } from '../../../utilities';
 import { WorklistClient } from '../../../apiManager';
-
-const binDir = path.resolve(__dirname, '../bin');
-const command = path.resolve(binDir, 'dump2dcm-macos');
+import * as fsp from 'node:fs/promises';
+import * as os from 'os';
+import { access, copyFile, chmod } from 'fs/promises';
+import { constants as FS } from 'node:fs';
 
 const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
+
+/**
+ * Ensure the platform-specific `dump2dcm` binary exists on disk and is executable.
+ * Works in both dev (node) and packaged (`pkg`) runtimes.
+ */
+export async function ensureExecutableOnDisk(): Promise<string> {
+    // packaged? (true when running from a `pkg` binary)
+    const isPackaged = !!(process as any).pkg;
+
+    // app root folder (real filesystem path)
+    const baseDir = isPackaged
+        ? path.dirname(process.execPath)            // when packaged with `pkg`
+        : path.resolve(__dirname, '../..');         // adjust as needed for dev
+
+    // pick the right binary name per platform
+    const binName =
+    process.platform === 'darwin' ? 'dump2dcm-macos' :
+        process.platform === 'linux'  ? 'dump2dcm-linux' :
+            process.platform === 'win32'  ? 'dump2dcm-win.exe' :
+                'dump2dcm'; // fallback
+
+    // candidate path when the binary is emitted to disk (dev or packaged w/ assets)
+    const emittedPath = path.join(baseDir, 'bin', binName);
+
+    try {
+    // if it exists and is executable, use it
+        await access(emittedPath, FS.X_OK);
+        return emittedPath;
+    } catch {
+    // otherwise, try to copy from within the snapshot/bundle to a temp file
+    // (works whether bundled by `pkg` or just present alongside sources)
+        const bundledPath = path.resolve(__dirname, '../bin', binName);
+        const tempOut = path.join(os.tmpdir(), binName);
+
+        await copyFile(bundledPath, tempOut);
+
+        if (process.platform !== 'win32') {
+            await chmod(tempOut, 0o755);
+        }
+
+        return tempOut;
+    }
+}
+
 
 /**
  * Formats a DICOM tag string by adding parentheses and separating group and element.
@@ -146,9 +190,9 @@ export async function convertAndSaveDicomToTxt(
     const fileNameToSave = filename || timestamp;
     const fullPath = path.join(folderPath, `${fileNameToSave}.txt`);
 
-    await fs.mkdir(folderPath, { recursive: true });
+    await fsp.mkdir(folderPath, { recursive: true });
     try {
-        await fs.writeFile(fullPath, content, 'utf-8');
+        await fsp.writeFile(fullPath, content, 'utf-8');
         await convertTxtToWL(fullPath, workListFolderPath);
         console.log(`File saved to: ${fullPath}`);
     } catch (err) {
@@ -177,6 +221,7 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
 
     const fileName = `${path.basename(inputFilePath, '.txt')  }.wl`;
     const outputPath = path.join(outputFolder, fileName);
+    const command = await ensureExecutableOnDisk();
     await execSaveFile(command, [inputFilePath, outputPath]); // instead of command, use "dump2dcm" if dcmtk installed in system.
     return outputPath;
 }
