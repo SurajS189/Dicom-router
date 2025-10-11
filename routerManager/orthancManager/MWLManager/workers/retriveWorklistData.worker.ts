@@ -8,6 +8,8 @@ import { ENVIRONMENT } from '../../../configurationManager';
 import { WorklistClient } from '../../../apiManager';
 import { CONSTANT } from '../../../utilities';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';
+import { upsertFromCloud } from '../../../dbManager/worklistMgr/upsert';
+import { getAllPendingItems } from '../../../dbManager/worklistMgr/mwl';
 
 let isProcessing = false;
 
@@ -18,8 +20,10 @@ async function retriveWorklistData() {
 
     try {
         const worklists = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED, CONSTANT.ORTHANC.WORKLIST_LIMIT);
-        for (const item of worklists) {
-            console.log(`Worklist data from db: `, item);
+        worklists.forEach(upsertFromCloud);
+
+        const PendingWorklists = await getAllPendingItems();
+        for (const item of PendingWorklists) {
             convertJsonToDicomJson(item, item.id);
         }
 

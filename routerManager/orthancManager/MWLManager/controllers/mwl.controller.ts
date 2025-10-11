@@ -13,10 +13,11 @@ import { CONSTANT } from '../../../utilities';
 import { WorklistClient } from '../../../apiManager';
 import * as fsp from 'node:fs/promises';
 import * as os from 'os';
-import { access, copyFile, chmod } from 'fs/promises';
-import { constants as FS } from 'node:fs';
+import { copyFile, chmod } from 'fs/promises';
+import { updateStatusOfPendingItems } from '../../../dbManager/worklistMgr/mwl';
 
 const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
+
 
 /**
  * Ensure the platform-specific `dump2dcm` binary exists on disk and is executable.
@@ -25,29 +26,12 @@ const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
 export async function ensureExecutableOnDisk(): Promise<string> {
     // packaged? (true when running from a `pkg` binary)
     const isPackaged = !!(process as any).pkg;
-
-    // app root folder (real filesystem path)
-    const baseDir = isPackaged
-        ? path.dirname(process.execPath)            // when packaged with `pkg`
-        : path.resolve(__dirname, '../..');         // adjust as needed for dev
-
-    // pick the right binary name per platform
     const binName =
     process.platform === 'darwin' ? 'dump2dcm-macos' :
         process.platform === 'linux'  ? 'dump2dcm-linux' :
             process.platform === 'win32'  ? 'dump2dcm-win.exe' :
                 'dump2dcm'; // fallback
-
-    // candidate path when the binary is emitted to disk (dev or packaged w/ assets)
-    const emittedPath = path.join(baseDir, 'bin', binName);
-
-    try {
-    // if it exists and is executable, use it
-        await access(emittedPath, FS.X_OK);
-        return emittedPath;
-    } catch {
-    // otherwise, try to copy from within the snapshot/bundle to a temp file
-    // (works whether bundled by `pkg` or just present alongside sources)
+    if (isPackaged){
         const bundledPath = path.resolve(__dirname, '../bin', binName);
         const tempOut = path.join(os.tmpdir(), binName);
 
@@ -56,9 +40,13 @@ export async function ensureExecutableOnDisk(): Promise<string> {
         if (process.platform !== 'win32') {
             await chmod(tempOut, 0o755);
         }
-
         return tempOut;
     }
+    // app root folder (real filesystem path)
+    const baseDir = path.resolve(__dirname, '../../../..');
+    // candidate path when the binary is emitted to disk (dev or packaged w/ assets)
+    const emittedPath = path.join(baseDir, 'bin', binName);
+    return emittedPath;
 }
 
 
@@ -195,15 +183,11 @@ export async function convertAndSaveDicomToTxt(
         await fsp.writeFile(fullPath, content, 'utf-8');
         await convertTxtToWL(fullPath, workListFolderPath);
         console.log(`File saved to: ${fullPath}`);
+        updateStatusOfPendingItems(filename, 'created', 'Created Successfully' );
     } catch (err) {
         console.error('Error writing file via execSaveFile:', err);
+        updateStatusOfPendingItems(filename, 'notCreated', 'Error writing file via execSaveFile:' );
         throw err;
-    }
-
-    try {
-        await WorklistClient.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
-    } catch (error) {
-        console.error(`Error updating status in DB for worklist id: ${filename}`, error);
     }
 }
 
