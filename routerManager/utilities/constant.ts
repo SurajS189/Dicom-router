@@ -177,6 +177,13 @@ export default {
         S3_UPLOAD_RETRY_COUNT: 2,
         S3UPLOAD_PROCESS_INTERVAL_MS: 1000,
         S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: 1000,
-        CONTENT_TYPE_ZIP: 'application/zip'
-    }
+        CONTENT_TYPE_ZIP: 'application/zip',
+    },
+    PACKAGE: {
+        PLATFORM: {
+            WINDOWS: 'win32',
+            MAC: 'darwin',
+            LINUX: 'linux',
+        }
+    },
 };

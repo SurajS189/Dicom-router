@@ -16,7 +16,8 @@ import * as os from 'os';
 import { access, copyFile, chmod } from 'fs/promises';
 import { constants as FS } from 'node:fs';
 
-const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
+const WORK_LIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
+const PACKAGE = CONSTANT.PACKAGE;
 
 /**
  * Ensure the platform-specific `dump2dcm` binary exists on disk and is executable.
@@ -28,14 +29,14 @@ export async function ensureExecutableOnDisk(): Promise<string> {
 
     // app root folder (real filesystem path)
     const baseDir = isPackaged
-        ? path.dirname(process.execPath)            // when packaged with `pkg`
-        : path.resolve(__dirname, '../..');         // adjust as needed for dev
+        ? path.dirname(process.execPath)
+        : path.resolve(__dirname, '../..');
 
     // pick the right binary name per platform
     const binName =
-    process.platform === 'darwin' ? 'dump2dcm-macos' :
-        process.platform === 'linux'  ? 'dump2dcm-linux' :
-            process.platform === 'win32'  ? 'dump2dcm-win.exe' :
+    process.platform === PACKAGE.PLATFORM.MAC ? 'dump2dcm-macos' :
+        process.platform === PACKAGE.PLATFORM.LINUX  ? 'dump2dcm-linux' :
+            process.platform === PACKAGE.PLATFORM.WINDOWS  ? 'dump2dcm-win.exe' :
                 'dump2dcm'; // fallback
 
     // candidate path when the binary is emitted to disk (dev or packaged w/ assets)
@@ -53,7 +54,7 @@ export async function ensureExecutableOnDisk(): Promise<string> {
 
         await copyFile(bundledPath, tempOut);
 
-        if (process.platform !== 'win32') {
+        if (process.platform !== PACKAGE.PLATFORM.WINDOWS) {
             await chmod(tempOut, 0o755);
         }
 
@@ -180,7 +181,7 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
 export async function convertAndSaveDicomToTxt(
     dataset: DicomJsonDataset,
     filename: string,
-    folderPath: string = workListFolderPath
+    folderPath: string = WORK_LIST_FOLDER_PATH
 ): Promise<void> {
     const lines = await convertJsonToTxt(dataset);
     const content = lines.join('\n');
@@ -193,7 +194,7 @@ export async function convertAndSaveDicomToTxt(
     await fsp.mkdir(folderPath, { recursive: true });
     try {
         await fsp.writeFile(fullPath, content, 'utf-8');
-        await convertTxtToWL(fullPath, workListFolderPath);
+        await convertTxtToWL(fullPath, WORK_LIST_FOLDER_PATH);
         console.log(`File saved to: ${fullPath}`);
     } catch (err) {
         console.error('Error writing file via execSaveFile:', err);

@@ -10,12 +10,13 @@ import { exec, spawn } from 'child_process';
 import path from 'path';
 import { ENVIRONMENT } from '../../configurationManager';
 import { OrthancClient } from '../../apiManager';
+import { CONSTANT } from '../../utilities';
 
 const defaultOrthancPath = path.join(os.homedir(), 'work', 'Orthanc', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
 const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath;
 const orthancStartCommandFilePath = path.resolve(commandPath);
 let isProcessing = false;
-
+const PACKAGE = CONSTANT.PACKAGE;
 
 /**
  * Checks if Orthanc server is running by querying its status endpoint.
@@ -60,7 +61,7 @@ async function checkSystemStatus() {
 async function stopOrthanc(): Promise<void> {
     const { platform } = process; // 'win32' | 'darwin' | 'linux' | others
     const command: string =
-    platform === 'win32' ? 'taskkill /IM Orthanc.exe /F' : 'killall Orthanc';
+    platform === PACKAGE.PLATFORM.WINDOWS ? 'taskkill /IM Orthanc.exe /F' : 'killall Orthanc';
 
     console.warn(`[invokeCommandToKill] Command failed: ${command}\n`);
     await new Promise<void>((resolve) => {
@@ -89,10 +90,10 @@ async function executeStartOrthanc(): Promise<void> {
     const options: Parameters<typeof spawn>[2] = {
         detached: true,
         stdio: 'ignore',
-        ...(platform === 'win32' ? { windowsHide: true } : {})
+        ...(platform === PACKAGE.PLATFORM.WINDOWS ? { windowsHide: true } : {})
     };
 
-    if (platform === 'win32') {
+    if (platform === PACKAGE.PLATFORM.WINDOWS) {
         const isExe = /\.exe$/i.test(startPath);
         if (isExe) {
             command = startPath;
