@@ -12,5 +12,6 @@ export interface stableSeriesData {
   filePath: string;
   seriesFolder: string,
   exportFolder: string;
+  accessionNo: string;
   retries?: number; // for queues to retry upload
 }

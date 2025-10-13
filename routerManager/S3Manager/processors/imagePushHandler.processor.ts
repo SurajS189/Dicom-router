@@ -101,7 +101,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         if (!success) {
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
-
+        // TODO: Update study status by getting accession number and update study uid to the table
         // Delete entire folder including all ZIPs
         try {
             await fsPromises.rm(seriesFolderPath, { recursive: true, force: true });
