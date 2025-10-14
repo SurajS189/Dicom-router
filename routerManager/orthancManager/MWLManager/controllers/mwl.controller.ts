@@ -9,8 +9,6 @@ import path from 'path';
 import { execSaveFile } from '../utils/execSaveFile.util';
 import { ENVIRONMENT } from '../../../configurationManager';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
-import { CONSTANT } from '../../../utilities';
-import { WorklistClient } from '../../../apiManager';
 import * as fsp from 'node:fs/promises';
 import * as os from 'os';
 import { copyFile, chmod } from 'fs/promises';
