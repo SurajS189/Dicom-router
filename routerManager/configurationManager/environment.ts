@@ -7,7 +7,6 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-
 import CONSTANT from '../utilities/constant';
 import { EnvironmentConfig } from '../modelsManager/environment-config.model';
 

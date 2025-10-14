@@ -28,7 +28,7 @@ export class PatientClient {
                 return response.data;
             }, 'registerPatient');
         } catch (error) {
-            console.error('Failed to register patient: ', error);
+            console.error('PatientClient: registerPatient, Failed to register patient: ', error);
             throw error;
         }
     }
@@ -49,7 +49,7 @@ export class PatientClient {
                 return response.data;
             }, 'createVisit');
         } catch (error) {
-            console.error('Failed to create visit: ', error);
+            console.error('PatientClient: createVisit, Failed to create visit: ', error);
             throw error;
         }
     }

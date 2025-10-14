@@ -19,12 +19,14 @@ async function retriveWorklistData() {
     isProcessing = true;
 
     try {
-        const worklists = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED, CONSTANT.ORTHANC.WORKLIST_LIMIT);
-        worklists.forEach(upsertFromCloud);
+        const worklists = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED);
+        if (worklists?.data) {
+            worklists?.data.forEach(upsertFromCloud);
 
-        const PendingWorklists = await getAllPendingItems();
-        for (const item of PendingWorklists) {
-            convertJsonToDicomJson(item, item.id);
+            const PendingWorklists = await getAllPendingItems();
+            for (const item of PendingWorklists) {
+                convertJsonToDicomJson(item, item?.id);
+            }
         }
 
     } catch (error) {

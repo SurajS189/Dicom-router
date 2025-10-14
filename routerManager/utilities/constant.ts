@@ -30,6 +30,7 @@ export default {
         ACCEPT: 202,
         BAD_REQUEST: 400,
         NOT_FOUND: 404,
+        INTERNAL_SERVER_ERROR: 500,
     },
     ENV: {
         LOCAL_ENV: 'local',
@@ -91,6 +92,7 @@ export default {
                 DOB: 'PID.7',
                 EMERGENCY_CONTACT_FIRST_NAME: 'NK1.2.1',
                 EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
+                EMERGENCY_CONTACT_NUMBER: 'NK1.5',
                 AADHAAR: 'PID.19',
                 ID: 'PID.2',
                 ACCOUNT_NUMBER: 'PID.18',
@@ -171,12 +173,11 @@ export default {
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,
-        WORKLIST_LIMIT: '200',
     },
     S3MANAGE:{
         S3_UPLOAD_RETRY_COUNT: 2,
         S3UPLOAD_PROCESS_INTERVAL_MS: 1000,
         S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: 1000,
-        CONTENT_TYPE_ZIP: 'application/zip'
+        CONTENT_TYPE_ZIP: 'application/zip',
     }
 };

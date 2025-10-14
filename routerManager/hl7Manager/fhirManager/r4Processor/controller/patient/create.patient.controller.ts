@@ -10,7 +10,7 @@ import { validatePatientResource } from '../../utils/validator/patient/patient.v
 import { CONSTANT } from '../../../../../utilities';
 import { PatientClient } from '../../../../../apiManager';
 
-const {STATUS_CODE} = CONSTANT;
+const { STATUS_CODE } = CONSTANT;
 
 /**
  * Receives patient data and add data to patient list database.
@@ -20,13 +20,20 @@ const {STATUS_CODE} = CONSTANT;
  */
 export async function createPatient(data: Patient) {
 
-    const validationResult = validatePatientResource(data);
-    if (!validationResult.isValid) {
-        console.error('FHIR Patient validation failed:', validationResult.message);
-        return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
+    try {
+        console.log('FHIR R4: createPatient called.');
+        const validationResult = validatePatientResource(data);
+        if (!validationResult.isValid) {
+            console.error('FHIR Patient validation failed:', validationResult.message);
+            return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
+        }
+
+        const response = fhirToModelPatientCreation(data);
+        const patient = await PatientClient.registerPatient(response);
+        return { statusCode: STATUS_CODE.SUCCESS, data: patient };
+    } catch (error) {
+        console.error('FHIR R4: createPatient error', error);
+        throw error;
     }
 
-    const response = fhirToModelPatientCreation(data);
-    const patient = await PatientClient.registerPatient(response);
-    return { statusCode: STATUS_CODE.SUCCESS, data: patient };
 }

@@ -7,6 +7,9 @@
 
 // Formats a full name string into DICOM Person Name (PN) format: Family^Given^Middle.
 function formatDicomName(name: string): string {
+    if (!name || typeof name !== 'string') {
+        return '';
+    }
     const parts = name.trim().split(/\s+/);
     const givenName = parts[0] || '';
     const middleName = parts[1] || '';

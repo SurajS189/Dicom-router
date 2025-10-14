@@ -22,13 +22,13 @@ export class WorklistClient {
      */
     static async updateStatusById(worklistId: string, status: string) {
         try {
-            return await withRetry(async() => {
-                const response = await axiosInstance.put(`${API_BASE}/study/status/${worklistId}/${status}`, {}
+            return await withRetry(async () => {
+                const response = await axiosInstance.put(`${API_BASE}/study/update/${worklistId}/${status}`, {}
                 );
                 return response.data;
             }, 'updateStatusById');
         } catch (error) {
-            console.error('Failed to update worklist status by id: ', error);
+            console.error('WorklistClient: updateStatusById, Failed to update worklist status by id: ', error);
             throw error;
         }
     }
@@ -41,14 +41,14 @@ export class WorklistClient {
      * @param limit - The maximum number of results to return (as a string)
      * @returns The API response data containing matching worklist items
      */
-    static async getByStatus(status: string, limit: string) {
+    static async getByStatus(status: string) {
         try {
-            return await withRetry(async() => {
-                const response = await axiosInstance.get(`${API_BASE}/study/status/${encodeURIComponent(status)}/${encodeURIComponent(limit)}`);
+            return await withRetry(async () => {
+                const response = await axiosInstance.get(`${API_BASE}/study/status/${encodeURIComponent(status)}`);
                 return response.data;
             }, 'getByStatus');
         } catch (error) {
-            console.error('Failed to get worklist by status: ', error);
+            console.error('WorklistClient: getByStatus, Failed to get worklist by status: ', error);
             throw error;
         }
     }
@@ -62,14 +62,14 @@ export class WorklistClient {
      */
     static async create(worklist: ServiceRequestModel) {
         try {
-            return await withRetry(async() => {
+            return await withRetry(async () => {
                 const response = await axiosInstance.post(`${API_BASE}/study/`,
                     { ...worklist }
                 );
                 return response.data;
             }, 'worklistCreate');
         } catch (error) {
-            console.error('Failed to create worklist: ', error);
+            console.error('WorklistClient: create, Failed to create worklist: ', error);
             throw error;
         }
     }

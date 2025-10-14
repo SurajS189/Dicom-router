@@ -11,7 +11,7 @@ import path from 'path';
 import { ENVIRONMENT } from '../../configurationManager';
 import { OrthancClient } from '../../apiManager';
 
-const defaultOrthancPath = path.join(os.homedir(), 'work', 'Orthanc', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
+const defaultOrthancPath = path.join(os.homedir(), '.spark-dicom-router', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
 const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath;
 const orthancStartCommandFilePath = path.resolve(commandPath);
 let isProcessing = false;
@@ -115,14 +115,21 @@ async function executeStartOrthanc(): Promise<void> {
         child.on('error', (err) => {
             console.error('Failed to start Orthanc:', err);
             reject(err); // no `return` here
+            console.error('Failed to start Orthanc:', err);
+            reject(err); // no `return` here
         });
 
         // Detach so Orthanc outlives this process
         child.unref();
 
         resolve(); // resolve immediately; health checks confirm readiness
+        // Detach so Orthanc outlives this process
+        child.unref();
+
+        resolve(); // resolve immediately; health checks confirm readiness
     });
 }
+
 
 
 // Gracefully shuts down Orthanc by stopping its process when the server receives termination signals.

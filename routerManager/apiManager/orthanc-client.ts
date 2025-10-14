@@ -23,7 +23,7 @@ export class OrthancClient {
 
             return response.status === CONSTANT.STATUS_CODE.SUCCESS;
         } catch (error) {
-            console.error('Check orthanc status error : ', error);
+            console.error('OrthancClient: checkOrthancStatus, Check orthanc status error : ', error);
             throw error;
         }
     }

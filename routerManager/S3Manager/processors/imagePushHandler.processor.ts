@@ -9,7 +9,7 @@ import fsPromises from 'fs/promises';
 import { stableSeriesData } from '../../orthancManager/ImageHandler/types/stableSeries.type';
 import retryS3UploadQueue from '../queue/retryS3Upload.queue';
 import { CONSTANT } from '../../utilities';
-import { S3Client } from '../../apiManager';
+import { S3Client, WorklistClient } from '../../apiManager';
 import { UploadSeriesInfo } from '../../modelsManager/upload-series-info.model';
 
 /**
@@ -101,7 +101,8 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         if (!success) {
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
-        // TODO: Update study status by getting accession number and update study uid to the table
+        await WorklistClient.updateStatusById(accessionNo, CONSTANT.EXAM_STATUS.COMPLETED);
+        
         // Delete entire folder including all ZIPs
         try {
             await fsPromises.rm(seriesFolderPath, { recursive: true, force: true });

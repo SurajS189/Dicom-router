@@ -15,7 +15,7 @@ function InitializingDB(){
         migrate();
         console.log('Initializing DB ready at:', dbPath);
     } catch (error) {
-        console.error(`Failed to initialize DB: ${  error}`);
+        console.error(`Failed to initialize DB: ${error}`);
     }
 }
 
