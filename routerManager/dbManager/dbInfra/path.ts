@@ -4,7 +4,6 @@
  * @author Quest-Global
  */
 
-
 import os from 'os';
 import path from 'path';
 

@@ -17,22 +17,22 @@ export const dbPath = path.join(dataDir, 'local_worklist.sqlite');
 let _db: Database<sqlite3.Database, sqlite3.Statement> | null = null;
 
 export async function getDb(): Promise<Database<sqlite3.Database, sqlite3.Statement>> {
-    if (_db) return _db;
+  if (_db) return _db;
 
-    // Ensure data directory exists
-    await fs.mkdir(dataDir, { recursive: true });
+  // Ensure data directory exists
+  await fs.mkdir(dataDir, { recursive: true });
 
-    _db = await open({
-        filename: dbPath,
-        driver: sqlite3.Database
-    });
+  _db = await open({
+    filename: dbPath,
+    driver: sqlite3.Database
+  });
 
-    await _db.exec(`
+  await _db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA synchronous = NORMAL;  -- FULL is safer, slower
     PRAGMA busy_timeout = 5000;   -- wait up to 5s when locked
   `);
 
-    return _db;
+  return _db;
 }

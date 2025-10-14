@@ -10,7 +10,7 @@ import { validateVisitResource } from '../../utils/validator/visit/visit.validat
 import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhirToModel.visit.util';
 import { PatientClient } from '../../../../../apiManager';
 
-const {STATUS_CODE} = CONSTANT;
+const { STATUS_CODE } = CONSTANT;
 
 /**
  * This function adds new visit in 'patient visit' DB.
@@ -19,16 +19,22 @@ const {STATUS_CODE} = CONSTANT;
  * @returns - Creates a visit in patient visit DB and returns status.
  */
 export async function createVisit(data: Encounter) {
-    console.log(`Fhir received data: \n`, JSON.stringify(data));
 
-    const validationResult = validateVisitResource(data);
-    if (!validationResult.isValid) {
-        console.error('FHIR visit validation failed:', validationResult.message);
-        return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
+    try {
+        console.log('FHIR R4: createVisit called');
+        const validationResult = validateVisitResource(data);
+        if (!validationResult.isValid) {
+            console.error('FHIR visit validation failed:', validationResult.message);
+            return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
+        }
+
+        const response = fhirToModelVisitCreation(data);
+
+        const visit = await PatientClient.createVisit(response);
+        return { statusCode: STATUS_CODE.SUCCESS, data: visit };
+    } catch (error) {
+        console.error('FHIR R4: createVisit error', error);
+        throw error;
     }
 
-    const response = fhirToModelVisitCreation(data);
-
-    const visit = await PatientClient.createVisit(response);
-    return { statusCode: STATUS_CODE.SUCCESS, data: visit };
 }

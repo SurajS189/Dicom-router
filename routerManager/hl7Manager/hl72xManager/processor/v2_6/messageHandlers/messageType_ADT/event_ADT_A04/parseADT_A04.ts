@@ -25,7 +25,7 @@ export function parseADT_A04(message: Message): PatientModel {
         phone: getHl7Element(message, PATIENT.PHONE),
         gender: getHl7Element(message, PATIENT.GENDER),
         dob: getHl7Element(message, PATIENT.DOB),
-        emergencyContact: `${getHl7Element(message, PATIENT.EMERGENCY_CONTACT_FIRST_NAME)} ${getHl7Element(message, PATIENT.MIDDLE_NAME)}`.trim(),
+        emergencyContact: getHl7Element(message, PATIENT.EMERGENCY_CONTACT_NUMBER),
         aadhaarNo: getHl7Element(message, PATIENT.AADHAAR),
     };
 }

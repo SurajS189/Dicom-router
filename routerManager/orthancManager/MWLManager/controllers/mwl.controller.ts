@@ -16,7 +16,7 @@ import * as os from 'os';
 import { copyFile, chmod } from 'fs/promises';
 import { updateStatusOfPendingItems } from '../../../dbManager/worklistMgr/mwl';
 
-const workListFolderPath = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
+const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
 
 
 /**
@@ -168,7 +168,7 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
 export async function convertAndSaveDicomToTxt(
     dataset: DicomJsonDataset,
     filename: string,
-    folderPath: string = workListFolderPath
+    folderPath: string = WORKLIST_FOLDER_PATH
 ): Promise<void> {
     const lines = await convertJsonToTxt(dataset);
     const content = lines.join('\n');
@@ -181,9 +181,10 @@ export async function convertAndSaveDicomToTxt(
     await fsp.mkdir(folderPath, { recursive: true });
     try {
         await fsp.writeFile(fullPath, content, 'utf-8');
-        await convertTxtToWL(fullPath, workListFolderPath);
+        await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
         console.log(`File saved to: ${fullPath}`);
         updateStatusOfPendingItems(filename, 'created', 'Created Successfully' );
+        await WorklistClient.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
     } catch (err) {
         console.error('Error writing file via execSaveFile:', err);
         updateStatusOfPendingItems(filename, 'notCreated', 'Error writing file via execSaveFile:' );
@@ -203,7 +204,7 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
         throw new Error('Invalid input file. Expected a .txt file');
     }
 
-    const fileName = `${path.basename(inputFilePath, '.txt')  }.wl`;
+    const fileName = `${path.basename(inputFilePath, '.txt')}.wl`;
     const outputPath = path.join(outputFolder, fileName);
     const command = await ensureExecutableOnDisk();
     await execSaveFile(command, [inputFilePath, outputPath]); // instead of command, use "dump2dcm" if dcmtk installed in system.

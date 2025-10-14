@@ -48,7 +48,7 @@ export class AuthClient {
                 return cachedToken;
             }, 'login', retryCount);
         } catch (err) {
-            console.error('Auth login failed: ', err);
+            console.error('AuthClient: login, Auth login failed: ', err);
             throw err;
         }
     }

@@ -14,7 +14,7 @@ function resolveFromProjectRoot(): string {
     // app root folder (real filesystem path)
     const baseDir = isPackaged
         ? path.resolve(__dirname, '..')      // when packaged with `pkg`
-        : path.resolve(__dirname, '../../..'); // adjust as needed for dev
+        : path.resolve(__dirname, '../../..');
     return path.join(baseDir, 'migrations');
 }
 

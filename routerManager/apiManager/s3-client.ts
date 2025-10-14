@@ -40,7 +40,7 @@ export class S3Client {
                 return response.data;
             }, 'getUploadUrls');
         } catch (error) {
-            console.error('Failed to get upload URLs: ', error);
+            console.error('S3Client: getUploadUrls, Failed to get upload URLs: ', error);
             throw error;
         }
     }
@@ -81,7 +81,7 @@ export class S3Client {
                 return response.status === CONSTANT.STATUS_CODE.SUCCESS;
             }, 'uploadToSignedUrl');
         } catch (error) {
-            console.error('S3 signed upload failed: ', error);
+            console.error('S3Client: uploadToSignedUrl, S3 signed upload failed: ', error);
             throw error;
         }
     }
