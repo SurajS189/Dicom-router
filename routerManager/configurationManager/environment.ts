@@ -32,9 +32,10 @@ function loadConfigFile(): Partial<EnvironmentConfig> {
                 ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: CONSTANT.ORTHANC.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN,
                 ORTHANC_WORKLIST_PATH: '',
                 ORTHANC_START_COMMAND_PATH: '',
-                TOKEN_RETRY_COUNT: '3',
+                TOKEN_RETRY_COUNT: CONSTANT.TOKEN_RETRY_COUNT,
                 HTTP_PROXY: '',
                 HTTPS_PROXY: '',
+                LOCAL_DB_PATH: '',
             };
 
             fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
@@ -70,6 +71,7 @@ const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
     S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: loadedConfig.S3UPLOAD_RETRY_PROCESS_INTERVAL_MS || CONSTANT.S3MANAGE.S3UPLOAD_RETRY_PROCESS_INTERVAL_MS,
     HTTP_PROXY: loadedConfig.HTTP_PROXY,
     HTTPS_PROXY: loadedConfig.HTTPS_PROXY,
+    LOCAL_DB_PATH: loadedConfig.LOCAL_DB_PATH,
 });
 
 export default ENVIRONMENT;

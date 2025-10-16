@@ -27,4 +27,5 @@ export type EnvironmentConfig = {
   S3UPLOAD_RETRY_PROCESS_INTERVAL_MS?: number;
   HTTP_PROXY?: string;
   HTTPS_PROXY?: string;
+  LOCAL_DB_PATH?: string;
 }

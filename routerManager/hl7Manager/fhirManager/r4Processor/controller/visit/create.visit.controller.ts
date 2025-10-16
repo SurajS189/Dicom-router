@@ -8,7 +8,7 @@ import { Encounter } from 'fhir/r4';
 import { CONSTANT } from '../../../../../utilities';
 import { validateVisitResource } from '../../utils/validator/visit/visit.validator';
 import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhirToModel.visit.util';
-import { PatientClient } from '../../../../../apiManager';
+import { VisitService } from '../../../../../dbManager/services';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -30,7 +30,7 @@ export async function createVisit(data: Encounter) {
 
         const response = fhirToModelVisitCreation(data);
 
-        const visit = await PatientClient.createVisit(response);
+        const visit = await VisitService.createAndStoreVisit(response);
         return { statusCode: STATUS_CODE.SUCCESS, data: visit };
     } catch (error) {
         console.error('FHIR R4: createVisit error', error);

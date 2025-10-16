@@ -4,7 +4,9 @@
  * @author Quest-Global
  */
 
-const BUSY = 'SQLITE_BUSY';
+import { CONSTANT } from "../../utilities";
+
+const LOCAL_DB = CONSTANT.LOCAL_DB;
 
 function sleep(ms: number) {
     return new Promise(res => setTimeout(res, ms));
@@ -17,15 +19,15 @@ export async function runWithRetry<T>(
     fn: () => Promise<T>,
     opts: { retries?: number; baseDelayMs?: number } = {}
 ): Promise<T> {
-    const retries = opts.retries ?? 5;
-    const base = opts.baseDelayMs ?? 50;
+    const retries = opts.retries ?? LOCAL_DB.RETRY_COUNT;
+    const base = opts.baseDelayMs ?? LOCAL_DB.DELAY;
 
     for (let attempt = 0; ; attempt++) {
         try {
             return await fn();
         } catch (e: any) {
             const msg = String(e?.code || e?.message || '');
-            if (attempt < retries && msg.includes(BUSY)) {
+            if (attempt < retries && msg.includes(LOCAL_DB.BUSY)) {
                 const delay = base * Math.pow(2, attempt); // 50,100,200,400,800...
                 await sleep(delay);
                 continue;

@@ -13,6 +13,8 @@ import * as fsp from 'node:fs/promises';
 import * as os from 'os';
 import { copyFile, chmod } from 'fs/promises';
 import { updateStatusOfPendingItems } from '../../../dbManager/worklistMgr/mwl';
+import { WorklistClient } from '../../../apiManager';
+import { CONSTANT } from '../../../utilities';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
 

@@ -8,7 +8,7 @@ import { Patient } from 'fhir/r4';
 import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhirToModel.patient.util';
 import { validatePatientResource } from '../../utils/validator/patient/patient.validator';
 import { CONSTANT } from '../../../../../utilities';
-import { PatientClient } from '../../../../../apiManager';
+import { PatientService } from '../../../../../dbManager/services';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -29,7 +29,8 @@ export async function createPatient(data: Patient) {
         }
 
         const response = fhirToModelPatientCreation(data);
-        const patient = await PatientClient.registerPatient(response);
+        const patient = await PatientService.createAndStorePatient(response);
+
         return { statusCode: STATUS_CODE.SUCCESS, data: patient };
     } catch (error) {
         console.error('FHIR R4: createPatient error', error);

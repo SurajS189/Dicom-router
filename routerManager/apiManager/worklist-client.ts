@@ -44,7 +44,9 @@ export class WorklistClient {
     static async getByStatus(status: string) {
         try {
             return await withRetry(async () => {
-                const response = await axiosInstance.get(`${API_BASE}/study/status/${encodeURIComponent(status)}`);
+                const response = await axiosInstance.get(`${API_BASE}/study/status`, {
+                    params: { status }
+                });
                 return response.data;
             }, 'getByStatus');
         } catch (error) {

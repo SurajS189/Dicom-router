@@ -10,6 +10,7 @@ import { CONSTANT } from '../../../utilities';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';
 import { upsertFromCloud } from '../../../dbManager/worklistMgr/upsert';
 import { getAllPendingItems } from '../../../dbManager/worklistMgr/mwl';
+import { convertKeysToSnakeCase } from '../../../utilities/to-snake-case';
 
 let isProcessing = false;
 
@@ -20,13 +21,13 @@ async function retriveWorklistData() {
 
     try {
         const worklists = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED);
-        if (worklists?.data) {
-            worklists?.data.forEach(upsertFromCloud);
-
-            const PendingWorklists = await getAllPendingItems();
-            for (const item of PendingWorklists) {
-                convertJsonToDicomJson(item, item?.id);
-            }
+        const convertedWorklist = convertKeysToSnakeCase(worklists?.data);
+        if (convertedWorklist) {
+            convertedWorklist.forEach(upsertFromCloud);
+        }
+        const PendingWorklists = await getAllPendingItems();
+        for (const item of PendingWorklists) {
+            convertJsonToDicomJson(item, item?.id);
         }
 
     } catch (error) {

@@ -10,12 +10,19 @@ import path from 'path';
 import sqlite3 from 'sqlite3';
 import { open, Database } from 'sqlite';
 import { getDataDir } from './path';
+import { CONSTANT } from '../../utilities';
 
-const dataDir = getDataDir('ixc-dicom-router-app');
-export const dbPath = path.join(dataDir, 'local_worklist.sqlite');
+const dataDir = getDataDir(CONSTANT.LOCAL_DB.APP);
+export const dbPath = path.join(dataDir, `${CONSTANT.LOCAL_DB.NAME}.sqlite`);
 
 let _db: Database<sqlite3.Database, sqlite3.Statement> | null = null;
 
+/**
+ * Opens and returns a singleton SQLite database instance.
+ * Ensures the data directory exists, and applies PRAGMA optimizations.
+ *
+ * @returns {Promise<Database>} A promise resolving to the SQLite database instance.
+ */
 export async function getDb(): Promise<Database<sqlite3.Database, sqlite3.Statement>> {
   if (_db) return _db;
 

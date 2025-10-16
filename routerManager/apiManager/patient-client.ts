@@ -6,7 +6,7 @@
 
 import { ENVIRONMENT } from '../configurationManager';
 import { axiosInstance, CONSTANT, withRetry } from '../utilities';
-import { PatientModel } from '../hl7Manager/types/create.patient.model';
+import { PatientModel } from '../modelsManager/create.patient.model';
 import { VisitModel } from '../hl7Manager/types/create.visit.model';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;

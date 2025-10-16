@@ -4,45 +4,9 @@
  * @author Quest-Global
  */
 
+import { WorklistModel } from '../../modelsManager/worklist.model';
 import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../dbInfra/dbUtil';
-/**
- * Record shape for pending items (matches the slim tb_worklist schema).
- */
-export interface PendingItem {
-  id: string;
-  patient_name?: string | null;
-  patient_id?: string | null;
-  study_date?: string | null;
-  study_number?: string | null;
-  study_description?: string | null;
-  number_of_series?: number | null;
-  number_of_images?: number | null;
-  ascension_number?: string | null;
-  modality?: string | null;
-  anatomy?: string | null;
-  referring_physician?: string | null;
-  reporting_doctor?: string | null;
-  institution_name?: string | null;
-  status?: string | null;
-  device_id?: string | null;
-  type?: string | null;
-  assigned_at?: string | null;
-  router_id?: string | null;
-  assigned_to?: string | null;
-  assigned_by?: string | null;
-  is_deleted?: number | null; // 0/1
-  created_at?: string | null;
-  updated_at?: string | null;
-  pacs_sync_status?: string | null;
-  study_date_val?: string | null;
-  study_uuid?: string | null;
-  series?: string | null;       // JSON text
-  hospital_name?: string | null;
-  hospital_address?: string | null;
-  dicom_data?: string | null;   // JSON text
-  external_id?: string | null;
-}
 
 export type MWLUpdateStatus = 'created' | 'notCreated';
 
@@ -52,10 +16,10 @@ export type MWLUpdateStatus = 'created' | 'notCreated';
  *  - not yet marked as MWL created (COALESCE(s.mwl_created, 0) = 0)
  * Ordered by study_date.
  */
-export async function getAllPendingItems(): Promise<PendingItem[]> {
+export async function getAllPendingItems(): Promise<WorklistModel[]> {
     const db = await getDb();
     const rows = await runWithRetry(() =>
-        db.all<PendingItem[]>(
+        db.all<WorklistModel[]>(
             `
       SELECT w.*
       FROM tb_worklist w
@@ -66,11 +30,11 @@ export async function getAllPendingItems(): Promise<PendingItem[]> {
       `
         )
     );
-    return rows as unknown as PendingItem[];
+    return rows as unknown as WorklistModel[];
 }
 
 /** Nest-safe unit of work (plays nice if an outer transaction already exists) */
-async function withSavepoint<T>(name: string, fn: () => Promise<T>): Promise<T> {
+async function withSavePoint<T>(name: string, fn: () => Promise<T>): Promise<T> {
     const db = await getDb();
     await db.exec(`SAVEPOINT ${name};`);
     try {
@@ -103,7 +67,7 @@ export async function updateStatusOfPendingItems(
 ): Promise<void> {
     if (!id) return;
 
-    await withSavepoint('mwl_single', async() => {
+    await withSavePoint('mwl_single', async () => {
         const db = await getDb();
 
         if (status === 'created') {

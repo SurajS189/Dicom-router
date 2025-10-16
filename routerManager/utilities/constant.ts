@@ -18,7 +18,9 @@ export default {
     TOKEN_EXPIRATION_BUFFER_SECONDS: 30,
     MILLISECONDS_PER_SECOND: 1000,
     API_RETRY_COUNT: 3,
+    TOKEN_RETRY_COUNT: '3',
     RETRY_DELAY_MS: 1000,
+    ENOENT: 'ENOENT',
     EXAM_STATUS: {
         NOT_STARTED: 'notStarted',
         SCHEDULED: 'Scheduled',
@@ -174,10 +176,30 @@ export default {
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,
     },
-    S3MANAGE:{
+    S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,
         S3UPLOAD_PROCESS_INTERVAL_MS: 1000,
         S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: 1000,
         CONTENT_TYPE_ZIP: 'application/zip',
-    }
+    },
+    PACKAGE: {
+        PLATFORM: {
+            WINDOWS: 'win32',
+            MAC: 'darwin',
+            LINUX: 'linux',
+        },
+    },
+    LOCAL_DB: {
+        APP: 'ixc-dicom-router-app',
+        NAME: 'innovxcare_router_local',
+        MIGRATION_DIR_NAME: 'migrations',
+        SQL_TRANSACTION: {
+            BEGIN: 'BEGIN;',
+            COMMIT: 'COMMIT;',
+            ROLLBACK: 'ROLLBACK;'
+        },
+        BUSY: 'SQLITE_BUSY',
+        RETRY_COUNT: 5,
+        DELAY: 50,
+    },
 };

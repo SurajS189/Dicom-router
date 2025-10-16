@@ -7,12 +7,19 @@
 import axiosInstance from './axios-instance';
 import CONSTANT from './constant';
 import { GenericQueue } from './generic-queue';
+import { formatGenderForAPI, normalizeGender } from './normalize-gender';
 import { withRetry } from './retry-util';
+import { convertKeysToCamelCase } from './to-camel-case';
+import { convertKeysToSnakeCase } from './to-snake-case';
 
 
 export {
     CONSTANT,
     axiosInstance,
     withRetry,
-    GenericQueue
+    GenericQueue,
+    convertKeysToCamelCase,
+    convertKeysToSnakeCase,
+    normalizeGender,
+    formatGenderForAPI,
 };

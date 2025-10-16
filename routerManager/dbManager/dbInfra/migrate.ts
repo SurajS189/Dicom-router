@@ -7,15 +7,17 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { getDb, dbPath } from './connection';
+import { CONSTANT } from '../../utilities';
+
+const TRANSACTION = CONSTANT.LOCAL_DB.SQL_TRANSACTION;
 
 function resolveFromProjectRoot(): string {
     // packaged? (true when running from a `pkg` binary)
     const isPackaged = !!(process as any).pkg;
-    // app root folder (real filesystem path)
     const baseDir = isPackaged
         ? path.resolve(__dirname, '..')      // when packaged with `pkg`
         : path.resolve(__dirname, '../../..');
-    return path.join(baseDir, 'migrations');
+    return path.join(baseDir, CONSTANT.LOCAL_DB.MIGRATION_DIR_NAME);
 }
 
 export async function migrate(): Promise<void> {
@@ -25,13 +27,13 @@ export async function migrate(): Promise<void> {
     // Read directory asynchronously; handle missing dir gracefully
     let entries: string[] = [];
     try {
-        const dirents = await fs.readdir(migrationsDir, { withFileTypes: true });
-        entries = dirents
+        const dirEntries = await fs.readdir(migrationsDir, { withFileTypes: true });
+        entries = dirEntries
             .filter(d => d.isFile() && d.name.endsWith('.sql'))
             .map(d => d.name)
             .sort();
     } catch (err: any) {
-        if (err?.code === 'ENOENT') {
+        if (err?.code === CONSTANT.ENOENT) {
             console.log(`No migrations directory found at: ${migrationsDir}. Skipping.`);
             return;
         }
@@ -43,17 +45,23 @@ export async function migrate(): Promise<void> {
         return;
     }
 
-    await db.exec('BEGIN;');
+    await db.exec(TRANSACTION.BEGIN);
     try {
         for (const file of entries) {
             const filePath = path.join(migrationsDir, file);
             const sql = await fs.readFile(filePath, 'utf8');
-            await db.exec(sql);
+            try {
+                await db.exec(sql);
+                console.log(`Applied migration: ${file}`);
+            } catch (fileError) {
+                console.error(`Failed migration: ${file}`, fileError);
+                throw fileError;
+            }
         }
-        await db.exec('COMMIT;');
-        console.log('✓ Migrations applied →', dbPath);
+        await db.exec(TRANSACTION.COMMIT);
+        console.log('Migrations applied:', dbPath);
     } catch (e: any) {
-        await db.exec('ROLLBACK;');
+        await db.exec(TRANSACTION.ROLLBACK);
         console.error('Migration failed:', e?.message || e);
         process.exit(1);
     }

@@ -5,8 +5,8 @@
  */
 
 import { Patient } from 'fhir/r4';
-import { PatientModel } from '../../../../../types/create.patient.model';
-import { CONSTANT } from '../../../../../../utilities';
+import { PatientModel } from '../../../../../../modelsManager/create.patient.model';
+import { CONSTANT, normalizeGender } from '../../../../../../utilities';
 
 const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
 
@@ -24,7 +24,7 @@ export function fhirToModelPatientCreation(data: Patient): PatientModel {
 
     return {
         name: data?.name?.[0]?.text,
-        gender: data?.gender || '',
+        gender: normalizeGender(data?.gender),
         address: data?.address?.[0]?.text,
         email: data?.telecom?.find(t => t.system == REGISTERATION.EMAIL_SYSTEM)?.value,
         phone: data?.telecom?.find(t => t.system == REGISTERATION.PHONE_SYSTEM)?.value,

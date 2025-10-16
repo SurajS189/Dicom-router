@@ -6,21 +6,30 @@
 
 import os from 'os';
 import path from 'path';
+import { CONSTANT } from '../../utilities';
+import { ENVIRONMENT } from '../../configurationManager';
 
-export function getDataDir(appName = 'ixc-dicom-router-app'): string {
-    const env = process.env.DATA_DIR?.trim();
-    if (env) return env;
+const LOCAL_DB_PATH = ENVIRONMENT.LOCAL_DB_PATH?.trim();
 
-    if (process.platform === 'win32') {
-        return path.join(
-            process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'),
-            appName
-        );
-    } else if (process.platform === 'darwin') {
-        return path.join(os.homedir(), 'Library', 'Application Support', appName);
+/**
+ * Returns the full path to the local data directory for the application.
+ * If not provided, it defaults to the standard OS-specific application data directory:
+ * - Windows: %USERPROFILE%\AppData\Local
+ * - macOS: ~/Library/Application Support
+ * - Linux: ~/.local/share
+ *
+ * @param {string} [appName=CONSTANT.APP] - The name of the application (used as a subdirectory).
+ * @returns {string} The full path to the application's local data directory.
+ */
+export function getDataDir(appName = CONSTANT.LOCAL_DB.APP): string {
+    let basePath: string;
+
+    if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
+        basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'AppData', 'Local');
+    } else if (process.platform === CONSTANT.PACKAGE.PLATFORM.MAC) {
+        basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'Library', 'Application Support');
+    } else {
+        basePath = LOCAL_DB_PATH || path.join(os.homedir(), '.local', 'share');
     }
-    return path.join(
-        process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'),
-        appName
-    );
+    return path.join(basePath, appName);
 }

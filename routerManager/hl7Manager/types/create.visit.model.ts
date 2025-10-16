@@ -4,11 +4,13 @@
  * @author Quest-Global
  */
 
-import { PatientModel } from './create.patient.model';
+import { PatientModel } from '../../modelsManager/create.patient.model';
 
 export type VisitModel = {
     patientVisit: {
+        id?: string;
         visitStatus?: string;
+        innovxcareId?: string;
     }
     patient?: PatientModel
 }
