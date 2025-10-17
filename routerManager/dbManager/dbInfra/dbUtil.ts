@@ -4,9 +4,9 @@
  * @author Quest-Global
  */
 
-import { CONSTANT } from "../../utilities";
+import { CONSTANT } from '../../utilities';
 
-const LOCAL_DB = CONSTANT.LOCAL_DB;
+const {LOCAL_DB} = CONSTANT;
 
 function sleep(ms: number) {
     return new Promise(res => setTimeout(res, ms));

@@ -4,64 +4,64 @@
  * @author Quest-Global
  */
 
-import { getDb } from "../dbInfra/connection";
-import { PatientModel } from "../../modelsManager/create.patient.model";
+import { getDb } from '../dbInfra/connection';
+import { PatientModel } from '../../modelsManager/create.patient.model';
 import { v4 as uuidv4 } from 'uuid';
 
 class PatientRepository {
-  /**
+    /**
    * Inserts a new patient record into the local SQLite database.
    *
    * @param patient - The patient data to insert, matching the PatientModel interface.
    * @returns A promise that resolves when the insert is complete.
    */
-  async insert(patient: PatientModel): Promise<void> {
-    console.log('PatientRepository.insert called.');
-    try {
-      const db = await getDb();
+    async insert(patient: PatientModel): Promise<void> {
+        console.log('PatientRepository.insert called.');
+        try {
+            const db = await getDb();
 
-      const stmt = await db.prepare(`
+            const stmt = await db.prepare(`
         INSERT INTO tb_patient (
           id, name, email, address, phone, gender, dob, emergency_contact,
           aadhaar_no, innovxcare_id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
-      const result = await stmt.run(
-        uuidv4(),
-        patient.name,
-        patient.email,
-        patient.address,
-        patient.phone,
-        patient.gender,
-        patient.dob,
-        patient.emergencyContact,
-        patient.aadhaarNo,
-        patient.innovxcareId,
-      );
+            await stmt.run(
+                uuidv4(),
+                patient.name,
+                patient.email,
+                patient.address,
+                patient.phone,
+                patient.gender,
+                patient.dob,
+                patient.emergencyContact,
+                patient.aadhaarNo,
+                patient.innovxcareId,
+            );
 
-      await stmt.finalize();
-    } catch (error) {
-      console.error("PatientRepository: insert Error inserting patient into database:", error);
-      throw error;
+            await stmt.finalize();
+        } catch (error) {
+            console.error('PatientRepository: insert Error inserting patient into database:', error);
+            throw error;
+        }
     }
-  }
 
-  /**
+    /**
    * Retrieves the local patient ID using the external `innovxcare_id`.
    *
    * @param innovxcareId - The external system's ID to search for.
    * @returns A promise that resolves to the local patient ID if found, or null if not found.
    */
-  async getLocalIdByInnovxcareId(innovxcareId: string): Promise<string | null> {
-    const db = await getDb();
+    async getLocalIdByInnovxcareId(innovxcareId: string): Promise<string | null> {
+        const db = await getDb();
 
-    const result = await db.get<{ id: string }>(
-      `SELECT id FROM tb_patient WHERE innovxcare_id = ?`,
-      [innovxcareId]
-    );
+        const result = await db.get<{ id: string }>(
+            `SELECT id FROM tb_patient WHERE innovxcare_id = ?`,
+            [innovxcareId]
+        );
 
-    return result?.id ?? null;
-  }
+        return result?.id ?? null;
+    }
 }
 export default new PatientRepository();

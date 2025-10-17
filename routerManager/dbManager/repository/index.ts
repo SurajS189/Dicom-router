@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
-import PatientRepository from "./patient-repository";
-import VisitRepository from "./visit-repository";
+import PatientRepository from './patient-repository';
+import VisitRepository from './visit-repository';
 
 export {
     PatientRepository,

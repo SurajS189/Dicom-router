@@ -67,7 +67,7 @@ export async function updateStatusOfPendingItems(
 ): Promise<void> {
     if (!id) return;
 
-    await withSavePoint('mwl_single', async () => {
+    await withSavePoint('mwl_single', async() => {
         const db = await getDb();
 
         if (status === 'created') {

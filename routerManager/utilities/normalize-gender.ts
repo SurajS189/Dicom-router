@@ -4,12 +4,11 @@
  * @author Quest-Global
  */
 
-import { GENDER_INPUT_MAP, GENDER_OUTPUT_MAP } from "./mappers/gender-map";
+import { GENDER_INPUT_MAP, GENDER_OUTPUT_MAP } from './mappers/gender-map';
 
 /**
  * Converts various user-supplied gender values to standardized DB format ('M', 'F', 'O').
  * Returns null if input is not a recognized gender.
- * 
  * @param input - A string like 'male', 'M', 'Female', etc.
  * @returns 'M', 'F', 'O', or null
  */
@@ -26,7 +25,7 @@ export function normalizeGender(input: string | undefined | null): string | unde
 /**
  * Converts a stored gender value ('M', 'F', 'O') into a full gender label for external API use.
  * Returns null if value is not recognized.
- * 
+ *
  * @param storedValue - A stored gender code ('M', 'F', 'O')
  * @returns 'male', 'female', 'other', or null
  */

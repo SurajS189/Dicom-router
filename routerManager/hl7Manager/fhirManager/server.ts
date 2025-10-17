@@ -28,7 +28,7 @@ export async function startFHIRServer(): Promise<void> {
     app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
         let message = err?.message || err?.response?.message;
         let error;
-        let code = err.status || CONSTANT.STATUS_CODE.INTERNAL_SERVER_ERROR;
+        const code = err.status || CONSTANT.STATUS_CODE.INTERNAL_SERVER_ERROR;
         let details = null;
 
         if (err.isAxiosError) {

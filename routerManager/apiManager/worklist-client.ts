@@ -22,7 +22,7 @@ export class WorklistClient {
      */
     static async updateStatusById(worklistId: string, status: string) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.put(`${API_BASE}/study/update/${worklistId}/${status}`, {}
                 );
                 return response.data;
@@ -43,7 +43,7 @@ export class WorklistClient {
      */
     static async getByStatus(status: string) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.get(`${API_BASE}/study/status`, {
                     params: { status }
                 });
@@ -64,7 +64,7 @@ export class WorklistClient {
      */
     static async create(worklist: ServiceRequestModel) {
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/`,
                     { ...worklist }
                 );
