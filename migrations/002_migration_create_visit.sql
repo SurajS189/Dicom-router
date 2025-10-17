@@ -13,8 +13,8 @@ CREATE TABLE IF NOT EXISTS tb_visit (
   id                        TEXT PRIMARY KEY,
   status                    TEXT CHECK (length(status) <= 10),
   patient_id                TEXT,
-  innovxcare_id             TEXT UNIQUE,
-  external_id               TEXT UNIQUE,
+  innovxcare_id             TEXT,
+  external_id               TEXT,
   is_active                 INTEGER NOT NULL DEFAULT 1,
   created_at                TEXT DEFAULT (datetime('now')),
   updated_at                TEXT DEFAULT (datetime('now')),
@@ -23,9 +23,12 @@ CREATE TABLE IF NOT EXISTS tb_visit (
 );
 
 -- indexes for performance
-CREATE INDEX IF NOT EXISTS idx_tb_visit_patient_id      ON tb_visit(patient_id);
-CREATE INDEX IF NOT EXISTS idx_tb_visit_innovxcare_id   ON tb_visit(innovxcare_id);
-CREATE INDEX IF NOT EXISTS idx_tb_visit_external_id     ON tb_visit(external_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_visit_innovxcare_id
+ON tb_visit(innovxcare_id)
+WHERE innovxcare_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_visit_unique_external_id
+ON tb_visit(external_id)
+WHERE external_id IS NOT NULL;
 
 -- Trigger to auto-update `updated_at` on row update
 DROP TRIGGER IF EXISTS trg_tb_visit_touch_updated_at;

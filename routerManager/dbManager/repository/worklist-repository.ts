@@ -80,7 +80,7 @@ class WorklistRepository {
                         is_deleted,
                         innovxcare_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(innovxcare_id) DO NOTHING
+                    ON CONFLICT DO NOTHING
                 `);
 
                 for (const worklist of worklists) {

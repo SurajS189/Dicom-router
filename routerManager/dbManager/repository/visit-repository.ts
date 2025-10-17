@@ -27,25 +27,27 @@ class VisitRepository {
                 let localPatient = null;
 
                 if (visit?.patient?.id) {
-                    localPatient = await PatientRepository.getByInnovxcareId(visit.patient.id);
+                    localPatient = await PatientRepository.getByExternalId(visit.patient.id);
                 }
 
                 const stmt = await db.prepare(`
                     INSERT INTO tb_visit (
                     id, status, patient_id, innovxcare_id, external_id
                     ) VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(external_id) DO NOTHING
+                    ON CONFLICT DO NOTHING
                 `);
 
-                await stmt.run(
+                const result = await stmt.run(
                     uuidv4(),
                     visit?.patientVisit?.visitStatus,
                     localPatient?.id,
                     visit?.patientVisit?.innovxcareId ?? null,
                     visit.patientVisit.id
                 );
-
+                console.log('Insert result:', result); 
                 await stmt.finalize();
+                await db.exec('PRAGMA wal_checkpoint(FULL);');
+
             });
         } catch (error) {
             console.error('VisitRepository.insert, Error inserting visit into DB:', error);

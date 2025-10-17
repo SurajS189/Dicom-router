@@ -22,7 +22,7 @@ export default {
     RETRY_DELAY_MS: 1000,
     ENOENT: 'ENOENT',
     EXAM_STATUS: {
-        NOT_STARTED: 'IN_PROGRESS',
+        NOT_STARTED: 'notStarted',
         STARTED: 'Started',
         SCHEDULED: 'Scheduled',
         COMPLETED: 'Completed',

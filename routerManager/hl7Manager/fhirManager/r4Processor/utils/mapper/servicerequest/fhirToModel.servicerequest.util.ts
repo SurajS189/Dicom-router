@@ -6,6 +6,7 @@
 
 import { ServiceRequest } from 'fhir/r4';
 import { ServiceRequestModel } from '../../../../../../modelsManager';
+import { CONSTANT } from '../../../../../../utilities';
 
 /**
  * This function is to parse the FHIR Json to model.
@@ -22,7 +23,7 @@ export function fhirToModelServiceRequestCreation(data: ServiceRequest): Service
         modality: data?.code?.coding?.[0]?.display,
         anatomy: data?.bodySite?.[0]?.coding?.[0]?.display,
         referringPhysician: data?.requester?.display,
-        reportingDoctor: data?.performer?.[0]?.display
+        reportingDoctor: data?.performer?.[0]?.display,
     };
 
 }

@@ -27,7 +27,7 @@ class PatientRepository {
                     id, name, email, address, phone, gender, dob, emergency_contact,
                     aadhaar_no, innovxcare_id, external_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(external_id) DO NOTHING
+                    ON CONFLICT DO NOTHING
                 `);
 
                 await stmt.run(
@@ -43,8 +43,9 @@ class PatientRepository {
                     patient.innovxcareId,
                     patient.id
                 );
-
                 await stmt.finalize();
+                await db.exec('PRAGMA wal_checkpoint(FULL);');
+
             });
         } catch (error) {
             console.error('PatientRepository: insert Error inserting patient into database:', error);
