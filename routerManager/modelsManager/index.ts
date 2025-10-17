@@ -1,0 +1,27 @@
+/**
+ * @file  index.ts
+ * @description Index file to export all models.
+ * @author Quest-Global
+ */
+
+import { AuthResponse } from "./auth-response.model";
+import { DiagnosticReportModel } from "./diagnostic-report.model";
+import { EnvironmentConfig } from "./environment-config.model";
+import { MessageQueueItem } from "./message-queue.model";
+import { PatientModel } from "./patient.model";
+import { SenderConfig } from "./sender-config.model";
+import { ServiceRequestModel } from "./service-request.model";
+import { UploadSeriesInfo } from "./upload-series-info.model";
+import { VisitModel } from "./visit.model";
+
+export {
+    AuthResponse,
+    DiagnosticReportModel,
+    EnvironmentConfig,
+    MessageQueueItem,
+    PatientModel,
+    SenderConfig,
+    ServiceRequestModel,
+    UploadSeriesInfo,
+    VisitModel,
+};

@@ -5,8 +5,9 @@
  */
 
 import { getDb } from '../dbInfra/connection';
-import { PatientModel } from '../../modelsManager/create.patient.model';
 import { v4 as uuidv4 } from 'uuid';
+import { runWithRetry } from '../dbInfra/dbUtil';
+import { PatientModel } from '../../modelsManager';
 
 class PatientRepository {
     /**
@@ -18,29 +19,31 @@ class PatientRepository {
     async insert(patient: PatientModel): Promise<void> {
         console.log('PatientRepository.insert called.');
         try {
-            const db = await getDb();
+            await runWithRetry(async () => {
+                const db = await getDb();
 
-            const stmt = await db.prepare(`
-        INSERT INTO tb_patient (
-          id, name, email, address, phone, gender, dob, emergency_contact,
-          aadhaar_no, innovxcare_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
+                const stmt = await db.prepare(`
+                    INSERT INTO tb_patient (
+                    id, name, email, address, phone, gender, dob, emergency_contact,
+                    aadhaar_no, innovxcare_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `);
 
-            await stmt.run(
-                uuidv4(),
-                patient.name,
-                patient.email,
-                patient.address,
-                patient.phone,
-                patient.gender,
-                patient.dob,
-                patient.emergencyContact,
-                patient.aadhaarNo,
-                patient.innovxcareId,
-            );
+                await stmt.run(
+                    uuidv4(),
+                    patient.name,
+                    patient.email,
+                    patient.address,
+                    patient.phone,
+                    patient.gender,
+                    patient.dob,
+                    patient.emergencyContact,
+                    patient.aadhaarNo,
+                    patient.innovxcareId,
+                );
 
-            await stmt.finalize();
+                await stmt.finalize();
+            });
         } catch (error) {
             console.error('PatientRepository: insert Error inserting patient into database:', error);
             throw error;

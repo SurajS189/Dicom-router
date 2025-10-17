@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
+import { PatientModel } from '../../../../../../../modelsManager';
 import { CONSTANT, normalizeGender } from '../../../../../../../utilities';
-import { PatientModel } from '../../../../../../../modelsManager/create.patient.model';
 import { getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
 

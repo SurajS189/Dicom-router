@@ -20,7 +20,12 @@ function formatDicomName(name: string): string {
 
 // To convert the date present in db to the VR (value representation) of DA (Date format: YYYYMMDD)
 function formatDateToDA(dateString: string): string {
-    return new Date(dateString).toISOString().slice(0, 10).replace(/-/g, '');
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '';
+
+    return date.toISOString().slice(0, 10).replace(/-/g, '');
 }
 
 // To convert the date present in db to the VR (value representation) of TM (Time format: HHMMSS)

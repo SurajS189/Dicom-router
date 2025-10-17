@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
+import { VisitModel } from '../../../../../../../modelsManager';
 import { CONSTANT } from '../../../../../../../utilities';
-import { VisitModel } from '../../../../../../types/create.visit.model';
 import { getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
 

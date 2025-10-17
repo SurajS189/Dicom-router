@@ -9,6 +9,7 @@ import { CONSTANT } from '../../../../../utilities';
 import { validateServiceRequestResource } from '../../utils/validator/serviceRequest/serviceRequest.validator';
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
 import { WorklistClient } from '../../../../../apiManager';
+import { WorklistService } from '../../../../../dbManager/services';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -29,7 +30,7 @@ export async function createServiceRequest(data: ServiceRequest) {
         }
 
         const response = fhirToModelServiceRequestCreation(data);
-        const serviceRequest = await WorklistClient.create(response);
+        const serviceRequest = await WorklistService.createAndStoreServiceRequest(response);
         return { statusCode: STATUS_CODE.SUCCESS, data: serviceRequest };
     } catch (error) {
         console.error('FHIR R4: createServiceRequest error', error);

@@ -5,7 +5,7 @@
  */
 
 import { Encounter } from 'fhir/r4';
-import { VisitModel } from '../../../../../types/create.visit.model';
+import { VisitModel } from '../../../../../../modelsManager';
 
 /**
  * This function is to parse the FHIR Json to DB model.

@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
+import { ServiceRequestModel } from '../../../../../../../modelsManager';
 import { CONSTANT } from '../../../../../../../utilities';
-import { ServiceRequestModel } from '../../../../../../types/create.serviceRequest.model';
 import { getHl7DateElement, getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
 

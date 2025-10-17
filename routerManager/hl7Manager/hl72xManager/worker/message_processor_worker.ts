@@ -7,11 +7,10 @@
 import { Message } from 'node-hl7-client';
 import HL7MessageQueue from '../queue/hl7_message_queue';
 import { getProcessorByVersion } from '../utils/getProcessorByVersion';
-import { SenderConfig } from '../../../modelsManager/sender-config.model';
 import { CONSTANT } from '../../../utilities';
-import { MessageQueueItem } from '../../types/message-queue.model';
 import { MLLPCodec } from 'node-hl7-server';
 import config from '../../../configurationManager/config.json';
+import { MessageQueueItem, SenderConfig } from '../../../modelsManager';
 
 console.log(`Worker: Message processor worker started. Checking queue every ${CONSTANT.HL7.PROCESS_INTERVAL_MS} ms.`);
 

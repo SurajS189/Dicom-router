@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
+import { DiagnosticReportModel } from '../../../../../modelsManager';
 import { CONSTANT } from '../../../../../utilities';
-import { DiagnosticReportModel } from '../../../../types/diagnostic-report.model';
 import { modelToFhirGetDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
 
 const { STATUS_CODE } = CONSTANT;

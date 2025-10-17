@@ -6,7 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import { CONSTANT } from '../../../utilities';
-import { MessageQueueItem } from '../../types/message-queue.model';
+import { MessageQueueItem } from '../../../modelsManager';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 

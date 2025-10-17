@@ -5,7 +5,7 @@
  */
 
 import { ServiceRequest } from 'fhir/r4';
-import { ServiceRequestModel } from '../../../../../types/create.serviceRequest.model';
+import { ServiceRequestModel } from '../../../../../../modelsManager';
 
 /**
  * This function is to parse the FHIR Json to model.

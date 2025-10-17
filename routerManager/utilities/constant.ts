@@ -23,6 +23,7 @@ export default {
     ENOENT: 'ENOENT',
     EXAM_STATUS: {
         NOT_STARTED: 'notStarted',
+        STARTED: 'Started',
         SCHEDULED: 'Scheduled',
         COMPLETED: 'Completed',
         OK: 'OK',

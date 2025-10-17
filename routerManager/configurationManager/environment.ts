@@ -8,7 +8,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import CONSTANT from '../utilities/constant';
-import { EnvironmentConfig } from '../modelsManager/environment-config.model';
+import { EnvironmentConfig } from '../modelsManager';
 
 const CONFIG_DIR = path.join(os.homedir(), '.spark-dicom-router');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');

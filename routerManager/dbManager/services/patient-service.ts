@@ -6,8 +6,8 @@
 
 import { PatientClient } from '../../apiManager';
 import { PatientRepository } from '../repository';
-import { PatientModel } from '../../modelsManager/create.patient.model';
 import { formatGenderForAPI } from '../../utilities';
+import { PatientModel } from '../../modelsManager';
 
 class PatientService {
     async createAndStorePatient(patientData: PatientModel) {

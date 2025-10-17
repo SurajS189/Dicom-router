@@ -1,5 +1,5 @@
 /**
- * @file  create.serviceRequest.model.ts
+ * @file  service-request.model.ts
  * @description Basic sample model file for service request.
  * @author Quest-Global
  */
@@ -22,4 +22,9 @@ export type ServiceRequestModel = {
     ascensionNumber?: string,
     institutionName?: string,
     institutionAddress?: string,
+    pacsSyncStatus?: string,
+    routerId?: string,
+    isDeleted?: string,
+    innovxcareId?: string;
+    id?: string,
 }

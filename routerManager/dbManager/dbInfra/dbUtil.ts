@@ -29,6 +29,7 @@ export async function runWithRetry<T>(
             const msg = String(e?.code || e?.message || '');
             if (attempt < retries && msg.includes(LOCAL_DB.BUSY)) {
                 const delay = base * Math.pow(2, attempt); // 50,100,200,400,800...
+                console.warn(`SQLITE_BUSY on attempt ${attempt + 1}, retrying in ${delay}ms`);
                 await sleep(delay);
                 continue;
             }

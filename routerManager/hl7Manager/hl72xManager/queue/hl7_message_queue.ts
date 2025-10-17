@@ -4,8 +4,8 @@
  * @author ...
  */
 
+import { MessageQueueItem } from '../../../modelsManager';
 import { GenericQueue } from '../../../utilities';
-import { MessageQueueItem } from '../../types/message-queue.model';
 
 class HL7MessageQueue extends GenericQueue<MessageQueueItem> {
     constructor() {

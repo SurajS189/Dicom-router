@@ -12,9 +12,9 @@ import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 import * as fsp from 'node:fs/promises';
 import * as os from 'os';
 import { copyFile, chmod } from 'fs/promises';
-import { updateStatusOfPendingItems } from '../../../dbManager/worklistMgr/mwl';
 import { WorklistClient } from '../../../apiManager';
 import { CONSTANT } from '../../../utilities';
+import { WorklistService } from '../../../dbManager/services';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
 
@@ -183,11 +183,11 @@ export async function convertAndSaveDicomToTxt(
         await fsp.writeFile(fullPath, content, 'utf-8');
         await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
         console.log(`File saved to: ${fullPath}`);
-        updateStatusOfPendingItems(filename, 'created', 'Created Successfully' );
+        WorklistService.updateStatus(filename, CONSTANT.EXAM_STATUS.STARTED, 'Created Successfully' );
         await WorklistClient.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
     } catch (err) {
         console.error('Error writing file via execSaveFile:', err);
-        updateStatusOfPendingItems(filename, 'notCreated', 'Error writing file via execSaveFile:' );
+        WorklistService.updateStatus(filename, CONSTANT.EXAM_STATUS.NOT_STARTED, 'Error writing file via execSaveFile:' );
         throw err;
     }
 }

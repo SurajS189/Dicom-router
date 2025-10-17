@@ -4,7 +4,7 @@
  */
 
 import { PatientClient } from '../../apiManager';
-import { VisitModel } from '../../hl7Manager/types/create.visit.model';
+import { VisitModel } from '../../modelsManager';
 import visitRepository from '../repository/visit-repository';
 
 class VisitService {

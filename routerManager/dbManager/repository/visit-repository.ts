@@ -4,9 +4,10 @@
  */
 
 import { getDb } from '../dbInfra/connection';
-import { VisitModel } from '../../hl7Manager/types/create.visit.model';
 import { v4 as uuidv4 } from 'uuid';
 import PatientRepository from './patient-repository';
+import { runWithRetry } from '../dbInfra/dbUtil';
+import { VisitModel } from '../../modelsManager';
 
 class VisitRepository {
 
@@ -19,30 +20,33 @@ class VisitRepository {
    * @throws Will throw an error if database operations fail.
    */
     async insert(visit: VisitModel): Promise<void> {
+        console.log('VisitRepository.insert called.');
         try {
-            const db = await getDb();
-            let localPatientId = null;
+            await runWithRetry(async () => {
+                const db = await getDb();
+                let localPatientId = null;
 
-            if (visit?.patient?.id) {
-                localPatientId = await PatientRepository.getLocalIdByInnovxcareId(visit.patient.id);
-            }
+                if (visit?.patient?.id) {
+                    localPatientId = await PatientRepository.getLocalIdByInnovxcareId(visit.patient.id);
+                }
 
-            const stmt = await db.prepare(`
-        INSERT INTO tb_visit (
-          id, status, patient_id, innovxcare_id
-        ) VALUES (?, ?, ?, ?)
-      `);
+                const stmt = await db.prepare(`
+                    INSERT INTO tb_visit (
+                    id, status, patient_id, innovxcare_id
+                    ) VALUES (?, ?, ?, ?)
+                `);
 
-            await stmt.run(
-                uuidv4(),
-                visit?.patientVisit?.visitStatus,
-                localPatientId,
-                visit?.patientVisit?.innovxcareId ?? null,
-            );
+                await stmt.run(
+                    uuidv4(),
+                    visit?.patientVisit?.visitStatus,
+                    localPatientId,
+                    visit?.patientVisit?.innovxcareId ?? null,
+                );
 
-            await stmt.finalize();
+                await stmt.finalize();
+            });
         } catch (error) {
-            console.error('Error inserting visit into DB:', error);
+            console.error('VisitRepository.insert, Error inserting visit into DB:', error);
             throw error;
         }
     }

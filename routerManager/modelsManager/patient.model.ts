@@ -1,5 +1,5 @@
 /**
- * @file  create.patient.model.ts
+ * @file  patient.model.ts
  * @description Basic sample model file for Patient.
  * @author Quest-Global
  */

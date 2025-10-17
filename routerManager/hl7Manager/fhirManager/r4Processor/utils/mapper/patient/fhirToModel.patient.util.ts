@@ -5,8 +5,8 @@
  */
 
 import { Patient } from 'fhir/r4';
-import { PatientModel } from '../../../../../../modelsManager/create.patient.model';
 import { CONSTANT, normalizeGender } from '../../../../../../utilities';
+import { PatientModel } from '../../../../../../modelsManager';
 
 const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
 

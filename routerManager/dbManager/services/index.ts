@@ -4,10 +4,12 @@
  * @author Quest-Global
  */
 
-import PatientService from './patient-service.js';
-import VisitService from './visit-service.js';
+import PatientService from './patient-service';
+import VisitService from './visit-service';
+import WorklistService from './worklist-service';
 
 export {
     PatientService,
     VisitService,
+    WorklistService,
 };

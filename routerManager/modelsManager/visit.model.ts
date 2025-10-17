@@ -1,10 +1,10 @@
 /**
- * @file  create.visit.model.ts
+ * @file  visit.model.ts
  * @description Basic sample model file for visit.
  * @author Quest-Global
  */
 
-import { PatientModel } from '../../modelsManager/create.patient.model';
+import { PatientModel } from "./patient.model";
 
 export type VisitModel = {
     patientVisit: {

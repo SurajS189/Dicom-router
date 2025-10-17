@@ -12,24 +12,25 @@ SAVEPOINT migrate;
 
 -- tb_worklist with ONLY the columns you logged
 CREATE TABLE IF NOT EXISTS tb_worklist (
-  id                TEXT PRIMARY KEY,
-  patient_name      TEXT,
-  patient_id        TEXT,
-  patient_age       TEXT,
-  patient_sex       TEXT,
-  study_date        TEXT,
-  study_number      TEXT,
-  study_description TEXT,
-  modality          TEXT,
-  anatomy           TEXT,
-  reporting_doctor  TEXT,
-  institution_name  TEXT,
-  is_deleted        INTEGER NOT NULL DEFAULT 0,
-  created_at        TEXT,
-  updated_at        TEXT,
-  pacs_sync_status  TEXT,
-  study_uuid        TEXT,
-  router_id         TEXT
+  id                        TEXT PRIMARY KEY,
+  patient_name              TEXT,
+  patient_id                TEXT,
+  patient_age               TEXT,
+  patient_sex               TEXT,
+  study_date                TEXT,
+  study_number              TEXT,
+  study_description         TEXT,
+  modality                  TEXT,
+  anatomy                   TEXT,
+  reporting_doctor          TEXT,
+  institution_name          TEXT,
+  is_deleted                INTEGER NOT NULL DEFAULT 0,
+  created_at                TEXT DEFAULT (datetime('now')),
+  updated_at                TEXT DEFAULT (datetime('now')),
+  pacs_sync_status          TEXT,
+  study_uuid                TEXT,
+  router_id                 TEXT,
+  innovxcare_id             TEXT UNIQUE
 );
 
 -- helpful indexes

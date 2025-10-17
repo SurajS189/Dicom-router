@@ -10,7 +10,7 @@ import { stableSeriesData } from '../../orthancManager/ImageHandler/types/stable
 import retryS3UploadQueue from '../queue/retryS3Upload.queue';
 import { CONSTANT } from '../../utilities';
 import { S3Client, WorklistClient } from '../../apiManager';
-import { UploadSeriesInfo } from '../../modelsManager/upload-series-info.model';
+import { UploadSeriesInfo } from '../../modelsManager';
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.

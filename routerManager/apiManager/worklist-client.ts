@@ -5,8 +5,8 @@
  */
 
 import { ENVIRONMENT } from '../configurationManager';
+import { ServiceRequestModel } from '../modelsManager';
 import { axiosInstance, CONSTANT, withRetry } from '../utilities';
-import { ServiceRequestModel } from '../hl7Manager/types/create.serviceRequest.model';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
