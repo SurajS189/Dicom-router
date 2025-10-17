@@ -18,6 +18,7 @@ class PatientService {
             const apiPatientData: PatientModel = {
                 ...patientData,
                 gender: formatGenderForAPI(patientData?.gender) ?? undefined,
+                id: undefined,
             };
             const response = await PatientClient.registerPatient(apiPatientData);
             console.log(response);
@@ -33,5 +34,28 @@ class PatientService {
             throw err;
         }
     }
+
+    /**
+     * Get patient details by local ID or external innovxcareId.
+     */
+    async getPatientDetails(options: { externalId?: string; innovxcareId?: string }): Promise<PatientModel | undefined> {
+        console.log('PatientService.getPatientDetails called.');
+
+        try {
+            if (options.externalId) {
+                return await PatientRepository.getByExternalId(options.externalId);
+            }
+
+            if (options.innovxcareId) {
+                return await PatientRepository.getByInnovxcareId(options.innovxcareId);
+            }
+
+            throw new Error('Either id or innovxcareId must be provided.');
+        } catch (err) {
+            console.error('PatientService: getPatientDetails error:', err);
+            throw err;
+        }
+    }
+
 }
 export default new PatientService();

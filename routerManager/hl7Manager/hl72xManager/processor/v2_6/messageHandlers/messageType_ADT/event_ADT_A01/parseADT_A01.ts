@@ -23,6 +23,7 @@ export function parseADT_A01(message: Message, patient_id: string = ''): VisitMo
     return {
         patientVisit: {
             visitStatus: getHl7Element(message, VISIT.ACCOUNT_STATUS),
+            id: getHl7Element(message, VISIT.ID),
         },
         patient: {
             id: patient_id != '' ? patient_id : getHl7Element(message, PATIENT.ID)

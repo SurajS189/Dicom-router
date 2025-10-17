@@ -21,6 +21,7 @@ export class WorklistClient {
      * @returns The API response data confirming the update
      */
     static async updateStatusById(worklistId: string, status: string) {
+        console.log('WorklistClient: updateStatusById called.');
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.put(`${API_BASE}/study/update/${worklistId}/${status}`, {}
@@ -42,6 +43,7 @@ export class WorklistClient {
      * @returns The API response data containing matching worklist items
      */
     static async getByStatus(status: string) {
+        console.log('WorklistClient: getByStatus called.');
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.get(`${API_BASE}/study/status`, {
@@ -63,6 +65,7 @@ export class WorklistClient {
      * @returns The API response data containing the created worklist item
      */
     static async create(worklist: ServiceRequestModel) {
+        console.log('WorklistClient: create called.');
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/`,

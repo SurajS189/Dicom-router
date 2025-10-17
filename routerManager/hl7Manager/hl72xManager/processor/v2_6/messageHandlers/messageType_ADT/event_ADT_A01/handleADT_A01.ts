@@ -9,7 +9,7 @@ import { parseADT_A01 } from './parseADT_A01';
 import { CONSTANT } from '../../../../../../../utilities';
 import { getHl7Element } from '../../../../../utils';
 import { handleADT_A04 } from '../event_ADT_A04/handleADT_A04';
-import { VisitService } from '../../../../../../../dbManager/services';
+import { PatientService, VisitService } from '../../../../../../../dbManager/services';
 
 const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
 
@@ -22,12 +22,12 @@ const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
  */
 export async function handleADT_A01(message: Message) {
     let visitData;
-    if (getHl7Element(message, PATIENT.ID)) {
+    const patient = await PatientService.getPatientDetails({ externalId: getHl7Element(message, PATIENT.ID) })
+    if (patient?.id) {
         visitData = parseADT_A01(message);
     } else {
-        const patientData = await handleADT_A04(message);
-        const patient = Array.isArray(patientData) ? patientData[0] : patientData;
-        visitData = parseADT_A01(message, patient.patient_id);
+        await handleADT_A04(message);
+        visitData = parseADT_A01(message);
     }
 
     const visit = await VisitService.createAndStoreVisit(visitData);

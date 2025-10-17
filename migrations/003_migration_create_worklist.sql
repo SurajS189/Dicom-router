@@ -30,18 +30,21 @@ CREATE TABLE IF NOT EXISTS tb_worklist (
   pacs_sync_status          TEXT,
   study_uuid                TEXT,
   router_id                 TEXT,
-  innovxcare_id             TEXT UNIQUE
+  innovxcare_id             TEXT UNIQUE,
+  external_id               TEXT UNIQUE
 );
 
 -- helpful indexes
-CREATE INDEX IF NOT EXISTS idx_worklist_status      ON tb_worklist(pacs_sync_status);
+CREATE INDEX IF NOT EXISTS idx_worklist_status              ON tb_worklist(pacs_sync_status);
+CREATE INDEX IF NOT EXISTS idx_worklist_innovxcare_id       ON tb_worklist(innovxcare_id);
+CREATE INDEX IF NOT EXISTS idx_worklist_external_id         ON tb_worklist(external_id);
 
 -- keep updated_at fresh if caller forgets to set it
 DROP TRIGGER IF EXISTS trg_tb_worklist_touch_updated_at;
 CREATE TRIGGER trg_tb_worklist_touch_updated_at
 AFTER UPDATE ON tb_worklist
 FOR EACH ROW
-WHEN NEW.updated_at <= OLD.updated_at
+WHEN NEW.updated_at <= OLD.updated_at OR NEW.updated_at IS NULL
 BEGIN
   UPDATE tb_worklist SET updated_at = datetime('now') WHERE id = OLD.id;
 END;

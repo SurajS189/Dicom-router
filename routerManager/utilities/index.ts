@@ -5,6 +5,7 @@
  */
 
 import axiosInstance from './axios-instance';
+import { calculateAgeFromDOB } from './calculate-age';
 import CONSTANT from './constant';
 import { GenericQueue } from './generic-queue';
 import { formatGenderForAPI, normalizeGender } from './normalize-gender';
@@ -22,4 +23,5 @@ export {
     convertKeysToSnakeCase,
     normalizeGender,
     formatGenderForAPI,
+    calculateAgeFromDOB,
 };

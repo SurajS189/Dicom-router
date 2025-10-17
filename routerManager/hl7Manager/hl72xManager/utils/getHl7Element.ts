@@ -13,7 +13,12 @@ import { CONSTANT } from '../../../utilities';
  * @param {Message} path - Segment field position.
  * @returns - Returns data for the corresponding field position.
  */
-export function getHl7Element(segment: any, path: string): string {
+export function getHl7Element(segment: any, path: string): string| undefined {
     const val = segment?.get(path);
-    return val && typeof val.toString === CONSTANT.TYPEOF_FUNCTION ? val.toString().trim() : '';
+    if (val && typeof val.toString === CONSTANT.TYPEOF_FUNCTION) {
+        const str = val.toString().trim();
+        return str !== '' ? str : undefined;
+    }
+
+    return undefined;
 }

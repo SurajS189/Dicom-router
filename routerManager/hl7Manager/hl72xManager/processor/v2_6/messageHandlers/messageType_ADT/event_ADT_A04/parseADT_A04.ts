@@ -5,7 +5,7 @@
  */
 
 import { PatientModel } from '../../../../../../../modelsManager';
-import { CONSTANT, normalizeGender } from '../../../../../../../utilities';
+import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../../utilities';
 import { getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
 
@@ -27,5 +27,7 @@ export function parseADT_A04(message: Message): PatientModel {
         dob: getHl7Element(message, PATIENT.DOB),
         emergencyContact: getHl7Element(message, PATIENT.EMERGENCY_CONTACT_NUMBER),
         aadhaarNo: getHl7Element(message, PATIENT.AADHAAR),
+        age: calculateAgeFromDOB(getHl7Element(message, PATIENT.DOB) ?? ''),
+        id: getHl7Element(message, PATIENT.ID),
     };
 }

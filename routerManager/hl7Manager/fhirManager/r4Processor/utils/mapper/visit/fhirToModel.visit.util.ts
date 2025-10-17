@@ -18,6 +18,7 @@ export function fhirToModelVisitCreation(data: Encounter): VisitModel {
     return {
         patientVisit: {
             visitStatus: data.extension?.[0]?.valueString,
+            id: data?.id
         },
         patient: {
             id: data?.subject?.identifier?.value

@@ -7,7 +7,6 @@
 import { WorklistClient } from "../../apiManager";
 import { ServiceRequestModel } from "../../modelsManager";
 import { CONSTANT, convertKeysToSnakeCase } from "../../utilities";
-import { runWithRetry } from "../dbInfra/dbUtil";
 import { WorklistRepository } from "../repository";
 
 class WorklistService {

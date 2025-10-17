@@ -24,23 +24,25 @@ class VisitRepository {
         try {
             await runWithRetry(async () => {
                 const db = await getDb();
-                let localPatientId = null;
+                let localPatient = null;
 
                 if (visit?.patient?.id) {
-                    localPatientId = await PatientRepository.getLocalIdByInnovxcareId(visit.patient.id);
+                    localPatient = await PatientRepository.getByInnovxcareId(visit.patient.id);
                 }
 
                 const stmt = await db.prepare(`
                     INSERT INTO tb_visit (
-                    id, status, patient_id, innovxcare_id
-                    ) VALUES (?, ?, ?, ?)
+                    id, status, patient_id, innovxcare_id, external_id
+                    ) VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(external_id) DO NOTHING
                 `);
 
                 await stmt.run(
                     uuidv4(),
                     visit?.patientVisit?.visitStatus,
-                    localPatientId,
+                    localPatient?.id,
                     visit?.patientVisit?.innovxcareId ?? null,
+                    visit.patientVisit.id
                 );
 
                 await stmt.finalize();

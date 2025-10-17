@@ -5,7 +5,7 @@
  */
 
 import { Patient } from 'fhir/r4';
-import { CONSTANT, normalizeGender } from '../../../../../../utilities';
+import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../utilities';
 import { PatientModel } from '../../../../../../modelsManager';
 
 const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
@@ -30,7 +30,9 @@ export function fhirToModelPatientCreation(data: Patient): PatientModel {
         phone: data?.telecom?.find(t => t.system == REGISTERATION.PHONE_SYSTEM)?.value,
         aadhaarNo: data?.identifier?.find(t => t.system == REGISTERATION.AADHAAR_SYSTEM)?.value,
         dob: data?.birthDate,
-        emergencyContact: emergencyPhone
+        emergencyContact: emergencyPhone,
+        age: calculateAgeFromDOB(data?.birthDate ?? ''),
+        id: data?.identifier?.[0]?.value,
     };
 
 }

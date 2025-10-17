@@ -25,8 +25,9 @@ class PatientRepository {
                 const stmt = await db.prepare(`
                     INSERT INTO tb_patient (
                     id, name, email, address, phone, gender, dob, emergency_contact,
-                    aadhaar_no, innovxcare_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    aadhaar_no, innovxcare_id, external_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(external_id) DO NOTHING
                 `);
 
                 await stmt.run(
@@ -40,6 +41,7 @@ class PatientRepository {
                     patient.emergencyContact,
                     patient.aadhaarNo,
                     patient.innovxcareId,
+                    patient.id
                 );
 
                 await stmt.finalize();
@@ -56,15 +58,37 @@ class PatientRepository {
    * @param innovxcareId - The external system's ID to search for.
    * @returns A promise that resolves to the local patient ID if found, or null if not found.
    */
-    async getLocalIdByInnovxcareId(innovxcareId: string): Promise<string | null> {
-        const db = await getDb();
+    async getByInnovxcareId(innovxcareId: string): Promise<PatientModel | any> {
+        try {
+            await runWithRetry(async () => {
+                const db = await getDb();
 
-        const result = await db.get<{ id: string }>(
-            `SELECT id FROM tb_patient WHERE innovxcare_id = ?`,
-            [innovxcareId]
-        );
+                const result = await db.get<{ id: string }>(
+                    `SELECT id FROM tb_patient WHERE innovxcare_id = ?`,
+                    [innovxcareId]
+                );
 
-        return result?.id ?? null;
+                return result as PatientModel;
+            });
+        } catch (error) {
+            console.error('PatientRepository: insert Error inserting patient into database:', error);
+            throw error;
+        }
+    }
+
+    async getByExternalId(externalId: string): Promise<PatientModel | any> {
+        console.log('PatientRepository.getByInnovxcareId called.');
+        try {
+            await runWithRetry(async () => {
+                const db = await getDb();
+                const row = await db.get(`SELECT * FROM tb_patient WHERE external_id = ?`, [externalId]);
+
+                return row as PatientModel;
+            });
+        } catch (error) {
+            console.error('PatientRepository: getByInnovxcareId error:', error);
+            throw error;
+        }
     }
 }
 export default new PatientRepository();

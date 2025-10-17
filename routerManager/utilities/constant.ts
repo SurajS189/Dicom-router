@@ -22,7 +22,7 @@ export default {
     RETRY_DELAY_MS: 1000,
     ENOENT: 'ENOENT',
     EXAM_STATUS: {
-        NOT_STARTED: 'notStarted',
+        NOT_STARTED: 'IN_PROGRESS',
         STARTED: 'Started',
         SCHEDULED: 'Scheduled',
         COMPLETED: 'Completed',
@@ -131,6 +131,7 @@ export default {
                 PATIENT_CLASS: 'PV1.2',
                 ACCOUNT_STATUS: 'PV1.41',
                 ADMIT_DATE: 'PV1.44',
+                ID: 'PV1.44',
             },
             ORDER_CREATE: {
                 MESSAGE_TYPE: 'ORM',
