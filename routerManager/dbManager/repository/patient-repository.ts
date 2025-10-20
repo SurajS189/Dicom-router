@@ -5,9 +5,9 @@
  */
 
 import { getDb } from '../dbInfra/connection';
-import { v4 as uuidv4 } from 'uuid';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { PatientModel } from '../../modelsManager';
+import crypto from 'crypto';
 
 class PatientRepository {
     /**
@@ -31,7 +31,7 @@ class PatientRepository {
                 `);
 
                 await stmt.run(
-                    uuidv4(),
+                    crypto.randomUUID(),
                     patient.name,
                     patient.email,
                     patient.address,

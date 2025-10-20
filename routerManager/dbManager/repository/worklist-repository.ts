@@ -4,10 +4,10 @@
  */
 
 import { getDb } from '../dbInfra/connection';
-import { v4 as uuidv4 } from 'uuid';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { CONSTANT } from '../../utilities';
 import { ServiceRequestModel } from '../../modelsManager';
+import crypto from 'crypto';
 
 class WorklistRepository {
     async insert(worklist: ServiceRequestModel): Promise<void> {
@@ -26,7 +26,7 @@ class WorklistRepository {
                 `);
 
                 await stmt.run(
-                    worklist.id ?? uuidv4(),
+                    worklist.id ?? crypto.randomUUID(),
                     worklist.studyDate,
                     worklist.modality,
                     worklist.anatomy,
@@ -85,7 +85,7 @@ class WorklistRepository {
 
                 for (const worklist of worklists) {
                     await stmt.run(
-                        uuidv4(),
+                        crypto.randomUUID(),
                         worklist.studyDate,
                         worklist.modality,
                         worklist.anatomy,

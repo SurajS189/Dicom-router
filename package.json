@@ -67,9 +67,7 @@
   "bin": "dist-bundle/index.js",
   "pkg": {
     "assets": [
-      "./migrations/**/*",
-      "node_modules/sqlite3/build/Release/*.node",
-      "./bin/**/*"
+      "./assets/**/*"
     ]
   }
 }

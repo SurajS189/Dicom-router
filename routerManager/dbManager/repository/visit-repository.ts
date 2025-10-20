@@ -4,10 +4,10 @@
  */
 
 import { getDb } from '../dbInfra/connection';
-import { v4 as uuidv4 } from 'uuid';
 import PatientRepository from './patient-repository';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { VisitModel } from '../../modelsManager';
+import crypto from 'crypto';
 
 class VisitRepository {
 
@@ -38,7 +38,7 @@ class VisitRepository {
                 `);
 
                 const result = await stmt.run(
-                    uuidv4(),
+                    crypto.randomUUID(),
                     visit?.patientVisit?.visitStatus,
                     localPatient?.id,
                     visit?.patientVisit?.innovxcareId ?? null,
