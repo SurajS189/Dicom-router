@@ -18,13 +18,13 @@ const QUERY = CONSTANT.HL7.V2_6.QUERY_REPORT_LEGACY;
  * @returns - Returns HL7 response message.
  */
 export function createORFR04Response(original: Message): string {
-    const messageControlId = getHl7Element(original, HEADER.CONTROL_ID).toString();
-    const recievingApp = getHl7Element(original, HEADER.RECIEVING_APP).toString();
-    const recievingFac = getHl7Element(original, HEADER.RECIEVING_FACILITY).toString();
-    const sendingApp = getHl7Element(original, HEADER.SENDING_APP).toString();
-    const sendingFac = getHl7Element(original, HEADER.SENDING_FACILITY).toString();
-    const qrdSegment = getHl7Element(original, QUERY.QUERY).toString();
-    const queryName = getHl7Element(original, QUERY.DEPARTMENT_DATA_CODE).toString();
+    const messageControlId = getHl7Element(original, HEADER.CONTROL_ID)?.toString();
+    const recievingApp = getHl7Element(original, HEADER.RECIEVING_APP)?.toString();
+    const recievingFac = getHl7Element(original, HEADER.RECIEVING_FACILITY)?.toString();
+    const sendingApp = getHl7Element(original, HEADER.SENDING_APP)?.toString();
+    const sendingFac = getHl7Element(original, HEADER.SENDING_FACILITY)?.toString();
+    const qrdSegment = getHl7Element(original, QUERY.QUERY)?.toString();
+    const queryName = getHl7Element(original, QUERY.DEPARTMENT_DATA_CODE)?.toString();
     const msh = `${HEADER.HEADER}|^~\\&|${sendingApp}|${sendingFac}|${recievingApp}|${recievingFac}|${getHl7Timestamp()}||ORF^R04|${messageControlId}|P|2.6`;
 
     const response = new Message({ text: msh });
@@ -32,7 +32,7 @@ export function createORFR04Response(original: Message): string {
     msa.set(1, CONSTANT.HL7.ACK_STATUS.APPLICATION_ACCEPT);
     msa.set(2, messageControlId);
 
-    response.addSegment(qrdSegment);
+    if (qrdSegment) response.addSegment(qrdSegment);
 
     if (queryName === QUERY.REPORT) {
         // TODO: Add segment for PDF file path with dynamic S3 integration: response.addSegment(obx);
@@ -50,14 +50,14 @@ export function createORFR04Response(original: Message): string {
  * @param {string} qrdSegment - Query message
  * @returns - Returns error response.
  */
-function generateHl7ErrorMessage(msh: string, messageControlId: string, qrdSegment: string): string {
+function generateHl7ErrorMessage(msh: string, messageControlId?: string, qrdSegment?: string): string {
     const errorResponse = new Message({ text: msh });
 
     const msaError = errorResponse.addSegment(CONSTANT.HL7.MESSAGE_SEGMENT);
     msaError.set(1, CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
     msaError.set(2, messageControlId);
 
-    errorResponse.addSegment(qrdSegment);
+    if (qrdSegment) errorResponse.addSegment(qrdSegment);
 
     return errorResponse.toString();
 }
