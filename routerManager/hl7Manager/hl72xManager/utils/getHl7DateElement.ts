@@ -16,7 +16,7 @@ import { getHl7Element } from './getHl7Element';
  */
 export function getHl7DateElement(segment: any, path: string): Date | null {
 
-    const date = getHl7Element(segment, path);
+    const date = getHl7Element(segment, path) ?? new Date().toLocaleDateString();;
     if (!/^\d{8}(\d{6})?$/.test(date)) return null;
 
     const yyyy = date.slice(0, 4);
