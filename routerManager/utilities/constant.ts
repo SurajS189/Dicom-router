@@ -194,7 +194,7 @@ export default {
     LOCAL_DB: {
         APP: 'ixc-dicom-router-app',
         NAME: 'innovxcare_router_local',
-        MIGRATION_DIR_NAME: 'migrations',
+        MIGRATION_DIR_NAME: 'assets/migrations',
         SQL_TRANSACTION: {
             BEGIN: 'BEGIN;',
             COMMIT: 'COMMIT;',

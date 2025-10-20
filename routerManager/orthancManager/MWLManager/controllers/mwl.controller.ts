@@ -10,44 +10,12 @@ import { execSaveFile } from '../utils/execSaveFile.util';
 import { ENVIRONMENT } from '../../../configurationManager';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 import * as fsp from 'node:fs/promises';
-import * as os from 'os';
-import { copyFile, chmod } from 'fs/promises';
 import { WorklistClient } from '../../../apiManager';
 import { CONSTANT } from '../../../utilities';
 import { WorklistService } from '../../../dbManager/services';
+import { getDump2dcmPath } from '../../initOrthanc';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
-
-
-/**
- * Ensure the platform-specific `dump2dcm` binary exists on disk and is executable.
- * Works in both dev (node) and packaged (`pkg`) runtimes.
- */
-export async function ensureExecutableOnDisk(): Promise<string> {
-    // packaged? (true when running from a `pkg` binary)
-    const isPackaged = !!(process as any).pkg;
-    const binName =
-    process.platform === 'darwin' ? 'dump2dcm-macos' :
-        process.platform === 'linux'  ? 'dump2dcm-linux' :
-            process.platform === 'win32'  ? 'dump2dcm-win.exe' :
-                'dump2dcm'; // fallback
-    if (isPackaged){
-        const bundledPath = path.resolve(__dirname, '../bin', binName);
-        const tempOut = path.join(os.tmpdir(), binName);
-
-        await copyFile(bundledPath, tempOut);
-
-        if (process.platform !== 'win32') {
-            await chmod(tempOut, 0o755);
-        }
-        return tempOut;
-    }
-    // app root folder (real filesystem path)
-    const baseDir = path.resolve(__dirname, '../../../..');
-    // candidate path when the binary is emitted to disk (dev or packaged w/ assets)
-    const emittedPath = path.join(baseDir, 'bin', binName);
-    return emittedPath;
-}
 
 
 /**
@@ -206,7 +174,8 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
 
     const fileName = `${path.basename(inputFilePath, '.txt')}.wl`;
     const outputPath = path.join(outputFolder, fileName);
-    const command = await ensureExecutableOnDisk();
+    const command = getDump2dcmPath();
+    console.log(`Using dump2dcm at: ${command}`);
     await execSaveFile(command, [inputFilePath, outputPath]); // instead of command, use "dump2dcm" if dcmtk installed in system.
     return outputPath;
 }

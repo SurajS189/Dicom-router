@@ -10,6 +10,8 @@ import { exec, spawn } from 'child_process';
 import path from 'path';
 import { ENVIRONMENT } from '../../configurationManager';
 import { OrthancClient } from '../../apiManager';
+import { CONSTANT } from '../../utilities';
+import { initOrthanc } from '../initOrthanc';
 
 const defaultOrthancPath = path.join(os.homedir(), '.spark-dicom-router', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
 const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath;
@@ -58,9 +60,9 @@ async function checkSystemStatus() {
 
 // Stop Orthanc based on Platform
 async function stopOrthanc(): Promise<void> {
-    const { platform } = process; // 'win32' | 'darwin' | 'linux' | others
+    const { platform } = process;
     const command: string =
-    platform === 'win32' ? 'taskkill /IM Orthanc.exe /F' : 'killall Orthanc';
+    platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? 'taskkill /IM Orthanc.exe /F' : 'killall Orthanc';
 
     console.warn(`[invokeCommandToKill] Command failed: ${command}\n`);
     await new Promise<void>((resolve) => {
@@ -80,8 +82,9 @@ async function stopOrthanc(): Promise<void> {
 
 // Start Orthanc based on platform
 async function executeStartOrthanc(): Promise<void> {
+    await initOrthanc(orthancStartCommandFilePath);
     const startPath = orthancStartCommandFilePath;
-    const {platform} = process; // 'win32' | 'darwin' | 'linux' | others
+    const {platform} = process;
 
     // Prepare platform-specific spawn config
     let command: string;
@@ -89,10 +92,10 @@ async function executeStartOrthanc(): Promise<void> {
     const options: Parameters<typeof spawn>[2] = {
         detached: true,
         stdio: 'ignore',
-        ...(platform === 'win32' ? { windowsHide: true } : {})
+        ...(platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? { windowsHide: true } : {})
     };
 
-    if (platform === 'win32') {
+    if (platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
         const isExe = /\.exe$/i.test(startPath);
         if (isExe) {
             command = startPath;
