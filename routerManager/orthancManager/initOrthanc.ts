@@ -56,13 +56,13 @@ async function ensureExecutableOnDisk(): Promise<string> {
     const isPackaged = !!(process as any).pkg;
 
     const binName =
-    process.platform === CONSTANT.PACKAGE.PLATFORM.MAC ? 'dump2dcm-macos' :
-        process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX ? 'dump2dcm-linux' :
-            process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? 'dump2dcm-win.exe' : 'dump2dcm';
+        process.platform === CONSTANT.PACKAGE.PLATFORM.MAC ? 'dump2dcm-macos' :
+            process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX ? 'dump2dcm-linux' :
+                process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? 'dump2dcm-win.exe' : 'dump2dcm';
 
     if (isPackaged) {
-    // Read from snapshot; write to real FS (tmp)
-        const bundledPath = path.resolve(__dirname, '../assets/bin', binName); // fixed "../"
+        // Read from snapshot; write to real FS (tmp)
+        const bundledPath = path.resolve(__dirname, '../assets/bin', binName);
         const tempOut = path.join(os.tmpdir(), binName);
 
         // Only copy if missing
@@ -100,7 +100,7 @@ export function initOrthanc(commandPath: string): Promise<void> {
         await ensureOrthancAssetsOnDisk(commandPath);
         _dump2dcmPath = await ensureExecutableOnDisk();
     })().catch((err) => {
-    // allow retries after a failure
+        // allow retries after a failure
         _initPromise = null;
         _dump2dcmPath = undefined;
         throw err;
