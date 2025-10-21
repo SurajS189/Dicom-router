@@ -5,7 +5,7 @@
 
 import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../dbInfra/dbUtil';
-import { VisitModel } from '../../modelsManager';
+import { PatientVisitModel } from '../../modelsManager';
 import crypto from 'crypto';
 
 class VisitRepository {
@@ -14,11 +14,11 @@ class VisitRepository {
    * Inserts a visit record into the local SQLite database.
    * If the patient has an external `innovxcareId`, it resolves it to the corresponding local ID.
    *
-   * @param visit - The visit data conforming to the `VisitModel` interface.
+   * @param visit - The visit data conforming to the `PatientVisitModel` interface.
    * @returns A promise that resolves when the visit is successfully inserted.
    * @throws Will throw an error if database operations fail.
    */
-    async insert(visit: VisitModel): Promise<void> {
+    async insert(visit: PatientVisitModel): Promise<void> {
         console.log('VisitRepository.insert called.');
         try {
             await runWithRetry(async() => {

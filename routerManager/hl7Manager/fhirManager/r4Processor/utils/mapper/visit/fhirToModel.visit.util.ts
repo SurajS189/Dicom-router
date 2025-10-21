@@ -5,7 +5,7 @@
  */
 
 import { Encounter } from 'fhir/r4';
-import { VisitModel } from '../../../../../../modelsManager';
+import { PatientVisitModel } from '../../../../../../modelsManager';
 
 /**
  * This function is to parse the FHIR Json to DB model.
@@ -13,7 +13,7 @@ import { VisitModel } from '../../../../../../modelsManager';
  * @param {any} data - FHIR data.
  * @returns returns data in DB format.
  */
-export function fhirToModelVisitCreation(data: Encounter): VisitModel {
+export function fhirToModelVisitCreation(data: Encounter): PatientVisitModel {
 
     return {
         patientVisit: {

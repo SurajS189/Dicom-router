@@ -4,12 +4,12 @@
  */
 
 import { PatientClient } from '../../apiManager';
-import { PatientModel, VisitModel } from '../../modelsManager';
+import { PatientModel, PatientVisitModel } from '../../modelsManager';
 import { formatGenderForAPI } from '../../utilities';
 import { PatientRepository, VisitRepository } from '../repository';
 
 class VisitService {
-    async createAndStoreVisit(visitData: VisitModel): Promise<void> {
+    async createAndStoreVisit(visitData: PatientVisitModel): Promise<void> {
         console.log('VisitService.createAndStoreVisit called.');
 
         let innovxcare_id: string | undefined = undefined;
@@ -31,7 +31,7 @@ class VisitService {
                 };
                 await PatientRepository.insert(patientToSave);
             }
-            const apiVisitData : VisitModel = {
+            const apiVisitData: PatientVisitModel = {
                 ...visitData,
                 patient: {
                     id: patient?.innovxcare_id,
@@ -41,7 +41,7 @@ class VisitService {
             const response = await PatientClient.createVisit(apiVisitData);
             innovxcare_id = response?.data?.[0]?.id;
 
-            const visitToSave: VisitModel = {
+            const visitToSave: PatientVisitModel = {
                 ...visitData,
                 patientVisit: {
                     ...visitData.patientVisit,

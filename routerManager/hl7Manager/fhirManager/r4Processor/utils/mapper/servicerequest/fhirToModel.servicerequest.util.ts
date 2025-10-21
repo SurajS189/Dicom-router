@@ -14,7 +14,7 @@ import { ServiceRequestModel } from '../../../../../../modelsManager';
  * @returns returns data in DB format.
  */
 export function fhirToModelServiceRequestCreation(data: ServiceRequest): ServiceRequestModel {
-    return {
+    const serviceRequest: ServiceRequestModel = {
         worklist: {
             patientID: data?.subject?.identifier?.value,
             patientName: data?.subject?.display,
@@ -25,4 +25,12 @@ export function fhirToModelServiceRequestCreation(data: ServiceRequest): Service
             reportingDoctor: data?.performer?.[0]?.display,
         },
     };
+
+    if (data?.encounter?.id) {
+        serviceRequest.exam = {
+            visitId: data.encounter.id
+        };
+    }
+
+    return serviceRequest;
 }

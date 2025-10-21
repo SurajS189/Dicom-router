@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { VisitModel } from '../../../../../../../modelsManager';
+import { PatientVisitModel } from '../../../../../../../modelsManager';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../../utilities';
 import { getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
@@ -19,7 +19,7 @@ const VISIT = CONSTANT.HL7.V2_6.ADMIT_VISIT;
  * @param {string} patient_id - Patient id.
  * @returns - Returns patient visit data.
  */
-export function parseADT_A01(message: Message, patient_id: string = ''): VisitModel {
+export function parseADT_A01(message: Message, patient_id: string = ''): PatientVisitModel {
     return {
         patientVisit: {
             visitStatus: getHl7Element(message, VISIT.ACCOUNT_STATUS),

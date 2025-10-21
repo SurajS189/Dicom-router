@@ -6,7 +6,7 @@
 
 import { PatientModel } from './patient.model';
 
-export type VisitModel = {
+export type PatientVisitModel = {
     patientVisit: {
         id?: string;
         visitStatus?: string;

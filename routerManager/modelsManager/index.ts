@@ -12,7 +12,7 @@ import { PatientModel } from './patient.model';
 import { SenderConfig } from './sender-config.model';
 import { ServiceRequestModel } from './service-request.model';
 import { UploadSeriesInfo } from './upload-series-info.model';
-import { VisitModel } from './visit.model';
+import { PatientVisitModel } from './patient-visit.model';
 import { WorklistModel } from './worklist.model';
 
 export {
@@ -24,6 +24,6 @@ export {
     SenderConfig,
     ServiceRequestModel,
     UploadSeriesInfo,
-    VisitModel,
+    PatientVisitModel,
     WorklistModel,
 };
