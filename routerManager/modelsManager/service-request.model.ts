@@ -4,27 +4,13 @@
  * @author Quest-Global
  */
 
+import { WorklistModel } from "./worklist.model";
+
 export type ServiceRequestModel = {
-    patientID?: string,
-    patientName?: string,
-    patientSex?: string,
-    studyDate: Date | null,
-    studyNumber?: string,
-    studyDescription?: string,
-    modality?: string,
-    anatomy?: string,
-    referringPhysician?: string,
-    reportingDoctor?: string,
-    patientAge?: string,
-    studyUUID?: string,
-    numberOfSeries?: string,
-    numberOfImages?: string,
-    ascensionNumber?: string,
-    institutionName?: string,
-    institutionAddress?: string,
-    pacsSyncStatus?: string,
-    routerId?: string,
-    isDeleted?: string,
-    innovxcareId?: string;
-    id?: string,
+    worklist?: WorklistModel,
+    exam?: {
+        visitId?: string;
+        worklistId?: string;
+        id?: string;
+    }
 }

@@ -7,18 +7,32 @@
 import { WorklistClient } from "../../apiManager";
 import { ServiceRequestModel } from "../../modelsManager";
 import { CONSTANT, convertKeysToSnakeCase } from "../../utilities";
-import { WorklistRepository } from "../repository";
+import { VisitRepository, WorklistRepository } from "../repository";
 
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<void> {
         console.log('WorklistService.createAndStoreServiceRequest called.');
-        let innovxcareId: string | undefined;
+        let innovxcareId: string | undefined, response;
         try {
-            const response = await WorklistClient.create(orderData);
-            innovxcareId = response?.id;
+            if (orderData?.worklist) {
+                response = await WorklistClient.create(orderData?.worklist);
+                innovxcareId = response?.id;
+            }
+            if (orderData?.exam) {
+                const visit = await VisitRepository.getByExternalId(orderData?.exam?.visitId ?? '');
+                orderData.exam.visitId = visit?.innovxcare_id;
+                orderData.exam.worklistId = innovxcareId;
+                await WorklistClient.createVisitExam(orderData);
+                orderData.exam.visitId = visit?.id;
+            }
+
             const dataToStore: ServiceRequestModel = {
                 ...orderData,
-                innovxcareId: innovxcareId,
+                worklist: {
+                    ...orderData?.worklist,
+                    studyDate: orderData?.worklist?.studyDate ?? null,
+                    innovxcareId: innovxcareId,
+                },
             };
 
             // Save locally

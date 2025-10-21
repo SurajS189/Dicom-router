@@ -59,9 +59,9 @@ class PatientRepository {
    * @param innovxcareId - The external system's ID to search for.
    * @returns A promise that resolves to the local patient ID if found, or null if not found.
    */
-    async getByInnovxcareId(innovxcareId: string): Promise<PatientModel | any> {
+    async getByInnovxcareId(innovxcareId: string): Promise<any> {
         try {
-            await runWithRetry(async () => {
+            return await runWithRetry(async () => {
                 const db = await getDb();
 
                 const result = await db.get<{ id: string }>(
@@ -69,7 +69,7 @@ class PatientRepository {
                     [innovxcareId]
                 );
 
-                return result as PatientModel;
+                return result;
             });
         } catch (error) {
             console.error('PatientRepository: insert Error inserting patient into database:', error);
@@ -77,17 +77,23 @@ class PatientRepository {
         }
     }
 
-    async getByExternalId(externalId: string): Promise<PatientModel | any> {
-        console.log('PatientRepository.getByInnovxcareId called.');
+    /**
+     * Retrieves the local patient record using the external `external_id`.
+     *
+     * @param externalId - The external system's ID used to locate the patient.
+     * @returns A promise that resolves to the patient record if found, or null if not found.
+     */
+    async getByExternalId(externalId: string): Promise<any> {
+        console.log('PatientRepository.getByExternalId called.');
         try {
-            await runWithRetry(async () => {
+            return await runWithRetry(async () => {
                 const db = await getDb();
                 const row = await db.get(`SELECT * FROM tb_patient WHERE external_id = ?`, [externalId]);
 
-                return row as PatientModel;
+                return row;
             });
         } catch (error) {
-            console.error('PatientRepository: getByInnovxcareId error:', error);
+            console.error('PatientRepository: getByExternalId error:', error);
             throw error;
         }
     }

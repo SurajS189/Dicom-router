@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../configurationManager';
-import { ServiceRequestModel } from '../modelsManager';
+import { ServiceRequestModel, WorklistModel } from '../modelsManager';
 import { axiosInstance, CONSTANT, withRetry } from '../utilities';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
@@ -23,7 +23,7 @@ export class WorklistClient {
     static async updateStatusById(worklistId: string, status: string) {
         console.log('WorklistClient: updateStatusById called.');
         try {
-            return await withRetry(async() => {
+            return await withRetry(async () => {
                 const response = await axiosInstance.put(`${API_BASE}/study/update/${worklistId}/${status}`, {}
                 );
                 return response.data;
@@ -45,7 +45,7 @@ export class WorklistClient {
     static async getByStatus(status: string) {
         console.log('WorklistClient: getByStatus called.');
         try {
-            return await withRetry(async() => {
+            return await withRetry(async () => {
                 const response = await axiosInstance.get(`${API_BASE}/study/status`, {
                     params: { status }
                 });
@@ -64,10 +64,10 @@ export class WorklistClient {
      * @param worklist - The service request model containing worklist details
      * @returns The API response data containing the created worklist item
      */
-    static async create(worklist: ServiceRequestModel) {
+    static async create(worklist: WorklistModel) {
         console.log('WorklistClient: create called.');
         try {
-            return await withRetry(async() => {
+            return await withRetry(async () => {
                 const response = await axiosInstance.post(`${API_BASE}/study/`,
                     { ...worklist }
                 );
@@ -75,6 +75,28 @@ export class WorklistClient {
             }, 'worklistCreate');
         } catch (error) {
             console.error('WorklistClient: create, Failed to create worklist: ', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Create a new serviceRequest item using the provided service request data.
+     * Sends a POST request to the API and retries on failure using `withRetry`.
+     *
+     * @param serviceRequest - The service request model containing serviceRequest details
+     * @returns The API response data containing the created serviceRequest item
+     */
+    static async createVisitExam(serviceRequest: ServiceRequestModel) {
+        console.log('WorklistClient: createVisitExam called.');
+        try {
+            return await withRetry(async () => {
+                const response = await axiosInstance.post(`${API_BASE}/study/patient/exam`,
+                    { exam: { ...serviceRequest?.exam } }
+                );
+                return response.data;
+            }, 'createVisitExam');
+        } catch (error) {
+            console.error('WorklistClient: createVisitExam, Failed to create visit exam: ', error);
             throw error;
         }
     }

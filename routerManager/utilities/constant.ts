@@ -131,7 +131,7 @@ export default {
                 PATIENT_CLASS: 'PV1.2',
                 ACCOUNT_STATUS: 'PV1.41',
                 ADMIT_DATE: 'PV1.44',
-                ID: 'PV1.44',
+                ID: 'PV1.19',
             },
             ORDER_CREATE: {
                 MESSAGE_TYPE: 'ORM',
@@ -201,7 +201,7 @@ export default {
             ROLLBACK: 'ROLLBACK;'
         },
         BUSY: 'SQLITE_BUSY',
-        RETRY_COUNT: 5,
+        RETRY_COUNT: '1',
         DELAY: 50,
     },
 };

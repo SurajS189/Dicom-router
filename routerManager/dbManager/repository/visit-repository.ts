@@ -24,11 +24,6 @@ class VisitRepository {
         try {
             await runWithRetry(async () => {
                 const db = await getDb();
-                let localPatient = null;
-
-                if (visit?.patient?.id) {
-                    localPatient = await PatientRepository.getByExternalId(visit.patient.id);
-                }
 
                 const stmt = await db.prepare(`
                     INSERT INTO tb_visit (
@@ -40,17 +35,38 @@ class VisitRepository {
                 const result = await stmt.run(
                     crypto.randomUUID(),
                     visit?.patientVisit?.visitStatus,
-                    localPatient?.id,
+                    visit?.patient?.id,
                     visit?.patientVisit?.innovxcareId ?? null,
-                    visit.patientVisit.id
+                    visit?.patientVisit?.id
                 );
-                console.log('Insert result:', result); 
+                console.log('Insert result:', result);
                 await stmt.finalize();
                 await db.exec('PRAGMA wal_checkpoint(FULL);');
 
             });
         } catch (error) {
             console.error('VisitRepository.insert, Error inserting visit into DB:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Retrieves the local visit record using the external `external_id`.
+     *
+     * @param externalId - The external system's ID used to locate the visit.
+     * @returns A promise that resolves to the visit record if found, or null if not found.
+     */
+    async getByExternalId(externalId: string): Promise<any> {
+        console.log('PatientRepository.getByInnovxcareId called.');
+        try {
+            return await runWithRetry(async () => {
+                const db = await getDb();
+                const row = await db.get(`SELECT * FROM tb_visit WHERE external_id = ?`, [externalId]);
+
+                return row;
+            });
+        } catch (error) {
+            console.error('PatientRepository: getByInnovxcareId error:', error);
             throw error;
         }
     }

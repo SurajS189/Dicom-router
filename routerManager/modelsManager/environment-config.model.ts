@@ -28,4 +28,5 @@ export type EnvironmentConfig = {
   HTTP_PROXY?: string;
   HTTPS_PROXY?: string;
   LOCAL_DB_PATH?: string;
+  LOCAL_DB_RETRY_COUNT?: string;
 }

@@ -6,11 +6,10 @@
 import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { CONSTANT } from '../../utilities';
-import { ServiceRequestModel } from '../../modelsManager';
-import crypto from 'crypto';
+import { ServiceRequestModel, WorklistModel } from '../../modelsManager';
 
 class WorklistRepository {
-    async insert(worklist: ServiceRequestModel): Promise<void> {
+    async insert(serviceRequest: ServiceRequestModel): Promise<void> {
         console.log('WorklistRepository.insert called.');
         try {
             await runWithRetry(async () => {
@@ -21,28 +20,29 @@ class WorklistRepository {
                         id, study_date, modality, anatomy, study_description,
                         reporting_doctor, institution_name, patient_name, patient_id,
                         patient_sex, patient_age, study_number, study_uuid,
-                        pacs_sync_status, router_id, is_deleted, innovxcare_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        pacs_sync_status, router_id, is_deleted, innovxcare_id, visit_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `);
 
                 await stmt.run(
-                    worklist.id ?? crypto.randomUUID(),
-                    worklist.studyDate,
-                    worklist.modality,
-                    worklist.anatomy,
-                    worklist.studyDescription,
-                    worklist.reportingDoctor,
-                    worklist.institutionName,
-                    worklist.patientName,
-                    worklist.patientID,
-                    worklist.patientSex,
-                    worklist.patientAge,
-                    worklist.studyNumber,
-                    worklist.studyUUID,
-                    worklist.pacsSyncStatus,
-                    worklist.routerId,
-                    worklist.isDeleted ? 1 : 0,
-                    worklist.innovxcareId
+                    serviceRequest?.worklist?.id ?? crypto.randomUUID(),
+                    serviceRequest?.worklist?.studyDate,
+                    serviceRequest?.worklist?.modality,
+                    serviceRequest?.worklist?.anatomy,
+                    serviceRequest?.worklist?.studyDescription,
+                    serviceRequest?.worklist?.reportingDoctor,
+                    serviceRequest?.worklist?.institutionName,
+                    serviceRequest?.worklist?.patientName,
+                    serviceRequest?.worklist?.patientID,
+                    serviceRequest?.worklist?.patientSex,
+                    serviceRequest?.worklist?.patientAge,
+                    serviceRequest?.worklist?.studyNumber,
+                    serviceRequest?.worklist?.studyUUID,
+                    serviceRequest?.worklist?.pacsSyncStatus,
+                    serviceRequest?.worklist?.routerId,
+                    serviceRequest?.worklist?.isDeleted ? 1 : 0,
+                    serviceRequest?.worklist?.innovxcareId,
+                    serviceRequest?.exam?.visitId,
                 );
 
                 await stmt.finalize();
@@ -52,7 +52,7 @@ class WorklistRepository {
             throw error;
         }
     }
-    async bulkInsert(worklists: ServiceRequestModel[]): Promise<void> {
+    async bulkInsert(worklists: WorklistModel[]): Promise<void> {
         console.log('WorklistRepository.bulkInsert called.');
         const db = await getDb();
 
@@ -86,22 +86,22 @@ class WorklistRepository {
                 for (const worklist of worklists) {
                     await stmt.run(
                         crypto.randomUUID(),
-                        worklist.studyDate,
-                        worklist.modality,
-                        worklist.anatomy,
-                        worklist.studyDescription,
-                        worklist.reportingDoctor,
-                        worklist.institutionName,
-                        worklist.patientName,
-                        worklist.patientID,
-                        worklist.patientSex,
-                        worklist.patientAge,
-                        worklist.studyNumber,
-                        worklist.studyUUID,
-                        worklist.pacsSyncStatus,
-                        worklist.routerId,
-                        worklist.isDeleted ? 1 : 0,
-                        worklist.id
+                        worklist?.studyDate,
+                        worklist?.modality,
+                        worklist?.anatomy,
+                        worklist?.studyDescription,
+                        worklist?.reportingDoctor,
+                        worklist?.institutionName,
+                        worklist?.patientName,
+                        worklist?.patientID,
+                        worklist?.patientSex,
+                        worklist?.patientAge,
+                        worklist?.studyNumber,
+                        worklist?.studyUUID,
+                        worklist?.pacsSyncStatus,
+                        worklist?.routerId,
+                        worklist?.isDeleted ? 1 : 0,
+                        worklist?.id
                     );
                 }
 

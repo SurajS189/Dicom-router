@@ -21,7 +21,6 @@ class PatientService {
                 id: undefined,
             };
             const response = await PatientClient.registerPatient(apiPatientData);
-            console.log(response);
             innovxcareId = response?.data?.[0]?.id;
             const patientToSave: PatientModel = {
                 ...patientData,
@@ -38,7 +37,7 @@ class PatientService {
     /**
      * Get patient details by local ID or external innovxcareId.
      */
-    async getPatientDetails(options: { externalId?: string; innovxcareId?: string }): Promise<PatientModel | undefined> {
+    async getPatientDetails(options: { externalId?: string; innovxcareId?: string }): Promise<any> {
         console.log('PatientService.getPatientDetails called.');
 
         try {

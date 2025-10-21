@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS tb_worklist (
   updated_at                TEXT DEFAULT (datetime('now')),
   pacs_sync_status          TEXT,
   study_uuid                TEXT,
+  visit_id                  TEXT,
   router_id                 TEXT,
   innovxcare_id             TEXT,
   external_id               TEXT

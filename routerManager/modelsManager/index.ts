@@ -13,6 +13,7 @@ import { SenderConfig } from "./sender-config.model";
 import { ServiceRequestModel } from "./service-request.model";
 import { UploadSeriesInfo } from "./upload-series-info.model";
 import { VisitModel } from "./visit.model";
+import { WorklistModel } from "./worklist.model";
 
 export {
     AuthResponse,
@@ -24,4 +25,5 @@ export {
     ServiceRequestModel,
     UploadSeriesInfo,
     VisitModel,
+    WorklistModel,
 };
