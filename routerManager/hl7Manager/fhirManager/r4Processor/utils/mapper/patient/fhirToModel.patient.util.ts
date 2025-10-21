@@ -18,9 +18,12 @@ const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
  */
 export function fhirToModelPatientCreation(data: Patient): PatientModel {
 
-    const emergencyPhone = data?.contact?.find
-    (contact => contact.relationship?.some(rel => rel.coding?.some(coding => coding.code == REGISTERATION.EMERGENCY_CONTACT_CODE)))
-        ?.telecom?.find(t => t.system === REGISTERATION.PHONE_SYSTEM)?.value;
+    const emergencyPhone = data?.contact?.find(
+        contact => contact.relationship?.some(rel => rel.coding?.some(
+            coding => coding.code == REGISTERATION.EMERGENCY_CONTACT_CODE
+        )
+        )
+    )?.telecom?.find(t => t.system === REGISTERATION.PHONE_SYSTEM)?.value;
 
     return {
         name: data?.name?.[0]?.text,
@@ -34,5 +37,4 @@ export function fhirToModelPatientCreation(data: Patient): PatientModel {
         age: calculateAgeFromDOB(data?.birthDate ?? ''),
         id: data?.identifier?.[0]?.value,
     };
-
 }

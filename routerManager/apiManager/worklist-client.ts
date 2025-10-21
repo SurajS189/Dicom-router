@@ -23,7 +23,7 @@ export class WorklistClient {
     static async updateStatusById(worklistId: string, status: string) {
         console.log('WorklistClient: updateStatusById called.');
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.put(`${API_BASE}/study/update/${worklistId}/${status}`, {}
                 );
                 return response.data;
@@ -45,7 +45,7 @@ export class WorklistClient {
     static async getByStatus(status: string) {
         console.log('WorklistClient: getByStatus called.');
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.get(`${API_BASE}/study/status`, {
                     params: { status }
                 });
@@ -67,7 +67,7 @@ export class WorklistClient {
     static async create(worklist: WorklistModel) {
         console.log('WorklistClient: create called.');
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/`,
                     { ...worklist }
                 );
@@ -89,7 +89,7 @@ export class WorklistClient {
     static async createVisitExam(serviceRequest: ServiceRequestModel) {
         console.log('WorklistClient: createVisitExam called.');
         try {
-            return await withRetry(async () => {
+            return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/patient/exam`,
                     { exam: { ...serviceRequest?.exam } }
                 );

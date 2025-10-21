@@ -4,10 +4,12 @@
  * @author Quest-Global
  */
 
-import { WorklistModel } from "./worklist.model";
+import { PatientModel } from './patient.model';
+import { WorklistModel } from './worklist.model';
 
 export type ServiceRequestModel = {
     worklist?: WorklistModel,
+    patient?: PatientModel,
     exam?: {
         visitId?: string;
         worklistId?: string;

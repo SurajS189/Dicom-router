@@ -12,7 +12,7 @@ class WorklistRepository {
     async insert(serviceRequest: ServiceRequestModel): Promise<void> {
         console.log('WorklistRepository.insert called.');
         try {
-            await runWithRetry(async () => {
+            await runWithRetry(async() => {
                 const db = await getDb();
 
                 const stmt = await db.prepare(`
@@ -57,7 +57,7 @@ class WorklistRepository {
         const db = await getDb();
 
         try {
-            await runWithRetry(async () => {
+            await runWithRetry(async() => {
                 await db.run('BEGIN TRANSACTION');
 
                 const stmt = await db.prepare(`
@@ -120,7 +120,7 @@ class WorklistRepository {
         try {
             if (!id) return;
 
-            await runWithRetry(async () => {
+            await runWithRetry(async() => {
                 const db = await getDb();
 
                 if (status === CONSTANT.EXAM_STATUS.STARTED) {

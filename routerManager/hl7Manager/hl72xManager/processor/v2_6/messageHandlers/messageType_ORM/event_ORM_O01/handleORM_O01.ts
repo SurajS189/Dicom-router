@@ -6,7 +6,6 @@
 
 import { Message } from 'node-hl7-client';
 import { parseORM_O01 } from './parseORM_O01';
-import { WorklistClient } from '../../../../../../../apiManager';
 import { WorklistService } from '../../../../../../../dbManager/services';
 
 /**

@@ -8,6 +8,7 @@ export class GenericQueue<T> {
     protected queue: T[] = [];
 
     constructor(private name: string) {
+        this.name = name;
         console.log(`${this.name} initialized.`);
     }
 

@@ -25,7 +25,7 @@ export async function startFHIRServer(): Promise<void> {
     /* Route for FHIR */
     app.use('/fhir', commonFhirRoutes);
 
-    app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    app.use((err: any, req: express.Request, res: express.Response) => {
         let message = err?.message || err?.response?.message;
         let error;
         const code = err.status || CONSTANT.STATUS_CODE.INTERNAL_SERVER_ERROR;
@@ -35,7 +35,7 @@ export async function startFHIRServer(): Promise<void> {
             message = err.message || 'Axios error';
             details = err.response?.data || err.toJSON();
         } else if (err instanceof Error) {
-            message = err.message;
+            ({ message } = err as Error);
         }
 
         console.error('Unhandled error:', err);

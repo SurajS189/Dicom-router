@@ -19,7 +19,7 @@ class PatientRepository {
     async insert(patient: PatientModel): Promise<void> {
         console.log('PatientRepository.insert called.');
         try {
-            await runWithRetry(async () => {
+            await runWithRetry(async() => {
                 const db = await getDb();
 
                 const stmt = await db.prepare(`
@@ -61,7 +61,7 @@ class PatientRepository {
    */
     async getByInnovxcareId(innovxcareId: string): Promise<any> {
         try {
-            return await runWithRetry(async () => {
+            return await runWithRetry(async() => {
                 const db = await getDb();
 
                 const result = await db.get<{ id: string }>(
@@ -86,7 +86,7 @@ class PatientRepository {
     async getByExternalId(externalId: string): Promise<any> {
         console.log('PatientRepository.getByExternalId called.');
         try {
-            return await runWithRetry(async () => {
+            return await runWithRetry(async() => {
                 const db = await getDb();
                 const row = await db.get(`SELECT * FROM tb_patient WHERE external_id = ?`, [externalId]);
 

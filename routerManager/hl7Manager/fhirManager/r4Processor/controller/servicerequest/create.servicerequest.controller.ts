@@ -8,7 +8,6 @@ import { ServiceRequest } from 'fhir/r4';
 import { CONSTANT } from '../../../../../utilities';
 import { validateServiceRequestResource } from '../../utils/validator/serviceRequest/serviceRequest.validator';
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
-import { WorklistClient } from '../../../../../apiManager';
 import { WorklistService } from '../../../../../dbManager/services';
 
 const { STATUS_CODE } = CONSTANT;

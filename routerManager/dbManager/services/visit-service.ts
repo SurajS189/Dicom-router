@@ -24,7 +24,7 @@ class VisitService {
                 };
                 const response = await PatientClient.registerPatient(apiPatientData);
                 patient.innovxcare_id = response?.data?.[0]?.id;
-                
+
                 const patientToSave: PatientModel = {
                     ...visitData?.patient,
                     innovxcareId: patient?.innovxcare_id,
@@ -36,7 +36,7 @@ class VisitService {
                 patient: {
                     id: patient?.innovxcare_id,
                 }
-            }
+            };
 
             const response = await PatientClient.createVisit(apiVisitData);
             innovxcare_id = response?.data?.[0]?.id;

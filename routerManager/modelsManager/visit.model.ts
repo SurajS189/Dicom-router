@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { PatientModel } from "./patient.model";
+import { PatientModel } from './patient.model';
 
 export type VisitModel = {
     patientVisit: {

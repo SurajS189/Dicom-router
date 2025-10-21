@@ -6,10 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import { parseADT_A01 } from './parseADT_A01';
-import { CONSTANT } from '../../../../../../../utilities';
 import { VisitService } from '../../../../../../../dbManager/services';
-
-const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
 
 /**
  * Inserts a new patient visit record into the database.

@@ -4,10 +4,10 @@
  * @description Handles business logic for visit creation
  */
 
-import { WorklistClient } from "../../apiManager";
-import { ServiceRequestModel } from "../../modelsManager";
-import { CONSTANT, convertKeysToSnakeCase } from "../../utilities";
-import { VisitRepository, WorklistRepository } from "../repository";
+import { WorklistClient } from '../../apiManager';
+import { ServiceRequestModel } from '../../modelsManager';
+import { CONSTANT, convertKeysToSnakeCase } from '../../utilities';
+import { VisitRepository, WorklistRepository } from '../repository';
 
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<void> {
@@ -31,7 +31,7 @@ class WorklistService {
                 worklist: {
                     ...orderData?.worklist,
                     studyDate: orderData?.worklist?.studyDate ?? null,
-                    innovxcareId: innovxcareId,
+                    innovxcareId,
                 },
             };
 
@@ -40,6 +40,7 @@ class WorklistService {
             return response;
         } catch (err) {
             console.error('WorklistService.createAndStoreServiceRequest, Failed to store worklist:', err);
+            throw err;
         }
     }
 

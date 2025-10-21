@@ -4,7 +4,6 @@
  */
 
 import { getDb } from '../dbInfra/connection';
-import PatientRepository from './patient-repository';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { VisitModel } from '../../modelsManager';
 import crypto from 'crypto';
@@ -22,7 +21,7 @@ class VisitRepository {
     async insert(visit: VisitModel): Promise<void> {
         console.log('VisitRepository.insert called.');
         try {
-            await runWithRetry(async () => {
+            await runWithRetry(async() => {
                 const db = await getDb();
 
                 const stmt = await db.prepare(`
@@ -59,7 +58,7 @@ class VisitRepository {
     async getByExternalId(externalId: string): Promise<any> {
         console.log('PatientRepository.getByInnovxcareId called.');
         try {
-            return await runWithRetry(async () => {
+            return await runWithRetry(async() => {
                 const db = await getDb();
                 const row = await db.get(`SELECT * FROM tb_visit WHERE external_id = ?`, [externalId]);
 
