@@ -16,6 +16,7 @@ const dataDir = getDataDir(CONSTANT.LOCAL_DB.APP);
 export const dbPath = path.join(dataDir, `${CONSTANT.LOCAL_DB.NAME}.sqlite`);
 
 let _db: Database<sqlite3.Database, sqlite3.Statement> | null = null;
+let dbInitPromise: Promise<Database<sqlite3.Database, sqlite3.Statement>> | null = null;
 
 /**
  * Opens and returns a singleton SQLite database instance.
@@ -24,22 +25,29 @@ let _db: Database<sqlite3.Database, sqlite3.Statement> | null = null;
  * @returns {Promise<Database>} A promise resolving to the SQLite database instance.
  */
 export async function getDb(): Promise<Database<sqlite3.Database, sqlite3.Statement>> {
-    if (_db) return _db;
+  if (_db) return _db;
+  if (dbInitPromise) return dbInitPromise;
 
-    // Ensure data directory exists
+  // Prevent multiple concurrent initializations
+  dbInitPromise = (async () => {
+    // Ensure the data directory exists
     await fs.mkdir(dataDir, { recursive: true });
 
-    _db = await open({
-        filename: dbPath,
-        driver: sqlite3.Database
+    const db = await open({
+      filename: dbPath,
+      driver: sqlite3.Database
     });
 
-    await _db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    PRAGMA synchronous = NORMAL;  -- FULL is safer, slower
-    PRAGMA busy_timeout = 5000;   -- wait up to 5s when locked
-  `);
+    await db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA foreign_keys = ON;
+      PRAGMA synchronous = NORMAL;  -- FULL is safer but slower
+      PRAGMA busy_timeout = 5000;   -- wait up to 5s when locked
+    `);
 
+    _db = db;
     return _db;
+  })();
+
+  return dbInitPromise;
 }

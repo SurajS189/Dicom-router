@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS tb_visit (
   patient_id                TEXT,
   innovxcare_id             TEXT,
   external_id               TEXT,
-  is_active                 INTEGER NOT NULL DEFAULT 1,
+  is_active                 BOOLEAN NOT NULL DEFAULT 1,
   created_at                TEXT DEFAULT (datetime('now')),
   updated_at                TEXT DEFAULT (datetime('now')),
 
