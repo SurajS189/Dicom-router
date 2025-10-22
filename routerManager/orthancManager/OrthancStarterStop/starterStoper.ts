@@ -25,6 +25,7 @@ let isProcessing = false;
  * Ensures only one status check runs concurrently.
  */
 async function checkSystemStatus() {
+    await initOrthanc(orthancStartCommandFilePath);
     if (isProcessing) {
         console.log(`Skipped checking orthanc status due to another in progress...`);
         return;
@@ -82,7 +83,6 @@ async function stopOrthanc(): Promise<void> {
 
 // Start Orthanc based on platform
 async function executeStartOrthanc(): Promise<void> {
-    await initOrthanc(orthancStartCommandFilePath);
     const startPath = orthancStartCommandFilePath;
     const {platform} = process;
 
@@ -96,14 +96,8 @@ async function executeStartOrthanc(): Promise<void> {
     };
 
     if (platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
-        const isExe = /\.exe$/i.test(startPath);
-        if (isExe) {
-            command = startPath;
-            args = [];
-        } else {
-            command = 'cmd.exe';
-            args = ['/d', '/s', '/c', `"${startPath}"`];
-        }
+        command = startPath;
+        args = [];
     } else {
         // macOS/Linux: try to ensure executable bit; non-fatal if it fails
         command = '/bin/bash';

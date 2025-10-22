@@ -12,7 +12,6 @@ export type EnvironmentConfig = {
   ORTHANC_STATUS_URL?: string;
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: string;
   ORTHANC_START_COMMAND_PATH?: string;
-  ORTHANC_WORKLIST_PATH?: string;
   ENVIRONMENT_RESOURCE_PATH?: string;
   ENVIRONMENT_LABEL?: string;
   ENVIRONMENT_CHANNEL?: string;

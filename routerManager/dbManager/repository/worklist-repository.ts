@@ -7,6 +7,7 @@ import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { CONSTANT } from '../../utilities';
 import { ServiceRequestModel, WorklistModel } from '../../modelsManager';
+import crypto from 'crypto';
 
 class WorklistRepository {
     async insert(serviceRequest: ServiceRequestModel): Promise<void> {

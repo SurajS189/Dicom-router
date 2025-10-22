@@ -15,7 +15,9 @@ import { CONSTANT } from '../../../utilities';
 import { WorklistService } from '../../../dbManager/services';
 import { getDump2dcmPath } from '../../initOrthanc';
 
-const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_PATH || '';
+
+const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
+const WORKLIST_FOLDER_PATH  = path.join(getOrthancDir, 'Worklists');
 
 
 /**

@@ -1,12 +1,91 @@
--- OnStableSeriesExport.lua
+-- OnStableSeriesExport.lua  (Windows + Linux compatible)
+
+-- ===== OS utilities =====
+local IS_WINDOWS = (package.config:sub(1,1) == "\\")
+local SEP = IS_WINDOWS and "\\" or "/"
+
+-- Replace your current `join` with this:
+local function join(...)
+  local parts = {...}
+  if #parts == 0 then return "" end
+
+  -- Keep the first part's leading separators (absolute paths) intact
+  local first = tostring(parts[1] or "")
+  -- Always strip trailing separators from the first part
+  first = first:gsub(SEP.."+$", "")
+  parts[1] = first
+
+  -- For subsequent parts: strip both leading and trailing separators
+  for i = 2, #parts do
+    local p = tostring(parts[i] or "")
+    p = p:gsub("^"..SEP.."+", ""):gsub(SEP.."+$", "")
+    parts[i] = p
+  end
+
+  -- Join with the platform separator
+  return table.concat(parts, SEP)
+end
+
+
+-- Simple command quoting for cmd/bash
+local function q(s)
+  s = tostring(s or "")
+  if IS_WINDOWS then
+    -- Wrap in double quotes, escape inner double quotes for cmd.exe
+    s = s:gsub('"', '\\"')
+    return '"' .. s .. '"'
+  else
+    -- Prefer single quotes, escape embedded single quotes
+    return "'" .. s:gsub("'", [['"'"']]) .. "'"
+  end
+end
+
+-- PowerShell-safe string literal with double quotes escaped
+local function q_ps(s)
+  s = tostring(s or "")
+  s = s:gsub('"', '\\"')
+  return '"' .. s .. '"'
+end
+
+local function mkdir_p(path)
+  if IS_WINDOWS then
+    -- Windows mkdir creates intermediate dirs by default
+    return os.execute("mkdir " .. q(path))
+  else
+    return os.execute("mkdir -p " .. q(path))
+  end
+end
+
+local function remove_tree(path)
+  if IS_WINDOWS then
+    return os.execute("rmdir /S /Q " .. q(path))
+  else
+    return os.execute("rm -rf " .. q(path))
+  end
+end
+
+local function zip_dir_contents(srcDir, outZip)
+  if IS_WINDOWS then
+    -- tar.exe with -a (creates .zip)
+    local tarCmd = 'tar -a -c -f ' .. q(outZip) .. ' -C ' .. q(srcDir) .. ' .'
+    return os.execute(tarCmd)
+  else
+    -- Standard zip on Linux
+    local zipCmd = 'cd ' .. q(srcDir) ..
+                   ' && zip -r -q -D -X ' .. q(outZip) .. ' .'
+    return os.execute(zipCmd)
+  end
+end
+-- ===== end OS utilities =====
+
 
 -- To get the export path and webhookurl from Orthanc config file
 local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
 local exportFolder = luaConfig["OrthancSeriesExportFolder"]
-local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
+local WEBHOOK_URL  = luaConfig["RouterStableSeriesURL"]
 
 if exportFolder ~= nil then
-  os.execute("mkdir -p " .. exportFolder)
+  mkdir_p(exportFolder)
 else
   error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
 end
@@ -54,8 +133,8 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
   end
 
   -- Workspace where we place raw DICOMs and (optionally) PNGs before zipping
-  local work = seriesFolder .. "/flat_" .. timestamp
-  os.execute('mkdir -p ' .. string.format("%q", work))
+  local work = join(seriesFolder, "flat_" .. timestamp)
+  mkdir_p(work)
 
   -- List all instances in the series
   local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify'))
@@ -79,7 +158,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
       -- 1) Always write the original DICOM
       local dcmBytes = RestApiGet('/instances/' .. iid .. '/file')
       do
-        local out = string.format("%s/%s.dcm", work, sop)
+        local out = join(work, sop .. ".dcm")
         local fh = assert(io.open(out, "wb"))
         fh:write(dcmBytes)
         fh:close()
@@ -91,7 +170,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
         if nframes > 1 then
           for f = 1, nframes do
             local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
-            local out = string.format("%s/%s_frame%04d.png", work, sop, f)
+            local out = join(work, string.format("%s_frame%04d.png", sop, f))
             local fh = assert(io.open(out, "wb"))
             fh:write(png)
             fh:close()
@@ -99,7 +178,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
           end
         else
           local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
-          local out = string.format("%s/%s.png", work, sop)
+          local out = join(work, sop .. ".png")
           local fh = assert(io.open(out, "wb"))
           fh:write(png)
           fh:close()
@@ -119,14 +198,18 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
   end
 
   -- Final ZIP path (flat)
-  local flatZip = seriesFolder .. "/" .. seriesUID .. "_" .. timestamp .. ".zip"
+  local flatZip = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
 
   -- Zip the *contents* of the workspace so entries are top-level
-  os.execute('cd ' .. string.format("%q", work) ..
-             ' && zip -r -q -D -X ' .. string.format("%q", flatZip) .. ' .')
+  local zOk = zip_dir_contents(work, flatZip)
+  if not zOk then
+    print("[FLAT-ZIP] ERROR: Failed to create ZIP at " .. flatZip)
+    remove_tree(work) -- still try to clean
+    return nil, totalDcMs, totalPngs
+  end
 
   -- Clean up workspace
-  os.execute('rm -rf ' .. string.format("%q", work))
+  remove_tree(work)
 
   print(("Created FLAT ZIP with %d DICOM(s) and %d PNG(s): %s")
         :format(totalDcMs, totalPngs, flatZip))
@@ -165,8 +248,8 @@ function OnStableSeries(seriesId, tags)
         :format(seriesUID, accession, studyUID, tostring(modality), tostring(isUltrasound)))
 
   local timestamp = GetTimestamp()
-  local seriesFolder = exportFolder .. "/" .. seriesUID
-  os.execute("mkdir -p " .. seriesFolder)
+  local seriesFolder = join(exportFolder, seriesUID)
+  mkdir_p(seriesFolder)
 
   -- Make one flat ZIP containing DICOMs always, PNGs only for US
   local flatZipPath, dcmCount, pngCount =

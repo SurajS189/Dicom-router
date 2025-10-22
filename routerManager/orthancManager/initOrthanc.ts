@@ -3,7 +3,7 @@ import os from 'os';
 import { promises as fs } from 'fs';
 import { CONSTANT } from '../utilities';
 
-const { readdir, copyFile, chmod, mkdir, stat } = fs;
+const { copyFile, chmod, mkdir, stat } = fs;
 
 async function pathExists(p: string): Promise<boolean> {
     try {
@@ -36,16 +36,32 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
 
     await mkdir(destRoot, { recursive: true });
 
-    const fileNames = await readdir(bundledAssetsDir); // expecting only files, no directories
-    await Promise.all(
-        fileNames.map(async(name) => {
-            const srcPath = path.join(bundledAssetsDir, name);
-            const destPath = path.join(destRoot, name);
-            // Idempotent: skip if already present with non-zero size
-            if (await pathExists(destPath)) return;
-            await copyFile(srcPath, destPath);
-        })
-    );
+    let configName: string;
+    let runScript: string;
+    if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS){
+        configName = 'orthancWin.json';
+        runScript = 'run-orthanc.cmd';
+    }
+    else{
+        configName = 'orthancMac.json';
+        runScript = 'startOrthanc.command';
+    }
+    const configRealName = 'orthanc.json';
+    const jsonsrcPath = path.join(bundledAssetsDir, configName);
+    const jsondestPath = path.join(destRoot, configRealName);
+    if (!(await pathExists(jsondestPath)))
+        await copyFile(jsonsrcPath, jsondestPath);
+
+    const luaFile = 'orthanc.lua';
+    const luasrcPath = path.join(bundledAssetsDir, luaFile);
+    const luadestPath = path.join(destRoot, luaFile);
+    if (!(await pathExists(luadestPath)))
+        await copyFile(luasrcPath, luadestPath);
+
+    const runsrcPath = path.join(bundledAssetsDir, runScript);
+    const rundestPath = path.join(destRoot, runScript);
+    if (!(await pathExists(rundestPath)))
+        await copyFile(runsrcPath, rundestPath);
 }
 
 /**
