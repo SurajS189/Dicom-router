@@ -13,30 +13,33 @@ SAVEPOINT migrate;
 -- tb_worklist with ONLY the columns you logged
 CREATE TABLE IF NOT EXISTS tb_worklist (
   id                        TEXT PRIMARY KEY,
-  patient_name              TEXT,
+  patient_name              TEXT CHECK (length(patient_name) <= 100),
   patient_id                TEXT,
   patient_age               TEXT,
-  patient_sex               TEXT,
+  patient_sex               TEXT CHECK (patient_sex IN ('M', 'F', 'O')),
   study_date                TEXT,
-  study_number              TEXT,
-  study_description         TEXT,
-  modality                  TEXT,
-  anatomy                   TEXT,
-  reporting_doctor          TEXT,
-  institution_name          TEXT,
-  is_deleted                INTEGER NOT NULL DEFAULT 0,
+  study_number              TEXT CHECK (length(study_number) <= 255),
+  study_description         TEXT CHECK (length(study_description) <= 1024),
+  modality                  TEXT CHECK (length(modality) <= 100),
+  anatomy                   TEXT CHECK (length(anatomy) <= 250),
+  reporting_doctor          TEXT CHECK (length(reporting_doctor) <= 100),
+  institution_name          TEXT CHECK (length(institution_name) <= 100),
+  is_deleted                BOOLEAN NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
   created_at                TEXT DEFAULT (datetime('now')),
   updated_at                TEXT DEFAULT (datetime('now')),
-  pacs_sync_status          TEXT,
-  study_uuid                TEXT,
+  pacs_sync_status          TEXT CHECK (length(pacs_sync_status) <= 10),
+  study_uuid                TEXT CHECK (length(study_uuid) <= 150),
   visit_id                  TEXT,
   router_id                 TEXT,
   innovxcare_id             TEXT,
   external_id               TEXT
 );
 
+
 -- helpful indexes
-CREATE INDEX IF NOT EXISTS idx_worklist_status              ON tb_worklist(pacs_sync_status);
+CREATE INDEX IF NOT EXISTS idx_worklist_status
+ON tb_worklist(pacs_sync_status);
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_worklist_innovxcare_id
 ON tb_worklist(innovxcare_id)
 WHERE innovxcare_id IS NOT NULL;
@@ -58,9 +61,9 @@ END;
 -- local MWL status table (separate from worklist)
 CREATE TABLE IF NOT EXISTS tb_mwl_status (
   id             TEXT PRIMARY KEY,          -- corresponds to tb_worklist.id
-  mwl_created    INTEGER NOT NULL DEFAULT 0,
-  mwl_created_at TEXT,
-  retry_count    INTEGER NOT NULL DEFAULT 0,
+  mwl_created    BOOLEAN NOT NULL DEFAULT 0,
+  mwl_created_at TEXT DEFAULT (datetime('now')),
+  retry_count    BOOLEAN NOT NULL DEFAULT 0,
   last_error     TEXT
 );
 
