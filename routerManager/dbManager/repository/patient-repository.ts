@@ -60,6 +60,7 @@ class PatientRepository {
    * @returns A promise that resolves to the local patient ID if found, or null if not found.
    */
     async getByInnovxcareId(innovxcareId: string): Promise<any> {
+        console.log('PatientRepository.getByInnovxcareId called.');
         try {
             return await runWithRetry(async() => {
                 const db = await getDb();
@@ -72,7 +73,7 @@ class PatientRepository {
                 return result;
             });
         } catch (error) {
-            console.error('PatientRepository: insert Error inserting patient into database:', error);
+            console.error('PatientRepository: getByInnovxcareId Error inserting patient into database:', error);
             throw error;
         }
     }

@@ -24,12 +24,16 @@ const LOCAL_DB_PATH = ENVIRONMENT.LOCAL_DB_PATH?.trim();
 export function getDataDir(appName = CONSTANT.LOCAL_DB.APP): string {
     let basePath: string;
 
-    if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
-        basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'AppData', 'Local');
-    } else if (process.platform === CONSTANT.PACKAGE.PLATFORM.MAC) {
-        basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'Library', 'Application Support');
-    } else {
-        basePath = LOCAL_DB_PATH || path.join(os.homedir(), '.local', 'share');
+    switch (process.platform) {
+        case CONSTANT.PACKAGE.PLATFORM.WINDOWS:
+            basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'AppData', 'Local');
+            break;
+        case CONSTANT.PACKAGE.PLATFORM.MAC:
+            basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'Library', 'Application Support');
+            break;
+        default:
+            basePath = LOCAL_DB_PATH || path.join(os.homedir(), '.local', 'share');
     }
+
     return path.join(basePath, appName);
 }

@@ -27,7 +27,6 @@ export async function startFHIRServer(): Promise<void> {
 
     app.use((err: any, req: express.Request, res: express.Response) => {
         let message = err?.message || err?.response?.message;
-        let error;
         const code = err.status || CONSTANT.STATUS_CODE.INTERNAL_SERVER_ERROR;
         let details = null;
 
@@ -41,7 +40,6 @@ export async function startFHIRServer(): Promise<void> {
         console.error('Unhandled error:', err);
         const responseBody = {
             message,
-            error,
             ...(details && { details }),
         };
         res.status(code).json(responseBody);

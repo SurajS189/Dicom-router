@@ -10,7 +10,7 @@
  * @returns Age as string, or undefined if input is invalid
  */
 export function calculateAgeFromDOB(dob: string): string | undefined {
-    if (!dob || dob.length < 8) {
+    if (!/^\d{8}$/.test(dob)) {
         return undefined;
     }
 
@@ -32,6 +32,6 @@ export function calculateAgeFromDOB(dob: string): string | undefined {
         age--;
     }
 
-    return age.toString();;
+    return age.toString();
 }
 

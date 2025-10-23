@@ -56,7 +56,7 @@ class VisitRepository {
      * @returns A promise that resolves to the visit record if found, or null if not found.
      */
     async getByExternalId(externalId: string): Promise<any> {
-        console.log('PatientRepository.getByInnovxcareId called.');
+        console.log('VisitRepository.getByExternalId called.');
         try {
             return await runWithRetry(async() => {
                 const db = await getDb();
@@ -65,7 +65,7 @@ class VisitRepository {
                 return row;
             });
         } catch (error) {
-            console.error('PatientRepository: getByInnovxcareId error:', error);
+            console.error('VisitRepository: getByExternalId error:', error);
             throw error;
         }
     }

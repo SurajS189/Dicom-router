@@ -1,5 +1,5 @@
 /**
- * @file  service-request.model.ts
+ * @file  worklist.model.ts
  * @description Basic sample model file for service request.
  * @author Quest-Global
  */
