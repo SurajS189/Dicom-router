@@ -22,7 +22,9 @@ class WorklistService {
                 const visit = await VisitRepository.getByExternalId(orderData?.exam?.visitId ?? '');
                 orderData.exam.visitId = visit?.innovxcare_id;
                 orderData.exam.worklistId = innovxcareId;
-                await WorklistClient.createVisitExam(orderData);
+                if (orderData.exam.visitId && orderData.exam.worklistId) {
+                    await WorklistClient.createVisitExam(orderData);
+                }
                 orderData.exam.visitId = visit?.id;
             }
 
