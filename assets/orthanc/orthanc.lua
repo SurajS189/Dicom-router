@@ -94,16 +94,29 @@ end
 -- Generic notifier using HttpPost for external URLs
 local function notifyWebhook(eventName, payloadTable)
   local jsonPayload = DumpJson(payloadTable)
-  local ok, err = HttpPost(
-    WEBHOOK_URL,
-    jsonPayload,
-    { ["Content-Type"] = "application/json" }
-  )
-  if ok then
-    print(eventName .. ": Notification sent successfully.")
-  else
-    print(eventName .. ": Failed to send notification: " .. tostring(err))
+  local maxRetries = 3
+  local delaySec = 2
+
+  for attempt = 1, maxRetries do
+    local ok, err = HttpPost(
+      WEBHOOK_URL,
+      jsonPayload,
+      { ["Content-Type"] = "application/json" }
+    )
+
+    if ok then
+      print(eventName .. ": Notification sent successfully (attempt " .. attempt .. ").")
+      return true
+    else
+      print(eventName .. ": Failed to send notification (attempt " .. attempt .. "): " .. tostring(err))
+      if attempt < maxRetries then
+        print("Retrying in " .. delaySec .. " second(s)...")
+        Sleep(delaySec * 1000)  -- Sleep expects milliseconds in Orthanc Lua
+      end
+    end
   end
+  print(eventName .. ": All retries failed. Giving up.")
+  return false
 end
 
 -- Get current timestamp
@@ -159,9 +172,13 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
       local dcmBytes = RestApiGet('/instances/' .. iid .. '/file')
       do
         local out = join(work, sop .. ".dcm")
-        local fh = assert(io.open(out, "wb"))
-        fh:write(dcmBytes)
-        fh:close()
+        local fh, err = io.open(out, "wb")
+        if not fh then
+          print("Failed to write file: " .. out .. " - " .. tostring(err))
+        else
+          fh:write(data)
+          fh:close()
+        end
         totalDcMs = totalDcMs + 1
       end
 
@@ -171,17 +188,25 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
           for f = 1, nframes do
             local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
             local out = join(work, string.format("%s_frame%04d.png", sop, f))
-            local fh = assert(io.open(out, "wb"))
-            fh:write(png)
-            fh:close()
+            local fh, err = io.open(out, "wb")
+            if not fh then
+              print("Failed to write file: " .. out .. " - " .. tostring(err))
+            else
+              fh:write(data)
+              fh:close()
+            end
             totalPngs = totalPngs + 1
           end
         else
           local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
           local out = join(work, sop .. ".png")
-          local fh = assert(io.open(out, "wb"))
-          fh:write(png)
-          fh:close()
+          local fh, err = io.open(out, "wb")
+          if not fh then
+            print("Failed to write file: " .. out .. " - " .. tostring(err))
+          else
+            fh:write(data)
+            fh:close()
+          end
           totalPngs = totalPngs + 1
         end
       end
