@@ -84,7 +84,7 @@ async function ensureExecutableOnDisk(): Promise<string> {
         // Only copy if missing
         if (!(await pathExists(tempOut))) {
             await copyFile(bundledPath, tempOut);
-            if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS && process.platform !== 'win32') {
+            if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
                 await chmod(tempOut, 0o755);
             }
         }

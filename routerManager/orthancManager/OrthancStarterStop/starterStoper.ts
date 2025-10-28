@@ -65,7 +65,7 @@ async function stopOrthanc(): Promise<void> {
     const command: string =
     platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? 'taskkill /IM Orthanc.exe /F' : 'killall Orthanc';
 
-    console.warn(`[invokeCommandToKill] Command failed: ${command}\n`);
+    console.warn(`[invokeCommandToKill] Executing stop command: ${command}\n`);
     await new Promise<void>((resolve) => {
         exec(command, (error, stdout, stderr) => {
             if (error) {
@@ -112,14 +112,8 @@ async function executeStartOrthanc(): Promise<void> {
         child.on('error', (err) => {
             console.error('Failed to start Orthanc:', err);
             reject(err); // no `return` here
-            console.error('Failed to start Orthanc:', err);
-            reject(err); // no `return` here
         });
 
-        // Detach so Orthanc outlives this process
-        child.unref();
-
-        resolve(); // resolve immediately; health checks confirm readiness
         // Detach so Orthanc outlives this process
         child.unref();
 
