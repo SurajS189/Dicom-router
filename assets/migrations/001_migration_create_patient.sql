@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS tb_patient (
   gender                    TEXT CHECK (length(gender) <= 5),
   dob                       TEXT,
   emergency_contact         TEXT CHECK (length(emergency_contact) <= 15),
-  aadhaar_no                TEXT CHECK (length(aadhaar_no) = 12),
+  aadhaar_no                TEXT CHECK (aadhaar_no IS NULL OR length(aadhaar_no) = 12),
   innovxcare_id             TEXT,
   external_id               TEXT,
   is_active                 BOOLEAN NOT NULL DEFAULT 1,
