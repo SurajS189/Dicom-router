@@ -1,16 +1,13 @@
 /**
  * @file  patient-visit.model.ts
- * @description Basic sample model file for visit.
+ * @description Basic model file for patient visit.
  * @author Quest-Global
  */
 
 import { PatientModel } from './patient.model';
+import { VisitModel } from './visit.model';
 
 export type PatientVisitModel = {
-    patientVisit: {
-        id?: string;
-        visitStatus?: string;
-        innovxcareId?: string;
-    }
+    patientVisit: VisitModel
     patient?: PatientModel
 }

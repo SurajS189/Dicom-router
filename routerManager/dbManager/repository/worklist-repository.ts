@@ -13,6 +13,7 @@ class WorklistRepository {
     async insert(serviceRequest: ServiceRequestModel): Promise<void> {
         console.log('WorklistRepository.insert called.');
         try {
+            const id = crypto.randomUUID();
             await runWithRetry(async() => {
                 const db = await getDb();
 
@@ -21,12 +22,13 @@ class WorklistRepository {
                         id, study_date, modality, anatomy, study_description,
                         reporting_doctor, institution_name, patient_name, patient_id,
                         patient_sex, patient_age, study_number, study_uuid,
-                        pacs_sync_status, router_id, is_deleted, innovxcare_id, visit_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        pacs_sync_status, router_id, is_deleted, innovxcare_id, visit_id, external_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT DO NOTHING
                 `);
 
                 await stmt.run(
-                    serviceRequest?.worklist?.id ?? crypto.randomUUID(),
+                    id,
                     serviceRequest?.worklist?.studyDate,
                     serviceRequest?.worklist?.modality,
                     serviceRequest?.worklist?.anatomy,
@@ -43,10 +45,12 @@ class WorklistRepository {
                     serviceRequest?.worklist?.routerId,
                     serviceRequest?.worklist?.isDeleted ? 1 : 0,
                     serviceRequest?.worklist?.innovxcareId,
-                    serviceRequest?.exam?.visitId,
+                    serviceRequest?.visit?.id,
+                    serviceRequest?.worklist?.id
                 );
 
                 await stmt.finalize();
+                return id;
             });
         } catch (error) {
             console.error('WorklistRepository.insert: Error inserting worklist into database:', error);

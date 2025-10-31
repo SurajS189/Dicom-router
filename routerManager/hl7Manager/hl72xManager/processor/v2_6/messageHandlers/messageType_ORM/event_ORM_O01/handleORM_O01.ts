@@ -20,5 +20,3 @@ export async function handleORM_O01(message: Message) {
     const serviceRequest = await WorklistService.createAndStoreServiceRequest(orderData);
     return serviceRequest;
 }
-
-

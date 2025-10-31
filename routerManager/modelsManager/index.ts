@@ -14,6 +14,7 @@ import { ServiceRequestModel } from './service-request.model';
 import { UploadSeriesInfo } from './upload-series-info.model';
 import { PatientVisitModel } from './patient-visit.model';
 import { WorklistModel } from './worklist.model';
+import { VisitModel } from './visit.model';
 
 export {
     AuthResponse,
@@ -26,4 +27,5 @@ export {
     UploadSeriesInfo,
     PatientVisitModel,
     WorklistModel,
+    VisitModel,
 };

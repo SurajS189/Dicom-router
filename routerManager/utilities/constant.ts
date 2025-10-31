@@ -21,8 +21,9 @@ export default {
     TOKEN_RETRY_COUNT: '3',
     RETRY_DELAY_MS: 1000,
     ENOENT: 'ENOENT',
+    DEFAULT_VISIT_STATUS: 'Registered',
     EXAM_STATUS: {
-        NOT_STARTED: 'IN_PROGRESS',
+        NOT_STARTED: 'notStarted',
         STARTED: 'started',
         SCHEDULED: 'scheduled',
         COMPLETED: 'completed',

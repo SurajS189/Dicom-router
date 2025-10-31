@@ -19,6 +19,7 @@ class PatientRepository {
     async insert(patient: PatientModel): Promise<void> {
         console.log('PatientRepository.insert called.');
         try {
+            const id = crypto.randomUUID();
             await runWithRetry(async() => {
                 const db = await getDb();
 
@@ -31,7 +32,7 @@ class PatientRepository {
                 `);
 
                 await stmt.run(
-                    crypto.randomUUID(),
+                    id,
                     patient.name,
                     patient.email,
                     patient.address,
@@ -45,7 +46,7 @@ class PatientRepository {
                 );
                 await stmt.finalize();
                 await db.exec('PRAGMA wal_checkpoint(FULL);');
-
+                return id;
             });
         } catch (error) {
             console.error('PatientRepository: insert Error inserting patient into database:', error);
