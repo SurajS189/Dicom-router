@@ -156,6 +156,7 @@ export default {
         PORT: '3000',
         VISIT_RESOURCE_TYPE: 'Encounter',
         SERVICE_REQUEST_RESOURCE_TYPE: 'ServiceRequest',
+        BUNDLE_RESOURCE_TYPE: 'Bundle',
         STATUS: 'active',
         PATIENT_REGISTERATION: {
             RESOURCE_TYPE: 'Patient',

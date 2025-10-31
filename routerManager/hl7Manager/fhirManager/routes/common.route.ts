@@ -9,6 +9,7 @@ import patientR4Router from '../r4Processor/routes/patient/index';
 import diagnosticReportRouter from '../r4Processor/routes/diagnosticreport/index';
 import visitRouter from '../r4Processor/routes/visit/index';
 import serviceRequestRouter from '../r4Processor/routes/servicerequest/index';
+import bundleRouter from '../r4Processor/routes/bundle/index';
 import { CONSTANT } from '../../../utilities';
 const commonRouter = express.Router();
 
@@ -20,4 +21,5 @@ export default commonRouter
     .use('/r4/DiagnosticReport', diagnosticReportRouter)
     .use('/r4/Encounter', visitRouter)
     .use('/r4/ServiceRequest', serviceRequestRouter)
+    .use('/r4/Bundle', bundleRouter)
     .use('/', (req, res) => res.sendStatus(CONSTANT.STATUS_CODE.NOT_FOUND));

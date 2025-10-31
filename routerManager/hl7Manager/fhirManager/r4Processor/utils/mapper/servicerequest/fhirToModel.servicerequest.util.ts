@@ -26,11 +26,5 @@ export function fhirToModelServiceRequestCreation(data: ServiceRequest): Service
         },
     };
 
-    if (data?.encounter?.id) {
-        serviceRequest.exam = {
-            visitId: data.encounter.id
-        };
-    }
-
     return serviceRequest;
 }

@@ -12,9 +12,4 @@ export type ServiceRequestModel = {
     patient?: PatientModel
     visit?: VisitModel
     worklist?: WorklistModel,
-    exam?: {
-        visitId?: string;
-        worklistId?: string;
-        id?: string;
-    }
 }

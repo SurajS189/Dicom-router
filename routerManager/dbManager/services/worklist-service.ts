@@ -15,7 +15,7 @@ class WorklistService {
         let patientPayload, visitPayload, localPatientId;
         try {
             const patientId = orderData?.worklist?.patientID || orderData?.patient?.id;
-            const visitId = orderData?.exam?.visitId || orderData?.visit?.id;
+            const visitId = orderData?.visit?.id;
             const worklistData = orderData?.worklist;
 
             const existingPatient = patientId ? await PatientRepository.getByExternalId(patientId) : null;
@@ -25,8 +25,8 @@ class WorklistService {
                 patientPayload = {
                     ...orderData?.patient,
                     id: undefined,
-                    name: orderData?.worklist?.patientName,
-                    gender: formatGenderForAPI(orderData?.worklist?.patientSex) ?? undefined,
+                    name: orderData?.patient?.name ?? orderData?.worklist?.patientName,
+                    gender: formatGenderForAPI(orderData?.patient?.gender ?? orderData?.worklist?.patientSex) ?? undefined,
                 };
             } else {
                 patientPayload = {
