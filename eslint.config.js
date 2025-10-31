@@ -4,7 +4,7 @@ import pluginJs from '@eslint/js';
 
 export default [
   {
-    ignores: ['output/**', 'node_modules/**', 'test/**', 'dist/**', 'build/**', 'dist-bundle/**'],
+    ignores: ['node_modules/**', 'test/**', 'dist/**', 'build/**', 'dist-bundle/**', 'scripts/**', 'assets/**'],
   },
   {
     files: ['**/*.ts'],
