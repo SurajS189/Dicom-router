@@ -17,7 +17,7 @@ const CONFIGURATION = CONSTANT.CONFIGURATION;
  * Automatically chooses console or file transport based on whether
  * the app is packaged or not.
  */
-export default class Logger {
+export class Logger {
     private level: string;
     private transports: transport[];
     private winstonLogger: WinstonLogger;
@@ -151,3 +151,6 @@ export default class Logger {
         this.winstonLogger.warn(message);
     }
 }
+
+const loggerService = new Logger();
+export default loggerService;

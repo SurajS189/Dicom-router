@@ -3,8 +3,7 @@
  * @description Generic message queue implementation used for queuing various message types across the application.
  * @author Quest-Global
  */
-
-import loggerService from "./logger-service";
+import loggerService from './logger';
 
 export class GenericQueue<T> {
     protected queue: T[] = [];
