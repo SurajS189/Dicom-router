@@ -5,8 +5,9 @@
  */
 
 import axios from 'axios';
-import { CONSTANT } from '../utilities';
+import { CONSTANT, loggerService } from '../utilities';
 import { ENVIRONMENT } from '../configurationManager';
+import { inspect } from 'util';
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL ?? CONSTANT.ORTHANC.STATUS_URL;
 
@@ -23,7 +24,7 @@ export class OrthancClient {
 
             return response.status === CONSTANT.STATUS_CODE.SUCCESS;
         } catch (error) {
-            console.error('OrthancClient: checkOrthancStatus, Check orthanc status error : ', error);
+            loggerService.error(`OrthancClient: checkOrthancStatus, Check orthanc status error: ${inspect(error)}`);
             throw error;
         }
     }

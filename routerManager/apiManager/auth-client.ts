@@ -6,8 +6,9 @@
 
 import axios from 'axios';
 import { ENVIRONMENT } from '../configurationManager';
-import { CONSTANT, withRetry } from '../utilities';
+import { CONSTANT, loggerService, withRetry } from '../utilities';
 import { AuthResponse } from '../modelsManager';
+import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -48,9 +49,9 @@ export class AuthClient {
                 tokenExpiry = Date.now() + ((data.expiresIn ?? CONSTANT.DEFAULT_EXPIRATION_TIME_SECONDS) - CONSTANT.TOKEN_EXPIRATION_BUFFER_SECONDS) * CONSTANT.MILLISECONDS_PER_SECOND;
                 return cachedToken;
             }, 'login', retryCount);
-        } catch (err) {
-            console.error('AuthClient: login, Auth login failed: ', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`AuthClient: login, Auth login failed: ${inspect(error)}`);
+            throw error;
         }
     }
 

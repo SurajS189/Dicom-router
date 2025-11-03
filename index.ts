@@ -9,24 +9,26 @@ import { startHL7Server } from './routerManager/hl7Manager/hl72xManager/server';
 import { startOrthancServer } from './routerManager/orthancManager/server';
 import { migrate } from './routerManager/dbManager/dbInfra/migrate';
 import { dbPath } from './routerManager/dbManager/dbInfra/connection';
+import { inspect } from 'util';
+import { loggerService } from './routerManager/utilities';
 
 function InitializingDB() {
     try {
         migrate();
-        console.log('Initializing DB ready at:', dbPath);
+        loggerService.info(`Initializing DB ready at: ${inspect(dbPath)}`);
     } catch (error) {
-        console.error('Failed to initialize DB:', error);
+        loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
     }
 }
 
 async function startAllServers(): Promise<void> {
     try {
-        console.log('Starting all servers');
+        loggerService.info('Starting all servers');
         await startFHIRServer();
         await startHL7Server();
         await startOrthancServer();
     } catch (error) {
-        console.error(`Failed to start one or more servers: ${error}`);
+        loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
     }
 }
 

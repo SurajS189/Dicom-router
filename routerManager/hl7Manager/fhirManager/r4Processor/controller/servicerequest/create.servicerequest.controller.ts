@@ -5,10 +5,11 @@
  */
 
 import { ServiceRequest } from 'fhir/r4';
-import { CONSTANT } from '../../../../../utilities';
+import { CONSTANT, loggerService } from '../../../../../utilities';
 import { validateServiceRequestResource } from '../../utils/validator/serviceRequest/serviceRequest.validator';
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
 import { WorklistService } from '../../../../../dbManager/services';
+import { inspect } from 'util';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -21,10 +22,10 @@ const { STATUS_CODE } = CONSTANT;
 export async function createServiceRequest(data: ServiceRequest) {
 
     try {
-        console.log('FHIR R4: createServiceRequest called');
+        loggerService.info('FHIR R4: createServiceRequest called');
         const validationResult = validateServiceRequestResource(data);
         if (!validationResult.isValid) {
-            console.error('FHIR service request validation failed:', validationResult.message);
+            loggerService.error(`FHIR service request validation failed: ${inspect(validationResult.message)}`);
             return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
         }
 
@@ -32,7 +33,7 @@ export async function createServiceRequest(data: ServiceRequest) {
         const serviceRequest = await WorklistService.createAndStoreServiceRequest(response);
         return { statusCode: STATUS_CODE.SUCCESS, data: serviceRequest };
     } catch (error) {
-        console.error('FHIR R4: createServiceRequest error', error);
+        loggerService.error(`FHIR R4: createServiceRequest error: ${inspect(error)}`);
         throw error;
     }
 

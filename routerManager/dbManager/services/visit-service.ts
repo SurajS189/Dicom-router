@@ -3,14 +3,15 @@
  * @description Handles business logic for visit creation
  */
 
+import { inspect } from 'util';
 import { PatientClient } from '../../apiManager';
 import { PatientModel, PatientVisitModel } from '../../modelsManager';
-import { formatGenderForAPI } from '../../utilities';
+import { formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientRepository, VisitRepository } from '../repository';
 
 class VisitService {
     async createAndStoreVisit(visitData: PatientVisitModel): Promise<void> {
-        console.log('VisitService.createAndStoreVisit called.');
+        loggerService.info('VisitService.createAndStoreVisit called.');
 
         let innovxcare_id: string | undefined = undefined;
 
@@ -54,9 +55,9 @@ class VisitService {
             };
             await VisitRepository.insert(visitToSave);
             return response;
-        } catch (err) {
-            console.error('VisitService: createAndStoreVisit, Failed to store visit locally:', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`VisitService: createAndStoreVisit, Failed to store visit locally: ${inspect(error)}`);
+            throw error;
         }
     }
 }

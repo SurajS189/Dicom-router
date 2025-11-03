@@ -1,7 +1,7 @@
 import path from 'path';
 import os from 'os';
 import { promises as fs } from 'fs';
-import { CONSTANT } from '../utilities';
+import { CONSTANT, loggerService } from '../utilities';
 
 const { copyFile, chmod, mkdir, stat } = fs;
 
@@ -22,7 +22,7 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
 
     const isPackaged = !!(process as any).pkg;
     if (!isPackaged) {
-        console.log('Development mode detected; copying Orthanc assets to disk.');
+        loggerService.info('Development mode detected; copying Orthanc assets to disk.');
         return;
     }
 

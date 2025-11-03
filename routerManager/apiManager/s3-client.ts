@@ -7,7 +7,8 @@
 import axios from 'axios';
 import https from 'https';
 import { ENVIRONMENT } from '../configurationManager';
-import { axiosInstance, CONSTANT, withRetry } from '../utilities';
+import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
+import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -40,7 +41,7 @@ export class S3Client {
                 return response.data;
             }, 'getUploadUrls');
         } catch (error) {
-            console.error('S3Client: getUploadUrls, Failed to get upload URLs: ', error);
+            loggerService.error(`S3Client: getUploadUrls, Failed to get upload URLs: ${inspect(error)}`);
             throw error;
         }
     }
@@ -81,7 +82,7 @@ export class S3Client {
                 return response.status === CONSTANT.STATUS_CODE.SUCCESS;
             }, 'uploadToSignedUrl');
         } catch (error) {
-            console.error('S3Client: uploadToSignedUrl, S3 signed upload failed: ', error);
+            loggerService.error(`S3Client: uploadToSignedUrl, S3 signed upload failed: ${inspect(error)}`);
             throw error;
         }
     }

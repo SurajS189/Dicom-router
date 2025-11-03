@@ -3,14 +3,15 @@
  * @description Handles business logic for visit creation
  */
 
+import { inspect } from 'util';
 import { WorklistClient } from '../../apiManager';
 import { PatientVisitModel, ServiceRequestModel } from '../../modelsManager';
-import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI } from '../../utilities';
+import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository } from '../repository';
 
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<void> {
-        console.log('WorklistService.createAndStoreServiceRequest called.');
+        loggerService.info('WorklistService.createAndStoreServiceRequest called.');
         let response;
         let patientPayload, visitPayload, localPatientId;
         try {
@@ -95,15 +96,15 @@ class WorklistService {
             }
 
             return response;
-        } catch (err) {
-            console.error('WorklistService.createAndStoreServiceRequest, Failed to store worklist:', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`WorklistService.createAndStoreServiceRequest, Failed to store worklist: ${inspect(error)}`);
+            throw error;
         }
     }
 
     async fetchPendingWorklists(): Promise<void> {
         try {
-            console.log('WorklistService.fetchPendingWorklists called.');
+            loggerService.info('WorklistService.fetchPendingWorklists called.');
             // 1. Fetch from cloud
             const response = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED);
             const convertedWorklists = convertKeysToSnakeCase(response?.data);
@@ -113,19 +114,19 @@ class WorklistService {
                 await WorklistRepository.bulkInsert(convertedWorklists);
             }
             return convertedWorklists;
-        } catch (err) {
-            console.error('WorklistService.fetchPendingWorklists, Error :', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`WorklistService.fetchPendingWorklists, Error: ${inspect(error)}`);
+            throw error;
         }
     }
 
     async updateStatus(id: string, status: string, note?: string): Promise<void> {
         try {
-            console.log('WorklistService.updateStatus called.');
+            loggerService.info('WorklistService.updateStatus called.');
             return WorklistRepository.updateStatusOfPendingItems(id, status, note);
-        } catch (err) {
-            console.error('WorklistService.updateStatus, Error :', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`WorklistService.updateStatus, Error: ${inspect(error)}`);
+            throw error;
         }
     }
 }
