@@ -4,13 +4,8 @@
  * @author Quest-Global
  */
 
-import Logger, { CONFIG } from './logger';
+import Logger from './logger';
 
-const loggerOptions = {
-    ...CONFIG.logger,
-    port: undefined,
-};
-
-const loggerService = new Logger(loggerOptions);
+const loggerService = new Logger();
 
 export default loggerService;

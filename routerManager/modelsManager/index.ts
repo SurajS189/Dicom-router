@@ -15,7 +15,6 @@ import { UploadSeriesInfo } from './upload-series-info.model';
 import { PatientVisitModel } from './patient-visit.model';
 import { WorklistModel } from './worklist.model';
 import { VisitModel } from './visit.model';
-import { LoggerInitOptions } from './logger-init-options.model';
 
 export {
     AuthResponse,
@@ -29,5 +28,4 @@ export {
     PatientVisitModel,
     WorklistModel,
     VisitModel,
-    LoggerInitOptions,
 };

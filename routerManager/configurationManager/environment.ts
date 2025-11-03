@@ -37,6 +37,7 @@ function loadConfigFile(): Partial<EnvironmentConfig> {
                 HTTPS_PROXY: '',
                 LOCAL_DB_PATH: '',
                 LOCAL_DB_RETRY_COUNT: '',
+                LOG_MAX_FILE_AGE_DAYS: 7,
             };
 
             fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
@@ -73,6 +74,7 @@ const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
     HTTPS_PROXY: loadedConfig.HTTPS_PROXY,
     LOCAL_DB_PATH: loadedConfig.LOCAL_DB_PATH,
     LOCAL_DB_RETRY_COUNT: loadedConfig.LOCAL_DB_RETRY_COUNT || CONSTANT.LOCAL_DB.RETRY_COUNT,
+    LOG_MAX_FILE_AGE_DAYS: loadedConfig.LOG_MAX_FILE_AGE_DAYS || CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS,
 });
 
 export default ENVIRONMENT;

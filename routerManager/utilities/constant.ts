@@ -199,6 +199,9 @@ export default {
         APP: 'ixc-dicom-router-app',
         APP_TYPE: 'Backend',
         DEFAULT_LOG_LEVEL: 'info',
+        LOG_DIRECTORY: 'logs',
+        LOG_TIME_FORMAT: 'YYYY-MM-DD HH:mm:ss',
+        LOG_MAX_FILE_AGE_DAYS: 7,
     },
     LOCAL_DB: {
         NAME: 'innovxcare_router_local',
