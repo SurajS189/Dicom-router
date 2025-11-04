@@ -21,12 +21,12 @@ export default {
     TOKEN_RETRY_COUNT: '3',
     RETRY_DELAY_MS: 1000,
     ENOENT: 'ENOENT',
-    EXAM_STATUS: {
-        NOT_STARTED: 'IN_PROGRESS',
-        STARTED: 'started',
-        SCHEDULED: 'scheduled',
-        COMPLETED: 'completed',
-        OK: 'OK',
+    DEFAULT_VISIT_STATUS: 'Registered',
+    OK_STATUS: 'OK',
+    PACS_SYNC_STATUS: {
+        SCHEDULED: 'SCHEDULED',
+        STARTED: 'STARTED',
+        COMPLETED: 'COMPLETED',
     },
     STATUS_CODE: {
         SUCCESS: 200,

@@ -153,12 +153,12 @@ export async function convertAndSaveDicomToTxt(
         await fsp.writeFile(fullPath, content, 'utf-8');
         await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
         console.log(`File saved to: ${fullPath}`);
-        WorklistService.updateStatus(filename, CONSTANT.EXAM_STATUS.STARTED, 'Created Successfully' );
-        await WorklistClient.updateStatusById(filename, CONSTANT.EXAM_STATUS.SCHEDULED);
-    } catch (err) {
-        console.error('Error writing file via execSaveFile:', err);
-        WorklistService.updateStatus(filename, CONSTANT.EXAM_STATUS.NOT_STARTED, 'Error writing file via execSaveFile:' );
-        throw err;
+        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.STARTED, 'Created Successfully' );
+        await WorklistClient.updateStatusById(filename, CONSTANT.PACS_SYNC_STATUS.STARTED);
+    } catch (error) {
+        console.error('Error writing file via execSaveFile:', error);
+        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.SCHEDULED, 'Error writing file via execSaveFile:' );
+        throw error;
     }
 }
 
