@@ -101,7 +101,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         if (!success) {
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
-        await WorklistClient.updateStatusById(accessionNo, CONSTANT.EXAM_STATUS.COMPLETED);
+        await WorklistClient.updateStatusById(accessionNo, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
 
         // Delete entire folder including all ZIPs
         try {

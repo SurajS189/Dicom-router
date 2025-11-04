@@ -22,12 +22,11 @@ export default {
     RETRY_DELAY_MS: 1000,
     ENOENT: 'ENOENT',
     DEFAULT_VISIT_STATUS: 'Registered',
-    EXAM_STATUS: {
-        NOT_STARTED: 'notStarted',
-        STARTED: 'started',
-        SCHEDULED: 'scheduled',
-        COMPLETED: 'completed',
-        OK: 'OK',
+    OK_STATUS: 'OK',
+    PACS_SYNC_STATUS: {
+        SCHEDULED: 'SCHEDULED',
+        STARTED: 'STARTED',
+        COMPLETED: 'COMPLETED',
     },
     STATUS_CODE: {
         SUCCESS: 200,
