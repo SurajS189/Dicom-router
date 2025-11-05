@@ -129,7 +129,7 @@ class WorklistRepository {
             await runWithRetry(async() => {
                 const db = await getDb();
 
-                if (status === CONSTANT.EXAM_STATUS.STARTED) {
+                if (status === CONSTANT.PACS_SYNC_STATUS.STARTED) {
                     const stmt = await db.prepare(`
                     INSERT INTO tb_mwl_status (id, mwl_created, mwl_created_at, retry_count, last_error)
                     VALUES (?, 1, datetime('now'), 0, NULL)

@@ -36,7 +36,7 @@ export function createRSPK11Response(original: Message): string {
 
     const qak = response.addSegment(CONSTANT.HL7.MESSAGE_ACK);
     qak.set(1, queryTag);
-    qak.set(2, CONSTANT.EXAM_STATUS.OK);
+    qak.set(2, CONSTANT.OK_STATUS);
 
     if (qrdSegment) response.addSegment(qrdSegment);
 

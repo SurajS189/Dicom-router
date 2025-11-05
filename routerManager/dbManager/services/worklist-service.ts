@@ -106,7 +106,7 @@ class WorklistService {
         try {
             loggerService.info('WorklistService.fetchPendingWorklists called.');
             // 1. Fetch from cloud
-            const response = await WorklistClient.getByStatus(CONSTANT.EXAM_STATUS.NOT_STARTED);
+            const response = await WorklistClient.getByStatus(CONSTANT.PACS_SYNC_STATUS.SCHEDULED);
             const convertedWorklists = convertKeysToSnakeCase(response?.data);
 
             // 2. Save each worklist locally
