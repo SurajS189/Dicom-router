@@ -176,7 +176,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
         if not fh then
           print("Failed to write file: " .. out .. " - " .. tostring(err))
         else
-          fh:write(data)
+          fh:write(dcmBytes)
           fh:close()
         end
         totalDcMs = totalDcMs + 1
@@ -192,7 +192,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
             if not fh then
               print("Failed to write file: " .. out .. " - " .. tostring(err))
             else
-              fh:write(data)
+              fh:write(png)
               fh:close()
             end
             totalPngs = totalPngs + 1
@@ -204,7 +204,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
           if not fh then
             print("Failed to write file: " .. out .. " - " .. tostring(err))
           else
-            fh:write(data)
+            fh:write(png)
             fh:close()
           end
           totalPngs = totalPngs + 1
@@ -287,17 +287,74 @@ function OnStableSeries(seriesId, tags)
 
   print("Exported mixed archive to: " .. flatZipPath)
 
-  -- Notify
-  local payload = {
+  -- Build stableSeries part (matching stableSeriesData)
+  local stableSeriesPart = {
     event = "OnStableSeries",
     seriesId = seriesUID,
     studyId  = studyUID,
     timestamp = timestamp,
-    zipPath = flatZipPath,
+    filePath = flatZipPath,      -- matches filePath field in stableSeriesData
     seriesFolder = seriesFolder,
     exportFolder = exportFolder,
-    accessionNo = accession,
-    modality = modality,
+    retries = 0
   }
+
+  -- Build worklist part (attempt to populate sensible fields from study/series tags)
+  local worklist = {}
+
+  -- Try study-level tags for extra info
+  local studyTags = {}
+  if studyUID and studyUID ~= "" then
+    local ok, sTags = pcall(function() return ParseJson(RestApiGet('/studies/' .. studyUID .. '/tags?simplify')) end)
+    if ok and type(sTags) == "table" then
+      studyTags = sTags
+    end
+  end
+
+  -- numberOfSeries: count series in the study (best effort)
+  local numberOfSeries = ""
+  if studyUID and studyUID ~= "" then
+    local ok, sSeries = pcall(function() return ParseJson(RestApiGet('/studies/' .. studyUID .. '/series?simplify')) end)
+    if ok and type(sSeries) == "table" then
+      numberOfSeries = tostring(#sSeries)
+    end
+  end
+
+  -- numberOfImages: count instances in this series (best effort)
+  local numberOfImages = ""
+  local okInsts, insts = pcall(function() return ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify')) end)
+  if okInsts and type(insts) == "table" then
+    numberOfImages = tostring(#insts)
+  end
+
+  worklist.patientID = shared.PatientID or studyTags.PatientID or ""
+  worklist.patientName = shared.PatientName or studyTags.PatientName or ""
+  worklist.patientSex = shared.PatientSex or studyTags.PatientSex or ""
+  worklist.studyDate = studyTags.StudyDate or shared.StudyDate or nil
+  worklist.studyNumber = studyTags.StudyID or shared.StudyID or ""
+  worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
+  worklist.modality = modality or ""
+  worklist.anatomy = "" -- not typically present in tags; leave blank
+  worklist.referringPhysician = studyTags.ReferringPhysicianName or shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""
+  worklist.reportingDoctor = "" -- not available; leave blank
+  worklist.patientAge = studyTags.PatientAge or shared.PatientAge or ""
+  worklist.studyUUID = studyUID or ""
+  worklist.numberOfSeries = numberOfSeries
+  worklist.numberOfImages = numberOfImages
+  worklist.ascensionNumber = accession
+  worklist.institutionName = shared.InstitutionName or studyTags.InstitutionName or ""
+  worklist.institutionAddress = "" -- not available in tags commonly
+  worklist.pacsSyncStatus = "" -- not available; leave blank
+  worklist.routerId = "" -- can be set by your system if needed
+  worklist.isDeleted = "false"
+  worklist.innovxcareId = ""
+
+  -- Combined payload: { stableSeries: ..., worklist: ... }
+  local payload = {
+    stableSeries = stableSeriesPart,
+    worklist = worklist,
+  }
+
+  -- Send combined payload (controller expects CombinedPayload)
   notifyWebhook("OnStableSeries", payload)
 end

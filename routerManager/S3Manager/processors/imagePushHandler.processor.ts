@@ -43,9 +43,9 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
  *
  */
 export async function imagePushHandler(data: stableSeriesData, retries: number): Promise<void> {
-    const { seriesId, studyId, exportFolder, seriesFolder, accessionNo } = data;
+    const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
-    if (!seriesId || !studyId || !exportFolder || !accessionNo) {
+    if (!seriesId || !studyId || !exportFolder) {
         throw new Error('Missing seriesId or studyId or exportFolder or accessionNo.');
     }
 
@@ -90,7 +90,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
 
         const fileBuffer = await fsPromises.readFile(latestZipPath);
 
-        const uploadInfo = await S3Client.getUploadUrls(accessionNo, [seriesId]);
+        const uploadInfo = await S3Client.getUploadUrls(studyId, [seriesId]);
 
         const seriesEntry = uploadInfo.series.find((s: UploadSeriesInfo) => s.seriesId === seriesId);
         if (!seriesEntry || !seriesEntry.uploadUrl) {
@@ -102,7 +102,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         if (!success) {
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
-        await WorklistClient.updateStatusById(accessionNo, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
+        await WorklistClient.updateStatusById(studyId, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
 
         // Delete entire folder including all ZIPs
         try {

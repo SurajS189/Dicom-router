@@ -9,6 +9,14 @@ import { stableSeriesController } from '../controllers/index';
 import { stableSeriesData } from '../types/stableSeries.type';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { inspect } from 'util';
+import { WorklistModel } from '../../../modelsManager/worklist.model';
+import { WorklistClient } from '../../../apiManager/worklist-client';
+
+type OrthancPayload = {
+    stableSeries: stableSeriesData;
+    worklist: WorklistModel;
+};
+
 
 /**
  * POST /
@@ -24,10 +32,33 @@ import { inspect } from 'util';
 const getStableseries = express.Router();
 export default getStableseries
     .post('/', async(req: Request, res: Response) => {
-        const data: stableSeriesData = req.body;
-        loggerService.info(`data received: ${inspect(data)}`);
+
+        const payload: OrthancPayload = req.body;
+        const { stableSeries, worklist } = payload;
+        loggerService.info(`data received: ${inspect(stableSeries)}`);
         try {
-            await stableSeriesController.stableSeriesReceiveData(data);
+            let innovxcareId: string | undefined;
+            let response: any;
+
+            const accession = (worklist.ascensionNumber || '').toString();
+
+            if (accession.startsWith('SparkID_')) {
+                loggerService.info(`Accession '${accession}' recognized as Spark-origin. Skipping worklist creation.`);
+            } else {
+                // create worklist entry via API client
+                loggerService.info('Creating worklist entry via WorklistClient.create()');
+                response = await WorklistClient.create(worklist);
+                innovxcareId = response?.id;
+                if (innovxcareId) {
+                    stableSeries.studyId = innovxcareId;
+                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} — assigned to stableSeries.studyId`);
+                } else {
+                    loggerService.warn('WorklistClient.create() returned no id. stableSeries.studyId not set.');
+                }
+            }
+
+            await stableSeriesController.stableSeriesReceiveData(stableSeries);
+
             res.status(CONSTANT.STATUS_CODE.ACCEPT).json({ message: 'Request accepted for processing' });
         } catch (error) {
             loggerService.error(`Failed to enqueue series id: ${inspect(error)}`);
