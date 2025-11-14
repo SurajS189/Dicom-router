@@ -4,9 +4,9 @@
  * @author Quest-Global
  */
 
-import { stableSeriesData } from '../../orthancManager/ImageHandler/types/stableSeries.type';
+import { StableSeriesData } from '../../modelsManager';
 import { GenericQueue } from '../../utilities';
 
-const RetryS3UploadQueue = new GenericQueue<stableSeriesData>('Orthanc-RetryS3UploadQueue');
+const RetryS3UploadQueue = new GenericQueue<StableSeriesData>('Orthanc-RetryS3UploadQueue');
 
 export default RetryS3UploadQueue;

@@ -15,6 +15,8 @@ import { UploadSeriesInfo } from './upload-series-info.model';
 import { PatientVisitModel } from './patient-visit.model';
 import { WorklistModel } from './worklist.model';
 import { VisitModel } from './visit.model';
+import { StableSeriesData } from './stable-series.model';
+import { OrthancPayload } from './orthanc-payload.model';
 
 export {
     AuthResponse,
@@ -28,4 +30,6 @@ export {
     PatientVisitModel,
     WorklistModel,
     VisitModel,
+    StableSeriesData,
+    OrthancPayload,
 };

@@ -4,9 +4,9 @@
  * @author Quest-Global
  */
 
-import { stableSeriesData } from '../../orthancManager/ImageHandler/types/stableSeries.type';
+import { OrthancPayload } from '../../modelsManager';
 import { GenericQueue } from '../../utilities';
 
-const OrthancStableSeriesQueue = new GenericQueue<stableSeriesData>('Orthanc-StableSeriesQueue');
+const OrthancStableSeriesQueue = new GenericQueue<OrthancPayload>('Orthanc-StableSeriesQueue');
 
 export default OrthancStableSeriesQueue;
