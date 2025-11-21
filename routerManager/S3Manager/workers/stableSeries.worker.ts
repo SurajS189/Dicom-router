@@ -30,7 +30,6 @@ async function processStableSeriesQueue() {
     isProcessing = true;
 
     const { stableSeries, worklist } = payload;
-    console.log('payload', payload);
     try {
         loggerService.info(`Processing seriesId: ${stableSeries?.seriesId}`);
         let innovxcareId: string | undefined;
@@ -39,7 +38,8 @@ async function processStableSeriesQueue() {
         worklist.ascensionNumber = worklist?.ascensionNumber !== null ? String(worklist?.ascensionNumber) : undefined;
         worklist.numberOfImages = worklist?.numberOfImages !== '' ? String(worklist?.numberOfImages) : undefined;
         worklist.numberOfSeries = worklist?.numberOfSeries !== '' ? String(worklist?.numberOfSeries) : undefined;
-        worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
+        worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
+        //worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
 
         const accession = (worklist?.ascensionNumber || '').toString();
 
