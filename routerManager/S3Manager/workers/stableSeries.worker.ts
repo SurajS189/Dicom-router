@@ -39,7 +39,7 @@ async function processStableSeriesQueue() {
         worklist.numberOfImages = worklist?.numberOfImages !== '' ? String(worklist?.numberOfImages) : undefined;
         worklist.numberOfSeries = worklist?.numberOfSeries !== '' ? String(worklist?.numberOfSeries) : undefined;
         worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
-        //worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
+        worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
 
         const accession = (worklist?.ascensionNumber || '').toString();
 
@@ -50,7 +50,6 @@ async function processStableSeriesQueue() {
             loggerService.info('Creating worklist entry via WorklistClient.create()');
             response = await WorklistClient.create(worklist);
             innovxcareId = response?.id;
-            console.log('WorklistClient.create response:', innovxcareId);
             if (innovxcareId && stableSeries) {
                 stableSeries.studyId = innovxcareId;
                 loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);

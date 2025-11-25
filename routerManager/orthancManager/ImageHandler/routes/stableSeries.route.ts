@@ -25,7 +25,7 @@ const getStableseries = express.Router();
 export default getStableseries
     .post('/', async(req: Request, res: Response) => {
         const data: OrthancPayload = req.body;
-        loggerService.info(`data received: ${inspect(data)}`);
+        loggerService.info(`StableSeries.getStableseries data received:`);
         try {
             await stableSeriesController.stableSeriesReceiveData(data);
             res.status(CONSTANT.STATUS_CODE.ACCEPT).json({ message: 'Request accepted for processing' });
