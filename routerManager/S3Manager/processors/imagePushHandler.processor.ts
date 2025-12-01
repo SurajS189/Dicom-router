@@ -6,7 +6,6 @@
 
 import path from 'path';
 import fsPromises from 'fs/promises';
-import retryS3UploadQueue from '../queue/retryS3Upload.queue';
 import { CONSTANT, loggerService } from '../../utilities';
 import { S3Client, WorklistClient } from '../../apiManager';
 import { StableSeriesData, UploadSeriesInfo } from '../../modelsManager';
@@ -112,11 +111,6 @@ export async function imagePushHandler(data: StableSeriesData, retries: number):
         }
 
     } catch (error) {
-        const remainingRetries = retries ?? 0;
-        loggerService.warn(`remaining retry upload: ${inspect(remainingRetries)}`);
-        if (remainingRetries > 0) {
-            retryS3UploadQueue.enqueue({ ...data, retries: remainingRetries });
-        }
         loggerService.error(`Error uploading ZIP file for seriesId ${data?.seriesId}: ${inspect((error as Error))}`);
         throw error;
     }

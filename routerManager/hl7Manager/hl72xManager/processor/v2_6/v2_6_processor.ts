@@ -14,14 +14,12 @@ import { handleQRY_R02 } from './messageHandlers/messageType_QRY/event_QRY_R02/h
 import { createORFR04Response } from './responseHandlers/response_ORF/event_ORF_R04/createORF_RO4';
 import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01';
 import { handleORM_O01 } from './messageHandlers/messageType_ORM/event_ORM_O01/handleORM_O01';
-import { MessageQueueItem } from '../../../../modelsManager';
 import { inspect } from 'util';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const { V2_6 } = CONSTANT.HL7;
 
 export class V2_6_Processor extends BaseHL7Processor {
-
     /**
      * Performs basic validation on the HL7 message header (MSH segment).
      * @param parsedMessage - The parsed HL7 message object from node-hl7-server.
@@ -46,7 +44,9 @@ export class V2_6_Processor extends BaseHL7Processor {
         const hl7Version = parsedMessage.get(HEADER.VERSION);
 
         if (!messageType || !triggerEvent || !messageControlId || !hl7Version) {
-            loggerService.error(`v2.6_Processor: Missing required MSH fields for validation. ${HEADER.MESSAGE_TYPE}: ${messageType}, ${HEADER.TRIGGER_EVENT}: ${triggerEvent}, ${HEADER.CONTROL_ID}: ${messageControlId}, ${HEADER.VERSION}: ${hl7Version}`);
+            loggerService.error(
+                `v2.6_Processor: Missing required MSH fields for validation. ${HEADER.MESSAGE_TYPE}: ${messageType}, ${HEADER.TRIGGER_EVENT}: ${triggerEvent}, ${HEADER.CONTROL_ID}: ${messageControlId}, ${HEADER.VERSION}: ${hl7Version}`,
+            );
             return false;
         }
 
@@ -59,8 +59,7 @@ export class V2_6_Processor extends BaseHL7Processor {
      * @param parsedMessage - The parsed HL7 message object from node-hl7-server.
      * @returns The HL7 response message string (e.g., RSP^K22) or null if no specific response is needed.
      */
-    async processMessage(messageQueueItem: MessageQueueItem): Promise<string | null> {
-        const parsedMessage: Message = messageQueueItem.message as Message;
+    async processMessage(parsedMessage: Message): Promise<string | null> {
         const messageType = parsedMessage.get(HEADER.MESSAGE_TYPE);
         const triggerEvent = parsedMessage.get(HEADER.TRIGGER_EVENT);
         const key = `${messageType}^${triggerEvent}`;

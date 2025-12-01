@@ -36,8 +36,12 @@ function loadConfigFile(): Partial<EnvironmentConfig> {
                 HTTP_PROXY: '',
                 HTTPS_PROXY: '',
                 LOCAL_DB_PATH: '',
-                LOCAL_DB_RETRY_COUNT: '',
+                LOCAL_DB_RETRY_COUNT: 1,
+                LOCAL_DB_RETENTION_DAYS: 14,
                 LOG_MAX_FILE_AGE_DAYS: 7,
+                QUEUE_RETRY_COUNT: 3,
+                QUEUE_RETENTION_DAYS: 14,
+                QUEUE_CONCURRENCY: 1,
             };
 
             fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
@@ -75,6 +79,10 @@ const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
     LOCAL_DB_PATH: loadedConfig.LOCAL_DB_PATH,
     LOCAL_DB_RETRY_COUNT: loadedConfig.LOCAL_DB_RETRY_COUNT || CONSTANT.LOCAL_DB.RETRY_COUNT,
     LOG_MAX_FILE_AGE_DAYS: loadedConfig.LOG_MAX_FILE_AGE_DAYS || CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS,
+    LOCAL_DB_RETENTION_DAYS: loadedConfig.LOCAL_DB_RETENTION_DAYS || CONSTANT.LOCAL_DB.RETENTION_DAYS,
+    QUEUE_RETRY_COUNT: loadedConfig.QUEUE_RETRY_COUNT || CONSTANT.QUEUE.RETRY_COUNT,
+    QUEUE_RETENTION_DAYS: loadedConfig.QUEUE_RETENTION_DAYS || CONSTANT.QUEUE.RETENTION_DAYS,
+    QUEUE_CONCURRENCY: loadedConfig.QUEUE_CONCURRENCY || CONSTANT.QUEUE.CONCURRENCY,
 });
 
 export default ENVIRONMENT;

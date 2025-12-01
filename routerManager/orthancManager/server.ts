@@ -7,8 +7,6 @@
 import express from 'express';
 import orthancImageHandlerRoutes from './ImageHandler/routes/index';
 import orthancMWLManagerRoutes from './MWLManager/routes/index';
-import '../S3Manager/workers/stableSeries.worker';
-import '../S3Manager/workers/retryS3Upload.worker';
 import './OrthancStarterStop/starterStoper';
 import './MWLManager/workers/retriveWorklistData.worker';
 import { ENVIRONMENT } from '../configurationManager';
@@ -18,7 +16,6 @@ const app = express();
 const PORT = parseInt(ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT, 10) || CONSTANT.ORTHANC.PORT;
 
 export async function startOrthancServer(): Promise<void> {
-
     //middleware setup
     app.use(express.json());
     app.use(express.urlencoded({ extended: true }));
@@ -37,5 +34,4 @@ export async function startOrthancServer(): Promise<void> {
     app.listen(PORT, () => {
         loggerService.info(`Orthanc Router Server listening on port ${PORT}`);
     });
-
 }

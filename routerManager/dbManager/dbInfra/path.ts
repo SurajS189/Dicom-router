@@ -14,26 +14,13 @@ const LOCAL_DB_PATH = ENVIRONMENT.LOCAL_DB_PATH?.trim();
 /**
  * Returns the full path to the local data directory for the application.
  * If not provided, it defaults to the standard OS-specific application data directory:
- * - Windows: %USERPROFILE%\AppData\Local
- * - macOS: ~/Library/Application Support
- * - Linux: ~/.local/share
+ * - Windows: %USERPROFILE%\.spark-dicom-router\local-db
+ * - macOS: ~/.spark-dicom-router/local-db
+ * - Linux: ~/.spark-dicom-router/local-db
  *
- * @param {string} [appName=CONSTANT.APP] - The name of the application (used as a subdirectory).
+ * @param {string} - The name of the application (used as a directory).
  * @returns {string} The full path to the application's local data directory.
  */
-export function getDataDir(appName = CONSTANT.CONFIGURATION.APP): string {
-    let basePath: string;
-
-    switch (process.platform) {
-        case CONSTANT.PACKAGE.PLATFORM.WINDOWS:
-            basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'AppData', 'Local');
-            break;
-        case CONSTANT.PACKAGE.PLATFORM.MAC:
-            basePath = LOCAL_DB_PATH || path.join(os.homedir(), 'Library', 'Application Support');
-            break;
-        default:
-            basePath = LOCAL_DB_PATH || path.join(os.homedir(), '.local', 'share');
-    }
-
-    return path.join(basePath, appName);
+export function getDataDir(dbDirectoryName = CONSTANT.LOCAL_DB.DEFAULT_DIR_NAME): string {
+    return LOCAL_DB_PATH || path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME, dbDirectoryName);
 }

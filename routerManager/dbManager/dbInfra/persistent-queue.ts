@@ -1,0 +1,160 @@
+/**
+ * @file  [persistent-queue.ts]
+ * @description Persistent message queue implementation used for queuing various message types across the application.
+ * @author Quest-Global
+ */
+
+import PQueue from 'p-queue';
+import { ENVIRONMENT } from '../../configurationManager';
+import { CONSTANT, loggerService, safeStringify } from '../../utilities';
+import { getDb } from './connection';
+import { runWithRetry } from './dbUtil';
+import crypto from 'crypto';
+import { PersistentQueueItem } from '../../modelsManager';
+
+export class PersistentQueue<T> {
+    private queue: PQueue;
+    private initialized = false;
+
+    constructor(public queueName: string) {
+        this.queue = new PQueue({
+            concurrency: ENVIRONMENT.QUEUE_CONCURRENCY,
+            autoStart: true,
+        });
+    }
+
+    /**
+     * Load unprocessed items from DB after restart and enqueue them again.
+     */
+    async initialize() {
+        if (this.initialized) return;
+        this.initialized = true;
+
+        const db = await getDb();
+        const rows = await db.all(
+            `
+                SELECT id, payload, priority, retry_count
+                FROM tb_message_queue
+                WHERE queue_name = ?
+                  AND status = 0
+                  AND retry_count < ?
+                ORDER BY priority DESC, id ASC
+            `,
+            [this.queueName, CONSTANT.QUEUE.RETRY_COUNT],
+        );
+
+        for (const row of rows) {
+            const item: PersistentQueueItem<T> = {
+                id: row.id,
+                payload: JSON.parse(row.payload),
+                priority: row.priority,
+                retryCount: row.retry_count,
+            };
+            this.addToPQueue(item);
+        }
+
+        loggerService.info(`[${this.queueName}] Recovered ${rows.length} queued items from DB`);
+    }
+
+    /**
+     * Adds a new item to the in-memory processing queue and asynchronously persists it
+     * into the local SQLite database for crash-recovery durability.
+     */
+    async enqueue(item: T, priority?: number) {
+        const id = crypto.randomUUID();
+        // 1. Add to p-queue immediately (fast)
+        const tempItem: PersistentQueueItem<T> = {
+            id: id,
+            payload: item,
+            priority: priority ?? null,
+            retryCount: 0,
+        };
+
+        this.addToPQueue(tempItem);
+
+        // 2. Persist asynchronously (fire and forget)
+        runWithRetry(async () => {
+            const db = await getDb();
+            await db.run(
+                `INSERT INTO tb_message_queue (id, queue_name, payload, priority, status)
+                 VALUES (?, ?, ?, ?, 0)`,
+                [id, this.queueName, safeStringify(item), priority ?? 0],
+            );
+        });
+    }
+
+    /**
+     * Add item to p-queue with priority.
+     */
+    private addToPQueue(item: PersistentQueueItem<T>) {
+        this.queue.add(() => this.processItem(item), { priority: item.priority ?? 0 });
+    }
+
+    /**
+     * Main processor — call your business logic here.
+     */
+    private async processItem(item: PersistentQueueItem<T>) {
+        try {
+            // the caller code still uses dequeue() but we don't need dequeue!
+            // So we call the actual handler here:
+            await this.handle(item.payload);
+
+            // Mark as done
+            if (item.id) await this.markDone(item.id);
+        } catch (error: any) {
+            loggerService.error(`Processing failed: ${error.message}`);
+
+            if (item.id) {
+                await this.incrementRetry(item.id, error.message);
+            }
+        }
+    }
+
+    /**
+     * The user of this queue must override this.
+     */
+    async handle(_payload: T) {
+        throw new Error(`handle() not implemented for queue ${this.queueName}`);
+    }
+
+    /**
+     * Increments the retry counter for the specified queued item and stores the
+     * associated error message in the database.
+     */
+    async incrementRetry(id: string, error: string) {
+        const db = await getDb();
+        await db.run(
+            `UPDATE tb_message_queue 
+           SET retry_count = retry_count + 1,
+               last_error = ?
+           WHERE id = ?`,
+            [error, id],
+        );
+    }
+
+    /**
+     * Marks a queued item as successfully processed in the local SQLite database.
+     */
+    async markDone(id: string) {
+        const db = await getDb();
+        await db.run(`UPDATE tb_message_queue SET status = 1 WHERE id = ?`, [id]);
+    }
+
+    /**
+     * Delete processed messages older than retention period.
+     */
+    async cleanupOldMessages() {
+        loggerService.info(`Starting cleanup of old messages in queue: ${this.queueName}`);
+        const retentionDays = ENVIRONMENT.QUEUE_RETENTION_DAYS;
+
+        const db = await getDb();
+        await db.run(
+            `
+            DELETE FROM tb_message_queue 
+            WHERE queue_name = ?
+              AND created_at < datetime('now', ?)
+        `,
+            [this.queueName, `-${retentionDays} days`],
+        );
+    }
+}

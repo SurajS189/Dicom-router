@@ -27,6 +27,10 @@ export type EnvironmentConfig = {
   HTTP_PROXY?: string;
   HTTPS_PROXY?: string;
   LOCAL_DB_PATH?: string;
-  LOCAL_DB_RETRY_COUNT?: string;
+  LOCAL_DB_RETRY_COUNT?: number;
   LOG_MAX_FILE_AGE_DAYS?: number;
+  LOCAL_DB_RETENTION_DAYS?: number;
+  QUEUE_RETRY_COUNT?: number;
+  QUEUE_RETENTION_DAYS?: number;
+  QUEUE_CONCURRENCY?: number;
 }

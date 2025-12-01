@@ -23,6 +23,7 @@ export default {
     ENOENT: 'ENOENT',
     DEFAULT_VISIT_STATUS: 'Registered',
     OK_STATUS: 'OK',
+    UNKNOWN_ERROR: 'Unknown Error',
     PACS_SYNC_STATUS: {
         SCHEDULED: 'SCHEDULED',
         STARTED: 'STARTED',
@@ -70,9 +71,9 @@ export default {
             CONTROL_ID: 'MSH.10',
         },
         ID_CONFIG: {
-            RANDOM_MAX: 100000,       // Generates numbers 0–99999
-            RANDOM_PAD_LENGTH: 5,     // Ensures 5 digits
-            LENGTH: 20,               // Total length of the output string
+            RANDOM_MAX: 100000, // Generates numbers 0–99999
+            RANDOM_PAD_LENGTH: 5, // Ensures 5 digits
+            LENGTH: 20, // Total length of the output string
         },
         V2_6: {
             VERSION: '2.6',
@@ -111,7 +112,7 @@ export default {
                 RESPONSE: {
                     MESSAGE_TYPE: 'RSP',
                     TRIGGER_EVENT: 'K11',
-                }
+                },
             },
             QUERY_REPORT_LEGACY: {
                 REPORT: 'REPORT',
@@ -123,7 +124,7 @@ export default {
                 RESPONSE: {
                     MESSAGE_TYPE: 'ORF',
                     TRIGGER_EVENT: 'R04',
-                }
+                },
             },
             ADMIT_VISIT: {
                 MESSAGE_TYPE: 'ADT',
@@ -148,8 +149,8 @@ export default {
                 ANATOMY: 'OBR.31',
                 REPORTING_DOCTOR: 'OBR.32',
                 SCHEDULED_DATE: 'OBR.36',
-            }
-        }
+            },
+        },
     },
     FHIR: {
         PORT: '3000',
@@ -166,7 +167,7 @@ export default {
         },
         DIAGNOSTIC_REPORT: {
             RESOURCE_TYPE: 'DiagnosticReport',
-        }
+        },
     },
     ORTHANC: {
         PORT: '3500',
@@ -203,15 +204,22 @@ export default {
         LOG_MAX_FILE_AGE_DAYS: 7,
     },
     LOCAL_DB: {
+        DEFAULT_DIR_NAME: 'local-db',
         NAME: 'innovxcare_router_local',
         MIGRATION_DIR_NAME: 'assets/migrations',
         SQL_TRANSACTION: {
             BEGIN: 'BEGIN;',
             COMMIT: 'COMMIT;',
-            ROLLBACK: 'ROLLBACK;'
+            ROLLBACK: 'ROLLBACK;',
         },
+        RETENTION_DAYS: 14,
         BUSY: 'SQLITE_BUSY',
-        RETRY_COUNT: '1',
+        RETRY_COUNT: 1,
         DELAY: 50,
+    },
+    QUEUE: {
+        RETRY_COUNT: 3,
+        RETENTION_DAYS: 14,
+        CONCURRENCY: 1,
     },
 };

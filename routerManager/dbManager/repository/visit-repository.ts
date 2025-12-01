@@ -33,7 +33,7 @@ class VisitRepository {
                     ON CONFLICT DO NOTHING
                 `);
 
-                const result = await stmt.run(
+                await stmt.run(
                     crypto.randomUUID(),
                     visit?.patientVisit?.visitStatus,
                     visit?.patient?.id,
