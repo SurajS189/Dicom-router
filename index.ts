@@ -12,7 +12,7 @@ import { dbPath } from './routerManager/dbManager/dbInfra/connection';
 import { inspect } from 'util';
 import { loggerService } from './routerManager/utilities';
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
-import { OrthancStableSeriesQueue } from './routerManager/S3Manager/workers/stable-series.queue';
+import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
 
 async function InitializingDB() {
     try {

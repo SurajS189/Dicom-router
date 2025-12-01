@@ -4,11 +4,11 @@
  * @author Quest-Global
  */
 
-import { OrthancPayload } from '../../modelsManager';
-import { PersistentQueue } from '../../dbManager/dbInfra';
-import { CONSTANT, loggerService } from '../../utilities';
-import { WorklistClient } from '../../apiManager';
-import { ENVIRONMENT } from '../../configurationManager';
+import { OrthancPayload } from '../../../modelsManager';
+import { PersistentQueue } from '../../../dbManager/dbInfra';
+import { CONSTANT, loggerService } from '../../../utilities';
+import { WorklistClient } from '../../../apiManager';
+import { ENVIRONMENT } from '../../../configurationManager';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import { inspect } from 'util';
 

@@ -6,9 +6,9 @@
 
 import path from 'path';
 import fsPromises from 'fs/promises';
-import { CONSTANT, loggerService } from '../../utilities';
-import { S3Client, WorklistClient } from '../../apiManager';
-import { StableSeriesData, UploadSeriesInfo } from '../../modelsManager';
+import { CONSTANT, loggerService } from '../../../utilities';
+import { S3Client, WorklistClient } from '../../../apiManager';
+import { StableSeriesData, UploadSeriesInfo } from '../../../modelsManager';
 import { inspect } from 'util';
 
 /**

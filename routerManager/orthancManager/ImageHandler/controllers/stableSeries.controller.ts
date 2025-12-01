@@ -5,7 +5,7 @@
  */
 
 import { OrthancPayload } from '../../../modelsManager';
-import { OrthancStableSeriesQueue } from '../../../S3Manager/workers/stable-series.queue';
+import { OrthancStableSeriesQueue } from '../../S3Manager/workers/stable-series.queue';
 
 /**
  * Receives data containing a series ID and enqueues it into the OrthancStableSeriesQueue.
