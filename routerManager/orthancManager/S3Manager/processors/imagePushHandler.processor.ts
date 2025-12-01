@@ -10,6 +10,7 @@ import { CONSTANT, loggerService } from '../../../utilities';
 import { S3Client, WorklistClient } from '../../../apiManager';
 import { StableSeriesData, UploadSeriesInfo } from '../../../modelsManager';
 import { inspect } from 'util';
+import { deleteCompletedWorklists } from '../../MWLManager/controllers/mwl.controller';
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.
@@ -101,6 +102,7 @@ export async function imagePushHandler(data: StableSeriesData, retries: number):
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
         await WorklistClient.updateStatusById(studyId, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
+        await deleteCompletedWorklists(studyId);
 
         // Delete entire folder including all ZIPs
         try {

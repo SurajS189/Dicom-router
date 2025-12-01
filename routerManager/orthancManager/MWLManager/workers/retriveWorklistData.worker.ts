@@ -9,7 +9,15 @@ import { convertJsonToDicomJson } from '../controllers/mwl.controller';
 import worklistService from '../../../dbManager/services/worklist-service';
 import { inspect } from 'util';
 import { loggerService } from '../../../utilities';
+import path from 'path';
+import * as fsp from 'node:fs/promises';
+import { constants } from 'node:fs';
 
+const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
+const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, 'Worklists');
+
+// Threshold is got from environment or defaults to two weeks.
+const MWL_FILE_AGE_THRESHOLD_MS = ENVIRONMENT.MWL_FILE_AGE_THRESHOLD_MS ?? 14 * 24 * 60 * 60 * 1000;
 let isProcessing = false;
 
 //Periodically fetches worklist entries from the database that have not started.
@@ -25,7 +33,6 @@ async function retriveWorklistData() {
                 convertJsonToDicomJson(item, item?.id);
             }
         }
-
     } catch (error) {
         loggerService.error(`Error on retriveWorklistData: ${inspect(error)}`);
     } finally {
@@ -33,5 +40,47 @@ async function retriveWorklistData() {
     }
 }
 
+async function cleanupOldWorklistFiles() {
+    try {
+        const now = Date.now();
+
+        try {
+            // Check if the directory exists
+            await fsp.access(WORKLIST_FOLDER_PATH, constants.F_OK);
+        } catch {
+            // Directory does not exist, nothing to clean.
+            return;
+        }
+
+        const files = await fsp.readdir(WORKLIST_FOLDER_PATH);
+
+        for (const file of files) {
+            const fullPath = path.join(WORKLIST_FOLDER_PATH, file);
+
+            // Extract timestamp from filename: name_timestamp
+            const parts = file.split('_');
+            const timestampString = parts[parts.length - 1]; // after last underscore
+
+            // Remove extension if exists
+            const timestamp = parseInt(timestampString.split('.')[0]);
+
+            if (isNaN(timestamp)) {
+                loggerService.warn(`Skipping file without timestamp: ${file}`);
+                continue;
+            }
+
+            if (now - timestamp > MWL_FILE_AGE_THRESHOLD_MS) {
+                await fsp.unlink(fullPath);
+                loggerService.info(`Deleted old worklist file: ${file}`);
+            }
+        }
+    } catch (error) {
+        loggerService.error(`Error in cleanupOldWorklistFiles: ${error}`);
+    }
+}
+
 // We are starting the process and is used in server.ts
 setInterval(retriveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS);
+
+// Schedule cleanup of old worklist files
+setInterval(cleanupOldWorklistFiles, ENVIRONMENT.MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS);
