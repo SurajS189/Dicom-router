@@ -108,6 +108,7 @@ export class PersistentQueue<T> {
             if (item.id) {
                 await this.incrementRetry(item.id, error.message);
             }
+            throw error;
         }
     }
 
