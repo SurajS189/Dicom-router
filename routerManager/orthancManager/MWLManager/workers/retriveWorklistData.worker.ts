@@ -17,7 +17,7 @@ const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '')
 const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, 'Worklists');
 
 // Threshold is got from environment or defaults to two weeks.
-const MWL_FILE_AGE_THRESHOLD_MS = ENVIRONMENT.MWL_FILE_AGE_THRESHOLD_MS ?? 14 * 24 * 60 * 60 * 1000;
+const MWL_FILE_AGE_THRESHOLD_DAYS = ENVIRONMENT.MWL_FILE_AGE_THRESHOLD_DAYS ?? 14;
 let isProcessing = false;
 
 //Periodically fetches worklist entries from the database that have not started.
@@ -69,7 +69,8 @@ async function cleanupOldWorklistFiles() {
                 continue;
             }
 
-            if (now - timestamp > MWL_FILE_AGE_THRESHOLD_MS) {
+            const ageInDays = (now - timestamp) / (1000 * 60 * 60 * 24);
+            if (ageInDays > MWL_FILE_AGE_THRESHOLD_DAYS) {
                 await fsp.unlink(fullPath);
                 loggerService.info(`Deleted old worklist file: ${file}`);
             }
