@@ -10,7 +10,7 @@ import os from 'os';
 import { CONSTANT } from '.';
 import { ENVIRONMENT } from '../configurationManager';
 
-const CONFIGURATION = CONSTANT.CONFIGURATION;
+const {CONFIGURATION} = CONSTANT;
 
 /**
  * Logger class for handling console and file logging.

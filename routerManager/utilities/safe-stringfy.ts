@@ -16,11 +16,11 @@
 export default function safeStringify(obj: any): string {
     const seen = new WeakSet();
 
-    return JSON.stringify(obj, function (key, value) {
-        if (typeof value === "object" && value !== null) {
+    return JSON.stringify(obj, (key, value) => {
+        if (typeof value === 'object' && value !== null) {
             if (seen.has(value)) {
                 // Circular reference found, replace with placeholder
-                return "__CIRCULAR__";
+                return '__CIRCULAR__';
             }
             seen.add(value);
         }

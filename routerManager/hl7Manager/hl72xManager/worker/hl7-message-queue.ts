@@ -56,6 +56,7 @@ class HL7MessageQueue extends PersistentQueue<string> {
                 );
             }
         } catch (error: any) {
+            loggerService.error(`HL7 handle() failed: ${error?.message}`);
             throw error;
         }
     }
