@@ -36,11 +36,10 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
  * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
  *
  * @param {StableSeriesData} data - Object containing series information (`seriesId`, `exportFolder`, `seriesFolder`).
- * @param {number} retries - Number of retries remaining in case of upload failure.
  * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
  *
  */
-export async function imagePushHandler(data: StableSeriesData, retries: number): Promise<void> {
+export async function imagePushHandler(data: StableSeriesData): Promise<void> {
     const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
     if (!seriesId || !studyId || !exportFolder) {

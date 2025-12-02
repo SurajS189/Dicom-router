@@ -17,6 +17,7 @@ export class PersistentQueue<T> {
     private initialized = false;
 
     constructor(public queueName: string) {
+        loggerService.info(`Queue initialized: ${queueName}`);
         this.queue = new PQueue({
             concurrency: ENVIRONMENT.QUEUE_CONCURRENCY,
             autoStart: true,
@@ -64,7 +65,7 @@ export class PersistentQueue<T> {
         const id = crypto.randomUUID();
         // 1. Add to p-queue immediately (fast)
         const tempItem: PersistentQueueItem<T> = {
-            id: id,
+            id,
             payload: item,
             priority: priority ?? null,
             retryCount: 0,
@@ -73,7 +74,7 @@ export class PersistentQueue<T> {
         this.addToPQueue(tempItem);
 
         // 2. Persist asynchronously (fire and forget)
-        runWithRetry(async () => {
+        runWithRetry(async() => {
             const db = await getDb();
             await db.run(
                 `INSERT INTO tb_message_queue (id, queue_name, payload, priority, status)
@@ -113,7 +114,7 @@ export class PersistentQueue<T> {
     /**
      * The user of this queue must override this.
      */
-    async handle(_payload: T) {
+    async handle(_payload: T) {                                                     // eslint-disable-line no-unused-vars
         throw new Error(`handle() not implemented for queue ${this.queueName}`);
     }
 

@@ -8,7 +8,6 @@ import { OrthancPayload } from '../../../modelsManager';
 import { PersistentQueue } from '../../../dbManager/dbInfra';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { WorklistClient } from '../../../apiManager';
-import { ENVIRONMENT } from '../../../configurationManager';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import { inspect } from 'util';
 
@@ -64,8 +63,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             }
 
             // Push images
-            const retryCount = Number(ENVIRONMENT.S3_UPLOAD_RETRY_COUNT ?? 2);
-            await imagePushHandler(stableSeries, retryCount);
+            await imagePushHandler(stableSeries);
 
             loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully.`);
         } catch (error) {

@@ -17,7 +17,7 @@ export async function startHL7Server(): Promise<void> {
 
         const server = new Server();
 
-        const inboundListener = server.createInbound({ port: PORT }, async (req: InboundRequest, res: any) => {
+        const inboundListener = server.createInbound({ port: PORT }, async(req: InboundRequest, res: any) => {
             loggerService.info(`Message Recieved in HL7 server.`);
             const parsedMessage = req.getMessage();
 
@@ -50,7 +50,7 @@ export async function startHL7Server(): Promise<void> {
             loggerService.info('HL7 Server closed');
         });
 
-        process.on('SIGINT', async () => {
+        process.on('SIGINT', async() => {
             loggerService.info('SIGINT received, closing HL7 server...');
             await inboundListener.close();
             process.exit(CONSTANT.HL7.EXIT_CODE);
