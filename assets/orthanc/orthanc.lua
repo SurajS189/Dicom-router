@@ -1,91 +1,12 @@
--- OnStableSeriesExport.lua  (Windows + Linux compatible)
-
--- ===== OS utilities =====
-local IS_WINDOWS = (package.config:sub(1,1) == "\\")
-local SEP = IS_WINDOWS and "\\" or "/"
-
--- Replace your current `join` with this:
-local function join(...)
-  local parts = {...}
-  if #parts == 0 then return "" end
-
-  -- Keep the first part's leading separators (absolute paths) intact
-  local first = tostring(parts[1] or "")
-  -- Always strip trailing separators from the first part
-  first = first:gsub(SEP.."+$", "")
-  parts[1] = first
-
-  -- For subsequent parts: strip both leading and trailing separators
-  for i = 2, #parts do
-    local p = tostring(parts[i] or "")
-    p = p:gsub("^"..SEP.."+", ""):gsub(SEP.."+$", "")
-    parts[i] = p
-  end
-
-  -- Join with the platform separator
-  return table.concat(parts, SEP)
-end
-
-
--- Simple command quoting for cmd/bash
-local function q(s)
-  s = tostring(s or "")
-  if IS_WINDOWS then
-    -- Wrap in double quotes, escape inner double quotes for cmd.exe
-    s = s:gsub('"', '\\"')
-    return '"' .. s .. '"'
-  else
-    -- Prefer single quotes, escape embedded single quotes
-    return "'" .. s:gsub("'", [['"'"']]) .. "'"
-  end
-end
-
--- PowerShell-safe string literal with double quotes escaped
-local function q_ps(s)
-  s = tostring(s or "")
-  s = s:gsub('"', '\\"')
-  return '"' .. s .. '"'
-end
-
-local function mkdir_p(path)
-  if IS_WINDOWS then
-    -- Windows mkdir creates intermediate dirs by default
-    return os.execute("mkdir " .. q(path))
-  else
-    return os.execute("mkdir -p " .. q(path))
-  end
-end
-
-local function remove_tree(path)
-  if IS_WINDOWS then
-    return os.execute("rmdir /S /Q " .. q(path))
-  else
-    return os.execute("rm -rf " .. q(path))
-  end
-end
-
-local function zip_dir_contents(srcDir, outZip)
-  if IS_WINDOWS then
-    -- tar.exe with -a (creates .zip)
-    local tarCmd = 'tar -a -c -f ' .. q(outZip) .. ' -C ' .. q(srcDir) .. ' .'
-    return os.execute(tarCmd)
-  else
-    -- Standard zip on Linux
-    local zipCmd = 'cd ' .. q(srcDir) ..
-                   ' && zip -r -q -D -X ' .. q(outZip) .. ' .'
-    return os.execute(zipCmd)
-  end
-end
--- ===== end OS utilities =====
-
+-- OnStableSeriesExport.lua
 
 -- To get the export path and webhookurl from Orthanc config file
 local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
 local exportFolder = luaConfig["OrthancSeriesExportFolder"]
-local WEBHOOK_URL  = luaConfig["RouterStableSeriesURL"]
+local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
 
 if exportFolder ~= nil then
-  mkdir_p(exportFolder)
+  os.execute("mkdir -p " .. exportFolder)
 else
   error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
 end
@@ -94,29 +15,16 @@ end
 -- Generic notifier using HttpPost for external URLs
 local function notifyWebhook(eventName, payloadTable)
   local jsonPayload = DumpJson(payloadTable)
-  local maxRetries = 3
-  local delaySec = 2
-
-  for attempt = 1, maxRetries do
-    local ok, err = HttpPost(
-      WEBHOOK_URL,
-      jsonPayload,
-      { ["Content-Type"] = "application/json" }
-    )
-
-    if ok then
-      print(eventName .. ": Notification sent successfully (attempt " .. attempt .. ").")
-      return true
-    else
-      print(eventName .. ": Failed to send notification (attempt " .. attempt .. "): " .. tostring(err))
-      if attempt < maxRetries then
-        print("Retrying in " .. delaySec .. " second(s)...")
-        Sleep(delaySec * 1000)  -- Sleep expects milliseconds in Orthanc Lua
-      end
-    end
+  local ok, err = HttpPost(
+    WEBHOOK_URL,
+    jsonPayload,
+    { ["Content-Type"] = "application/json" }
+  )
+  if ok then
+    print(eventName .. ": Notification sent successfully.")
+  else
+    print(eventName .. ": Failed to send notification: " .. tostring(err))
   end
-  print(eventName .. ": All retries failed. Giving up.")
-  return false
 end
 
 -- Get current timestamp
@@ -128,6 +36,25 @@ end
 function OnStoredInstance(instanceId, tags, metadata, origin)
   local iid = tostring(instanceId or "<nil>")
   print("OnStoredInstance triggered for InstanceID: " .. iid)
+end
+
+----------------------------------------------------------------
+-- Helper: detect Structured Report instances
+-- Recognizes Series/Instance Modality == "SR" and SOP Class UIDs
+-- in the 1.2.840.10008.5.1.4.1.1.88.* SR family.
+----------------------------------------------------------------
+local function isStructuredReport(itags)
+  if not itags then return false end
+  local modality = tostring(itags.Modality or ""):upper()
+  if modality == "SR" then
+    return true
+  end
+  local sopClass = tostring(itags.SOPClassUID or "")
+  -- Match the SR SOP Class UID family prefix: 1.2.840.10008.5.1.4.1.1.88
+  if sopClass:match("^1%.2%.840%.10008%.5%.1%.4%.1%.1%.88") then
+    return true
+  end
+  return false
 end
 
 ----------------------------------------------------------------
@@ -146,8 +73,8 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
   end
 
   -- Workspace where we place raw DICOMs and (optionally) PNGs before zipping
-  local work = join(seriesFolder, "flat_" .. timestamp)
-  mkdir_p(work)
+  local work = seriesFolder .. "/flat_" .. timestamp
+  os.execute('mkdir -p ' .. string.format("%q", work))
 
   -- List all instances in the series
   local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify'))
@@ -168,45 +95,38 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
       local sop   = itags.SOPInstanceUID or iid
       local nframes = tonumber(itags.NumberOfFrames or "1") or 1
 
+      local instanceIsSR = isStructuredReport(itags)
+      if instanceIsSR then
+        print(string.format("[FLAT-ZIP] Instance %s detected as Structured Report (SR) - skipping PNG generation for this instance.", tostring(iid)))
+      end
+
       -- 1) Always write the original DICOM
       local dcmBytes = RestApiGet('/instances/' .. iid .. '/file')
       do
-        local out = join(work, sop .. ".dcm")
-        local fh, err = io.open(out, "wb")
-        if not fh then
-          print("Failed to write file: " .. out .. " - " .. tostring(err))
-        else
-          fh:write(dcmBytes)
-          fh:close()
-        end
+        local out = string.format("%s/%s.dcm", work, sop)
+        local fh = assert(io.open(out, "wb"))
+        fh:write(dcmBytes)
+        fh:close()
         totalDcMs = totalDcMs + 1
       end
 
       -- 2) PNGs only for Ultrasound (US)
-      if isUltrasound then
+      if isUltrasound and (not instanceIsSR) then
         if nframes > 1 then
           for f = 1, nframes do
             local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
-            local out = join(work, string.format("%s_frame%04d.png", sop, f))
-            local fh, err = io.open(out, "wb")
-            if not fh then
-              print("Failed to write file: " .. out .. " - " .. tostring(err))
-            else
-              fh:write(png)
-              fh:close()
-            end
+            local out = string.format("%s/%s_frame%04d.png", work, sop, f)
+            local fh = assert(io.open(out, "wb"))
+            fh:write(png)
+            fh:close()
             totalPngs = totalPngs + 1
           end
         else
           local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
-          local out = join(work, sop .. ".png")
-          local fh, err = io.open(out, "wb")
-          if not fh then
-            print("Failed to write file: " .. out .. " - " .. tostring(err))
-          else
-            fh:write(png)
-            fh:close()
-          end
+          local out = string.format("%s/%s.png", work, sop)
+          local fh = assert(io.open(out, "wb"))
+          fh:write(png)
+          fh:close()
           totalPngs = totalPngs + 1
         end
       end
@@ -223,18 +143,14 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
   end
 
   -- Final ZIP path (flat)
-  local flatZip = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
+  local flatZip = seriesFolder .. "/" .. seriesUID .. "_" .. timestamp .. ".zip"
 
   -- Zip the *contents* of the workspace so entries are top-level
-  local zOk = zip_dir_contents(work, flatZip)
-  if not zOk then
-    print("[FLAT-ZIP] ERROR: Failed to create ZIP at " .. flatZip)
-    remove_tree(work) -- still try to clean
-    return nil, totalDcMs, totalPngs
-  end
+  os.execute('cd ' .. string.format("%q", work) ..
+             ' && zip -r -q -D -X ' .. string.format("%q", flatZip) .. ' .')
 
   -- Clean up workspace
-  remove_tree(work)
+  os.execute('rm -rf ' .. string.format("%q", work))
 
   print(("Created FLAT ZIP with %d DICOM(s) and %d PNG(s): %s")
         :format(totalDcMs, totalPngs, flatZip))
@@ -273,8 +189,8 @@ function OnStableSeries(seriesId, tags)
         :format(seriesUID, accession, studyUID, tostring(modality), tostring(isUltrasound)))
 
   local timestamp = GetTimestamp()
-  local seriesFolder = join(exportFolder, seriesUID)
-  mkdir_p(seriesFolder)
+  local seriesFolder = exportFolder .. "/" .. seriesUID
+  os.execute("mkdir -p " .. seriesFolder)
 
   -- Make one flat ZIP containing DICOMs always, PNGs only for US
   local flatZipPath, dcmCount, pngCount =
@@ -287,13 +203,13 @@ function OnStableSeries(seriesId, tags)
 
   print("Exported mixed archive to: " .. flatZipPath)
 
-  -- Build stableSeries part (matching stableSeriesData)
+  -- Notify
   local stableSeriesPart = {
     event = "OnStableSeries",
     seriesId = seriesUID,
     studyId  = studyUID,
     timestamp = timestamp,
-    filePath = flatZipPath,
+    zipPath = flatZipPath,
     seriesFolder = seriesFolder,
     exportFolder = exportFolder,
     accessionNo = accession,
