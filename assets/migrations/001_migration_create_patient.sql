@@ -35,6 +35,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_patient_unique_external_id
 ON tb_patient(external_id)
 WHERE external_id IS NOT NULL;
 
+CREATE INDEX IF NOT EXISTS idx_tb_patient_created_at ON tb_patient(created_at);
+
 DROP TRIGGER IF EXISTS trg_tb_patient_touch_updated_at;
 CREATE TRIGGER trg_tb_patient_touch_updated_at
 AFTER UPDATE ON tb_patient

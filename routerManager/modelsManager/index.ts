@@ -17,6 +17,7 @@ import { VisitModel } from './visit.model';
 import { StableSeriesData } from './stable-series.model';
 import { OrthancPayload } from './orthanc-payload.model';
 import { PersistentQueueItem } from './persistent-queue-item.model';
+import { TrasherModel } from './trasher-model';
 
 export {
     AuthResponse,
@@ -32,4 +33,5 @@ export {
     StableSeriesData,
     OrthancPayload,
     PersistentQueueItem,
+    TrasherModel
 };

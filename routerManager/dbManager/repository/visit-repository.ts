@@ -4,7 +4,7 @@
  */
 
 import { getDb } from '../dbInfra/connection';
-import { runWithRetry } from '../dbInfra/dbUtil';
+import { runWithRetry } from '../utilities/run-with-retry';
 import { PatientVisitModel } from '../../modelsManager';
 import crypto from 'crypto';
 import { loggerService } from '../../utilities';

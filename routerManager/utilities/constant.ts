@@ -24,6 +24,7 @@ export default {
     DEFAULT_VISIT_STATUS: 'Registered',
     OK_STATUS: 'OK',
     UNKNOWN_ERROR: 'Unknown Error',
+    TURN_ON_TRASHER: true,
     PACS_SYNC_STATUS: {
         SCHEDULED: 'SCHEDULED',
         STARTED: 'STARTED',
@@ -175,12 +176,13 @@ export default {
         TYPE: 'AUTO',
         EXPORT_FOLDER: 'OrthancSeriesExports',
         STATUS: 'notStarted',
-        STATUS_URL: 'http://localhost:8042/system',
+        STATUS_URL: 'http://localhost:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,
         MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
+        DATA_RETENTION_DAYS: 14,
     },
     S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,

@@ -7,10 +7,10 @@
 import PQueue from 'p-queue';
 import { ENVIRONMENT } from '../../configurationManager';
 import { CONSTANT, loggerService, safeStringify } from '../../utilities';
-import { getDb } from './connection';
-import { runWithRetry } from './dbUtil';
 import crypto from 'crypto';
 import { PersistentQueueItem } from '../../modelsManager';
+import { getDb } from '../dbInfra/connection';
+import { runWithRetry } from './run-with-retry';
 
 export class PersistentQueue<T> {
     private queue: PQueue;
@@ -140,23 +140,5 @@ export class PersistentQueue<T> {
     async markDone(id: string) {
         const db = await getDb();
         await db.run(`UPDATE tb_message_queue SET status = 1 WHERE id = ?`, [id]);
-    }
-
-    /**
-     * Delete processed messages older than retention period.
-     */
-    async cleanupOldMessages() {
-        loggerService.info(`Starting cleanup of old messages in queue: ${this.queueName}`);
-        const retentionDays = ENVIRONMENT.QUEUE_RETENTION_DAYS;
-
-        const db = await getDb();
-        await db.run(
-            `
-            DELETE FROM tb_message_queue 
-            WHERE queue_name = ?
-              AND created_at < datetime('now', ?)
-        `,
-            [this.queueName, `-${retentionDays} days`],
-        );
     }
 }

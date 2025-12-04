@@ -48,6 +48,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_worklist_unique_external_id
 ON tb_worklist(external_id)
 WHERE external_id IS NOT NULL;
 
+CREATE INDEX IF NOT EXISTS idx_tb_worklist_created_at ON tb_worklist(created_at);
+
 -- keep updated_at fresh if caller forgets to set it
 DROP TRIGGER IF EXISTS trg_tb_worklist_touch_updated_at;
 CREATE TRIGGER trg_tb_worklist_touch_updated_at

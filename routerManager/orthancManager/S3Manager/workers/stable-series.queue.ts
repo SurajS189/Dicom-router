@@ -5,7 +5,7 @@
  */
 
 import { OrthancPayload } from '../../../modelsManager';
-import { PersistentQueue } from '../../../dbManager/dbInfra';
+import { PersistentQueue } from '../../../dbManager/utilities';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { WorklistClient } from '../../../apiManager';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
