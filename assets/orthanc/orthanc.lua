@@ -115,19 +115,23 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
         if nframes > 1 then
           for f = 1, nframes do
             local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
-            local out = string.format("%s/%s_frame%04d.png", work, sop, f)
+            if png ~= nil then
+              local out = string.format("%s/%s_frame%04d.png", work, sop, f)
+              local fh = assert(io.open(out, "wb"))
+              fh:write(png)
+              fh:close()
+              totalPngs = totalPngs + 1
+            end
+          end
+        else
+          local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
+          if png ~= nil then
+            local out = string.format("%s/%s.png", work, sop)
             local fh = assert(io.open(out, "wb"))
             fh:write(png)
             fh:close()
             totalPngs = totalPngs + 1
           end
-        else
-          local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
-          local out = string.format("%s/%s.png", work, sop)
-          local fh = assert(io.open(out, "wb"))
-          fh:write(png)
-          fh:close()
-          totalPngs = totalPngs + 1
         end
       end
     end
