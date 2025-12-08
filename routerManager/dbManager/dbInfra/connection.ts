@@ -12,7 +12,7 @@ import { open, Database } from 'sqlite';
 import { getDataDir } from './path';
 import { CONSTANT } from '../../utilities';
 
-const dataDir = getDataDir(CONSTANT.LOCAL_DB.APP);
+const dataDir = getDataDir(CONSTANT.CONFIGURATION.APP);
 export const dbPath = path.join(dataDir, `${CONSTANT.LOCAL_DB.NAME}.sqlite`);
 
 let _db: Database<sqlite3.Database, sqlite3.Statement> | null = null;

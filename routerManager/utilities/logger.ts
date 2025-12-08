@@ -1,0 +1,156 @@
+/**
+ * @file  logger.ts
+ * @description Logger class service for handling application logs.
+ */
+
+import winston, { Logger as WinstonLogger, transport } from 'winston';
+import path from 'path';
+import fs from 'fs';
+import os from 'os';
+import { CONSTANT } from '.';
+import { ENVIRONMENT } from '../configurationManager';
+
+const CONFIGURATION = CONSTANT.CONFIGURATION;
+
+/**
+ * Logger class for handling console and file logging.
+ * Automatically chooses console or file transport based on whether
+ * the app is packaged or not.
+ */
+export class Logger {
+    private level: string;
+    private transports: transport[];
+    private winstonLogger: WinstonLogger;
+
+    /**
+     * Creates a new Logger instance.
+     */
+    constructor() {
+        this.level = CONFIGURATION.DEFAULT_LOG_LEVEL;
+        this.transports = [];
+
+        const isPackaged = this.isPackagedApp();
+
+        if (isPackaged) {
+            // packaged, file logs only
+            this.fileTransportSetup();
+        } else {
+            // non-packaged, colorized console logs
+            this.consoleTransportSetup();
+        }
+
+        this.winstonLogger = winston.createLogger({
+            level: this.level,
+            transports: this.transports,
+        });
+    }
+
+    /**
+     * Detects whether the application is running in a packaged environment.
+     * Uses `process.pkg` flag available when bundled with `pkg`.
+     *
+     * @returns True if the app is packaged; false otherwise.
+     */
+    private isPackagedApp(): boolean {
+        return !!(process as any).pkg;
+    }
+
+    /**
+     * Sets up a colorized console-based transport for development or non-packaged environments.
+     * Includes timestamps and colorized log levels for readability.
+     */
+    private consoleTransportSetup(): void {
+        this.transports.push(
+            new winston.transports.Console({
+                level: this.level,
+                handleExceptions: true,
+                format: winston.format.combine(
+                    winston.format.colorize({ all: true }),
+                    winston.format.timestamp({ format: CONFIGURATION.LOG_TIME_FORMAT }),
+                    winston.format.printf((info) => `${info.timestamp} ${info.level}: ${info.message}`),
+                ),
+            }),
+        );
+    }
+
+    /**
+     * Sets up a file-based transport for packaged (production) environments.
+     * Creates a daily log file and performs automatic cleanup of logs older than 7 days.
+     */
+    private fileTransportSetup(): void {
+        const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
+        const logDir = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
+        if (!fs.existsSync(logDir)) {
+            fs.mkdirSync(logDir, { recursive: true });
+        }
+
+        const currentDate = new Date().toISOString().split('T')[0];
+        const logFilePath = path.join(logDir, `${currentDate}.log`);
+
+        this.transports.push(
+            new winston.transports.File({
+                filename: logFilePath,
+                level: this.level,
+                handleExceptions: true,
+                format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+            }),
+        );
+
+        this.cleanupOldLogs(logDir);
+    }
+
+    /**
+     * Removes log files older than 7 days from the given directory.
+     *
+     * @param logDir - Directory path containing log files.
+     */
+    private cleanupOldLogs(logDir: string): void {
+        const files = fs.readdirSync(logDir);
+        const now = Date.now();
+        const maxFileAgeDays = ENVIRONMENT.LOG_MAX_FILE_AGE_DAYS ?? CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS;
+        const maxFileAgeMs = maxFileAgeDays * 24 * 60 * 60 * 1000;
+
+        files.forEach((file) => {
+            const filePath = path.join(logDir, file);
+            try {
+                const stats = fs.statSync(filePath);
+                if (now - stats.mtimeMs > maxFileAgeMs) {
+                    fs.unlinkSync(filePath);
+                    console.log(`Deleted old log file: ${file}`);
+                }
+            } catch (err) {
+                console.error(`Error deleting log file ${file}:`, err);
+            }
+        });
+    }
+
+    /**
+     * Logs an informational message.
+     *
+     * @param message - The message to log.
+     */
+    public info(message: string) {
+        this.winstonLogger.info(message);
+    }
+
+    /**
+     * Logs an error message.
+     *
+     * @param message - The message to log.
+     */
+    public error(message: string) {
+        this.winstonLogger.error(message);
+    }
+
+    /**
+     * Logs a warning message.
+     *
+     * @param message - The message to log.
+     */
+    public warn(message: string) {
+        this.winstonLogger.warn(message);
+    }
+}
+
+const loggerService = new Logger();
+export default loggerService;

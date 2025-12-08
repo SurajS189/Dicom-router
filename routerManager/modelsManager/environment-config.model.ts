@@ -28,4 +28,5 @@ export type EnvironmentConfig = {
   HTTPS_PROXY?: string;
   LOCAL_DB_PATH?: string;
   LOCAL_DB_RETRY_COUNT?: string;
+  LOG_MAX_FILE_AGE_DAYS?: number;
 }

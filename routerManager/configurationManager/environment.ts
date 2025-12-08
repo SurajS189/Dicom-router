@@ -9,9 +9,10 @@ import os from 'os';
 import path from 'path';
 import CONSTANT from '../utilities/constant';
 import { EnvironmentConfig } from '../modelsManager';
+import { loggerService } from '../utilities';
 
-const CONFIG_DIR = path.join(os.homedir(), '.spark-dicom-router');
-const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
+const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
+const CONFIG_FILE = path.join(CONFIG_DIR, CONSTANT.CONFIGURATION.DEFAULT_CONFIG_FILE_NAME);
 
 function loadConfigFile(): Partial<EnvironmentConfig> {
     try {
@@ -36,10 +37,11 @@ function loadConfigFile(): Partial<EnvironmentConfig> {
                 HTTPS_PROXY: '',
                 LOCAL_DB_PATH: '',
                 LOCAL_DB_RETRY_COUNT: '',
+                LOG_MAX_FILE_AGE_DAYS: 7,
             };
 
             fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
-            console.warn(` Created default config file at ${CONFIG_FILE}. Please update it with correct values before running in production.`);
+            loggerService.warn(` Created default config file at ${CONFIG_FILE}. Please update it with correct values before running in production.`);
         }
 
         const fileContents = fs.readFileSync(CONFIG_FILE, 'utf-8');
@@ -72,6 +74,7 @@ const ENVIRONMENT: Readonly<EnvironmentConfig> = Object.freeze({
     HTTPS_PROXY: loadedConfig.HTTPS_PROXY,
     LOCAL_DB_PATH: loadedConfig.LOCAL_DB_PATH,
     LOCAL_DB_RETRY_COUNT: loadedConfig.LOCAL_DB_RETRY_COUNT || CONSTANT.LOCAL_DB.RETRY_COUNT,
+    LOG_MAX_FILE_AGE_DAYS: loadedConfig.LOG_MAX_FILE_AGE_DAYS || CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS,
 });
 
 export default ENVIRONMENT;

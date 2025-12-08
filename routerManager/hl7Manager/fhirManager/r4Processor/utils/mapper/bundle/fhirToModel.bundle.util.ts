@@ -32,13 +32,6 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
         throw new Error('No ServiceRequest found in the FHIR Bundle');
     }
 
-    const rawStudyDate = serviceRequest?.occurrenceDateTime;
-    let studyDate: Date | null = null;
-    if (rawStudyDate) {
-        const d = new Date(rawStudyDate);
-        studyDate = isNaN(d.getTime()) ? null : d; // validate date
-    }
-
     const emergencyPhone = patient?.contact
         ?.find((contact) => contact.relationship?.some((rel) => rel.coding?.some((coding) => coding.code == REGISTERATION.EMERGENCY_CONTACT_CODE)))
         ?.telecom?.find((t) => t.system === REGISTERATION.PHONE_SYSTEM)?.value;
@@ -47,7 +40,7 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
         worklist: {
             patientID: patient?.identifier?.[0]?.value ?? serviceRequest?.subject?.identifier?.value ?? undefined,
             patientName: patient?.name?.[0] ? `${patient.name[0].given?.join(' ') ?? ''} ${patient.name[0].family ?? ''}`.trim() : (serviceRequest?.subject?.display ?? undefined),
-            studyDate: studyDate,
+            studyDate: serviceRequest?.occurrenceDateTime ? new Date(serviceRequest.occurrenceDateTime) : null,
             modality: serviceRequest?.code?.coding?.[0]?.display ?? undefined,
             anatomy: serviceRequest?.bodySite?.[0]?.coding?.[0]?.display ?? undefined,
             referringPhysician: serviceRequest?.requester?.display ?? undefined,

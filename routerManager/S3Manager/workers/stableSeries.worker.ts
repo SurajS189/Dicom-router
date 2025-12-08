@@ -4,7 +4,9 @@
  * @author Quest-Global
  */
 
+import { inspect } from 'util';
 import { ENVIRONMENT } from '../../configurationManager';
+import { loggerService } from '../../utilities';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import stableSeriesQueue from '../queue/stableSeries.queue';
 
@@ -27,11 +29,11 @@ async function processStableSeriesQueue() {
     isProcessing = true;
 
     try {
-        console.log(`Processing seriesId: ${stableSeriesData?.seriesId}`);
+        loggerService.info(`Processing seriesId: ${stableSeriesData?.seriesId}`);
         await imagePushHandler(stableSeriesData, retryCount);
-        console.log(`Processed seriesId ${stableSeriesData?.seriesId} successfully.`);
+        loggerService.info(`Processed seriesId ${stableSeriesData?.seriesId} successfully.`);
     } catch (error) {
-        console.error(`Failed processing seriesId ${stableSeriesData?.seriesId}:`, error);
+        loggerService.error(`Failed processing seriesId ${stableSeriesData?.seriesId}: ${inspect(error)}`);
     } finally {
         isProcessing = false;
     }

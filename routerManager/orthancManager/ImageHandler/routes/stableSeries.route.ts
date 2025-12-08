@@ -7,7 +7,8 @@
 import express, { Request, Response } from 'express';
 import { stableSeriesController } from '../controllers/index';
 import { stableSeriesData } from '../types/stableSeries.type';
-import { CONSTANT } from '../../../utilities';
+import { CONSTANT, loggerService } from '../../../utilities';
+import { inspect } from 'util';
 
 /**
  * POST /
@@ -24,12 +25,12 @@ const getStableseries = express.Router();
 export default getStableseries
     .post('/', async(req: Request, res: Response) => {
         const data: stableSeriesData = req.body;
-        console.log(`data received:`, data);
+        loggerService.info(`data received: ${inspect(data)}`);
         try {
             await stableSeriesController.stableSeriesReceiveData(data);
             res.status(CONSTANT.STATUS_CODE.ACCEPT).json({ message: 'Request accepted for processing' });
         } catch (error) {
-            console.error('Failed to enqueue series id:', error);
+            loggerService.error(`Failed to enqueue series id: ${inspect(error)}`);
             res.status(CONSTANT.STATUS_CODE.BAD_REQUEST).json({ error: 'Failed to enqueue request' });
         }
     });

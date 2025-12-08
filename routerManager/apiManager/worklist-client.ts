@@ -4,9 +4,10 @@
  * @author Quest-Global
  */
 
+import { inspect } from 'util';
 import { ENVIRONMENT } from '../configurationManager';
 import { ServiceRequestModel, WorklistModel } from '../modelsManager';
-import { axiosInstance, CONSTANT, withRetry } from '../utilities';
+import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -21,7 +22,7 @@ export class WorklistClient {
      * @returns The API response data confirming the update
      */
     static async updateStatusById(worklistId: string, status: string) {
-        console.log('WorklistClient: updateStatusById called.');
+        loggerService.info('WorklistClient: updateStatusById called.');
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.put(`${API_BASE}/study/update/${worklistId}/${status}`, {}
@@ -29,7 +30,7 @@ export class WorklistClient {
                 return response.data;
             }, 'updateStatusById');
         } catch (error) {
-            console.error('WorklistClient: updateStatusById, Failed to update worklist status by id: ', error);
+            loggerService.error(`WorklistClient: updateStatusById, Failed to update worklist status by id: ${inspect(error)}`);
             throw error;
         }
     }
@@ -43,7 +44,7 @@ export class WorklistClient {
      * @returns The API response data containing matching worklist items
      */
     static async getByStatus(status: string) {
-        console.log('WorklistClient: getByStatus called.');
+        loggerService.info('WorklistClient: getByStatus called.');
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.get(`${API_BASE}/study/status`, {
@@ -52,7 +53,7 @@ export class WorklistClient {
                 return response.data;
             }, 'getByStatus');
         } catch (error) {
-            console.error('WorklistClient: getByStatus, Failed to get worklist by status: ', error);
+            loggerService.error(`WorklistClient: getByStatus, Failed to get worklist by status: ${inspect(error)}`);
             throw error;
         }
     }
@@ -65,7 +66,7 @@ export class WorklistClient {
      * @returns The API response data containing the created worklist item
      */
     static async create(worklist: WorklistModel) {
-        console.log('WorklistClient: create called.');
+        loggerService.info('WorklistClient: create called.');
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/`,
@@ -74,7 +75,7 @@ export class WorklistClient {
                 return response.data;
             }, 'worklistCreate');
         } catch (error) {
-            console.error('WorklistClient: create, Failed to create worklist: ', error);
+            loggerService.error(`WorklistClient: create, Failed to create worklist: ${inspect(error)}`);
             throw error;
         }
     }
@@ -87,16 +88,19 @@ export class WorklistClient {
      * @returns The API response data containing the created serviceRequest item
      */
     static async createPatientVisitStudy(serviceRequest: ServiceRequestModel) {
-        console.log('WorklistClient: createPatientVisitStudy called.');
+        loggerService.info('WorklistClient: createPatientVisitStudy called.');
         try {
             return await withRetry(async() => {
+                const response = await axiosInstance.post(`${API_BASE}/study/patient/visit-study`,
+                    { ...serviceRequest }
                 const response = await axiosInstance.post(`${API_BASE}/study/patient/visit-study`,
                     { ...serviceRequest }
                 );
                 return response.data;
             }, 'createPatientVisitStudy');
+            }, 'createPatientVisitStudy');
         } catch (error) {
-            console.error('WorklistClient: createPatientVisitStudy, Failed to create visit exam: ', error);
+            loggerService.error(`WorklistClient: createPatientVisitStudy, Failed to create visit exam: ${inspect(error)}`);
             throw error;
         }
     }

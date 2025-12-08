@@ -7,6 +7,8 @@ import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { PatientVisitModel } from '../../modelsManager';
 import crypto from 'crypto';
+import { loggerService } from '../../utilities';
+import { inspect } from 'util';
 
 class VisitRepository {
 
@@ -19,7 +21,7 @@ class VisitRepository {
    * @throws Will throw an error if database operations fail.
    */
     async insert(visit: PatientVisitModel): Promise<void> {
-        console.log('VisitRepository.insert called.');
+        loggerService.info('VisitRepository.insert called.');
         try {
             await runWithRetry(async() => {
                 const db = await getDb();
@@ -38,13 +40,12 @@ class VisitRepository {
                     visit?.patientVisit?.innovxcareId ?? null,
                     visit?.patientVisit?.id
                 );
-                console.log('Insert result:', result);
                 await stmt.finalize();
                 await db.exec('PRAGMA wal_checkpoint(FULL);');
 
             });
         } catch (error) {
-            console.error('VisitRepository.insert, Error inserting visit into DB:', error);
+            loggerService.error(`VisitRepository.insert, Error inserting visit into DB: ${inspect(error)}`);
             throw error;
         }
     }
@@ -56,7 +57,7 @@ class VisitRepository {
      * @returns A promise that resolves to the visit record if found, or null if not found.
      */
     async getByExternalId(externalId: string): Promise<any> {
-        console.log('VisitRepository.getByExternalId called.');
+        loggerService.info('VisitRepository.getByExternalId called.');
         try {
             return await runWithRetry(async() => {
                 const db = await getDb();
@@ -65,7 +66,7 @@ class VisitRepository {
                 return row;
             });
         } catch (error) {
-            console.error('VisitRepository: getByExternalId error:', error);
+            loggerService.error(`VisitRepository: getByExternalId error: ${inspect(error)}`);
             throw error;
         }
     }

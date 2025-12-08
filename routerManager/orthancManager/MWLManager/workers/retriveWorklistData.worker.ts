@@ -7,6 +7,8 @@
 import { ENVIRONMENT } from '../../../configurationManager';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';
 import worklistService from '../../../dbManager/services/worklist-service';
+import { inspect } from 'util';
+import { loggerService } from '../../../utilities';
 
 let isProcessing = false;
 
@@ -25,7 +27,7 @@ async function retriveWorklistData() {
         }
 
     } catch (error) {
-        console.log('Error on retriveWorklistData', error);
+        loggerService.error(`Error on retriveWorklistData: ${inspect(error)}`);
     } finally {
         isProcessing = false;
     }

@@ -6,12 +6,13 @@
 
 import { PatientClient } from '../../apiManager';
 import { PatientRepository } from '../repository';
-import { formatGenderForAPI } from '../../utilities';
+import { formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientModel } from '../../modelsManager';
+import { inspect } from 'util';
 
 class PatientService {
     async createAndStorePatient(patientData: PatientModel) {
-        console.log('PatientService.createAndStorePatient called.');
+        loggerService.info('PatientService.createAndStorePatient called.');
         let innovxcareId: string | undefined = undefined;
 
         try {
@@ -28,9 +29,9 @@ class PatientService {
             };
             await PatientRepository.insert(patientToSave);
             return response;
-        } catch (err) {
-            console.error('PatientService: createAndStorePatient, error :', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`PatientService: createAndStorePatient, error: ${inspect(error)}`);
+            throw error;
         }
     }
 
@@ -38,7 +39,7 @@ class PatientService {
      * Get patient details by local ID or external innovxcareId.
      */
     async getPatientDetails(options: { externalId?: string; innovxcareId?: string }): Promise<any> {
-        console.log('PatientService.getPatientDetails called.');
+        loggerService.info('PatientService.getPatientDetails called.');
 
         try {
             if (options.externalId) {
@@ -50,9 +51,9 @@ class PatientService {
             }
 
             throw new Error('Either id or innovxcareId must be provided.');
-        } catch (err) {
-            console.error('PatientService: getPatientDetails error:', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`PatientService: getPatientDetails error: ${inspect(error)}`);
+            throw error;
         }
     }
 

@@ -3,13 +3,14 @@
  * @description Generic message queue implementation used for queuing various message types across the application.
  * @author Quest-Global
  */
+import loggerService from './logger';
 
 export class GenericQueue<T> {
     protected queue: T[] = [];
 
     constructor(private name: string) {
         this.name = name;
-        console.log(`${this.name} initialized.`);
+        loggerService.info(`${this.name} initialized.`);
     }
 
     /**
@@ -18,7 +19,7 @@ export class GenericQueue<T> {
      */
     enqueue(item: T): void {
         this.queue.push(item);
-        console.log(`${this.name}: Enqueued. Queue size: ${this.queue.length}`);
+        loggerService.info(`${this.name}: Enqueued. Queue size: ${this.queue.length}`);
     }
 
     /**
@@ -30,7 +31,7 @@ export class GenericQueue<T> {
             return undefined;
         }
         const item = this.queue.shift();
-        console.log(`${this.name}: Dequeued. Queue size: ${this.queue.length}`);
+        loggerService.info(`${this.name}: Dequeued. Queue size: ${this.queue.length}`);
         return item;
     }
 

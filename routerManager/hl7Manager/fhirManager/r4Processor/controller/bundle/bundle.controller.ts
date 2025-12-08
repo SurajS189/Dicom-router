@@ -4,11 +4,12 @@
  * @author Quest-Global
  */
 
-import { CONSTANT } from '../../../../../utilities';
+import { CONSTANT, loggerService } from '../../../../../utilities';
 import { WorklistService } from '../../../../../dbManager/services';
 import { Bundle } from 'fhir/r4';
 import { validateBundleRequestResource } from '../../utils/validator/bundle/bundle.validator';
 import { fhirToModelBundleCreation } from '../../utils/mapper/bundle/fhirToModel.bundle.util';
+import { inspect } from 'util';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -21,10 +22,10 @@ const { STATUS_CODE } = CONSTANT;
 export async function createBundle(data: Bundle) {
 
     try {
-        console.log('FHIR R4: createBundle called');
+        loggerService.info('FHIR R4: createBundle called');
         const validationResult = validateBundleRequestResource(data);
         if (!validationResult.isValid) {
-            console.error('FHIR bundle request validation failed:', validationResult.message);
+            loggerService.error(`FHIR bundle request validation failed: ${inspect(validationResult.message)}`);
             return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
         }
 
@@ -32,7 +33,7 @@ export async function createBundle(data: Bundle) {
         const serviceRequest = await WorklistService.createAndStoreServiceRequest(response);
         return { statusCode: STATUS_CODE.SUCCESS, data: serviceRequest };
     } catch (error) {
-        console.error('FHIR R4: createBundle error', error);
+        loggerService.error(`FHIR R4: createBundle error: ${inspect(error)}`);
         throw error;
     }
 

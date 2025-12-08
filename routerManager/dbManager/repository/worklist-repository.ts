@@ -5,13 +5,14 @@
 
 import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../dbInfra/dbUtil';
-import { CONSTANT } from '../../utilities';
+import { CONSTANT, loggerService } from '../../utilities';
 import { ServiceRequestModel, WorklistModel } from '../../modelsManager';
 import crypto from 'crypto';
+import { inspect } from 'util';
 
 class WorklistRepository {
     async insert(serviceRequest: ServiceRequestModel): Promise<void> {
-        console.log('WorklistRepository.insert called.');
+        loggerService.info('WorklistRepository.insert called.');
         try {
             const id = crypto.randomUUID();
             await runWithRetry(async() => {
@@ -53,12 +54,12 @@ class WorklistRepository {
                 return id;
             });
         } catch (error) {
-            console.error('WorklistRepository.insert: Error inserting worklist into database:', error);
+            loggerService.error(`WorklistRepository.insert: Error inserting worklist into database: ${inspect(error)}`);
             throw error;
         }
     }
     async bulkInsert(worklists: WorklistModel[]): Promise<void> {
-        console.log('WorklistRepository.bulkInsert called.');
+        loggerService.info('WorklistRepository.bulkInsert called.');
         const db = await getDb();
 
         try {
@@ -115,13 +116,13 @@ class WorklistRepository {
             });
         } catch (error) {
             await db.run('ROLLBACK');
-            console.error('WorklistRepository.bulkInsert failed:', error);
+            loggerService.error(`WorklistRepository.bulkInsert failed: ${inspect(error)}`);
             throw error;
         }
     }
 
     async updateStatusOfPendingItems(id: string, status: string, note?: string): Promise<void> {
-        console.log('WorklistRepository.updateStatusOfPendingItems called.');
+        loggerService.info('WorklistRepository.updateStatusOfPendingItems called.');
         try {
             if (!id) return;
 
@@ -157,7 +158,7 @@ class WorklistRepository {
                 }
             });
         } catch (error) {
-            console.error('WorklistRepository.updateStatusOfPendingItems failed:', error);
+            loggerService.error(`WorklistRepository.updateStatusOfPendingItems failed: ${inspect(error)}`);
             throw error;
         }
     }

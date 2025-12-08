@@ -7,7 +7,8 @@
 import express from 'express';
 import commonFhirRoutes from './routes/common.route';
 import { ENVIRONMENT } from '../../configurationManager';
-import { CONSTANT } from '../../utilities';
+import { CONSTANT, loggerService } from '../../utilities';
+import { inspect } from 'util';
 
 const app = express();
 const PORT: number = parseInt(ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT, CONSTANT.STRING_BASE) || Number(CONSTANT.FHIR.PORT);
@@ -37,7 +38,7 @@ export async function startFHIRServer(): Promise<void> {
             ({ message } = err as Error);
         }
 
-        console.error('Unhandled error:', err);
+        loggerService.error(`Unhandled error: ${inspect(err)}`);
         const responseBody = {
             message,
             ...(details && { details }),
@@ -46,7 +47,7 @@ export async function startFHIRServer(): Promise<void> {
     });
 
     app.listen(PORT, () => {
-        console.log(`FHIR Router Server listening on port ${PORT}`);
+        loggerService.info(`FHIR Router Server listening on port ${PORT}`);
     });
 
 }

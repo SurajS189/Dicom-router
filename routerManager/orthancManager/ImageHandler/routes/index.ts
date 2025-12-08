@@ -6,6 +6,7 @@
 
 import express, { Request, Response } from 'express';
 import stableSeriesRoute from './stableSeries.route';
+import { loggerService } from '../../../utilities';
 const indexRouter = express.Router();
 
 /**
@@ -18,7 +19,7 @@ const indexRouter = express.Router();
  * @returns {string} Success message indicating index route is active
  */
 indexRouter.get('/', (req: Request, res: Response) => {
-    console.log('orthanc: GET request', { id: req.params?.id });
+    loggerService.info(`orthanc: GET request, id: ${req.params?.id}`);
     res.json('Index Route of Orthanc Image Handler');
 });
 

@@ -192,8 +192,17 @@ export default {
             LINUX: 'linux',
         },
     },
-    LOCAL_DB: {
+    CONFIGURATION: {
+        DEFAULT_CONFIG_DIR_NAME: '.spark-dicom-router',
+        DEFAULT_CONFIG_FILE_NAME: 'config.json',
         APP: 'ixc-dicom-router-app',
+        APP_TYPE: 'Backend',
+        DEFAULT_LOG_LEVEL: 'info',
+        LOG_DIRECTORY: 'logs',
+        LOG_TIME_FORMAT: 'YYYY-MM-DD HH:mm:ss',
+        LOG_MAX_FILE_AGE_DAYS: 7,
+    },
+    LOCAL_DB: {
         NAME: 'innovxcare_router_local',
         MIGRATION_DIR_NAME: 'assets/migrations',
         SQL_TRANSACTION: {

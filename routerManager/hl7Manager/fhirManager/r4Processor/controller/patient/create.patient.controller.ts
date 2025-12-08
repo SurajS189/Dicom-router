@@ -7,8 +7,9 @@
 import { Patient } from 'fhir/r4';
 import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhirToModel.patient.util';
 import { validatePatientResource } from '../../utils/validator/patient/patient.validator';
-import { CONSTANT } from '../../../../../utilities';
+import { CONSTANT, loggerService } from '../../../../../utilities';
 import { PatientService } from '../../../../../dbManager/services';
+import { inspect } from 'util';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -21,10 +22,10 @@ const { STATUS_CODE } = CONSTANT;
 export async function createPatient(data: Patient) {
 
     try {
-        console.log('FHIR R4: createPatient called.');
+        loggerService.info('FHIR R4: createPatient called.');
         const validationResult = validatePatientResource(data);
         if (!validationResult.isValid) {
-            console.error('FHIR Patient validation failed:', validationResult.message);
+            loggerService.error(`FHIR Patient validation failed: ${inspect(validationResult.message)}`);
             return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
         }
 
@@ -33,7 +34,7 @@ export async function createPatient(data: Patient) {
 
         return { statusCode: STATUS_CODE.SUCCESS, data: patient };
     } catch (error) {
-        console.error('FHIR R4: createPatient error', error);
+        loggerService.error(`FHIR R4: createPatient error: ${inspect(error)}`);
         throw error;
     }
 

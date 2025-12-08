@@ -11,10 +11,10 @@ import { ENVIRONMENT } from '../../../configurationManager';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 import * as fsp from 'node:fs/promises';
 import { WorklistClient } from '../../../apiManager';
-import { CONSTANT } from '../../../utilities';
+import { CONSTANT, loggerService } from '../../../utilities';
 import { WorklistService } from '../../../dbManager/services';
 import { getDump2dcmPath } from '../../initOrthanc';
-
+import { inspect } from 'util';
 
 const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
 const WORKLIST_FOLDER_PATH  = path.join(getOrthancDir, 'Worklists');
@@ -152,11 +152,11 @@ export async function convertAndSaveDicomToTxt(
     try {
         await fsp.writeFile(fullPath, content, 'utf-8');
         await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
-        console.log(`File saved to: ${fullPath}`);
+        loggerService.info(`File saved to: ${fullPath}`);
         WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.STARTED, 'Created Successfully' );
         await WorklistClient.updateStatusById(filename, CONSTANT.PACS_SYNC_STATUS.STARTED);
     } catch (error) {
-        console.error('Error writing file via execSaveFile:', error);
+        loggerService.error(`Error writing file via execSaveFile: ${inspect(error)}`);
         WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.SCHEDULED, 'Error writing file via execSaveFile:' );
         throw error;
     }
@@ -177,7 +177,7 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
     const fileName = `${path.basename(inputFilePath, '.txt')}.wl`;
     const outputPath = path.join(outputFolder, fileName);
     const command = getDump2dcmPath();
-    console.log(`Using dump2dcm at: ${command}`);
+    loggerService.info(`Using dump2dcm at: ${command}`);
     await execSaveFile(command, [inputFilePath, outputPath]); // instead of command, use "dump2dcm" if dcmtk installed in system.
     return outputPath;
 }

@@ -4,8 +4,9 @@
  * @author Quest-Global
  */
 
+import { inspect } from 'util';
 import { DiagnosticReportModel } from '../../../../../modelsManager';
-import { CONSTANT } from '../../../../../utilities';
+import { CONSTANT, loggerService } from '../../../../../utilities';
 import { modelToFhirGetDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
 
 const { STATUS_CODE } = CONSTANT;
@@ -19,9 +20,9 @@ const { STATUS_CODE } = CONSTANT;
 export function getDiagnosticReport(id: string) {
 
     try {
-        console.log('FHIR R4: getDiagnosticReport called.');
+        loggerService.info('FHIR R4: getDiagnosticReport called.');
         if (!id || id === '0') {
-            console.error('FHIR Patient validation failed: id should have a valid non-zero value.');
+            loggerService.error('FHIR Patient validation failed: id should have a valid non-zero value.');
             return { statusCode: STATUS_CODE.BAD_REQUEST, data: 'Report id is invalid.' };
         }
 
@@ -34,7 +35,7 @@ export function getDiagnosticReport(id: string) {
         const response = modelToFhirGetDiagnosticReport(pdfData);
         return { statusCode: STATUS_CODE.SUCCESS, data: response };
     } catch (error) {
-        console.error('FHIR R4: getDiagnosticReport error ', error);
+        loggerService.error(`FHIR R4: getDiagnosticReport error: ${inspect(error)}`);
         throw error;
     }
 

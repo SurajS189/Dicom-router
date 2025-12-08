@@ -3,7 +3,7 @@
  * @description Returns the processor instance for a given HL7 version string.
  */
 
-import { CONSTANT } from '../../../utilities';
+import { CONSTANT, loggerService } from '../../../utilities';
 import BaseHL7Processor from '../processor/base_processor';
 import { V2_6_Processor } from '../processor/v2_6/v2_6_processor';
 
@@ -18,7 +18,7 @@ export function getProcessorByVersion(version: string): BaseHL7Processor {
         case CONSTANT.HL7.V2_6.VERSION:
             return new V2_6_Processor();
         default:
-            console.error(`No processor found for HL7 version: ${version}`);
+            loggerService.error(`No processor found for HL7 version: ${version}`);
             throw new Error(`Unsupported HL7 version: ${version}`);
     }
 }

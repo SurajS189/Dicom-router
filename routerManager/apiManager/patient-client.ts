@@ -5,8 +5,9 @@
  */
 
 import { ENVIRONMENT } from '../configurationManager';
-import { axiosInstance, CONSTANT, withRetry } from '../utilities';
+import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { PatientModel, PatientVisitModel } from '../modelsManager';
+import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -27,7 +28,7 @@ export class PatientClient {
                 return response.data;
             }, 'registerPatient');
         } catch (error) {
-            console.error('PatientClient: registerPatient, Failed to register patient: ', error);
+            loggerService.error(`PatientClient: registerPatient, Failed to register patient: ${inspect(error)}`);
             throw error;
         }
     }
@@ -48,7 +49,7 @@ export class PatientClient {
                 return response.data;
             }, 'createVisit');
         } catch (error) {
-            console.error('PatientClient: createVisit, Failed to create visit: ', error);
+            loggerService.error(`PatientClient: createVisit, Failed to create visit: ${inspect(error)}`);
             throw error;
         }
     }

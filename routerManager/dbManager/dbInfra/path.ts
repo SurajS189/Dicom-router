@@ -21,7 +21,7 @@ const LOCAL_DB_PATH = ENVIRONMENT.LOCAL_DB_PATH?.trim();
  * @param {string} [appName=CONSTANT.APP] - The name of the application (used as a subdirectory).
  * @returns {string} The full path to the application's local data directory.
  */
-export function getDataDir(appName = CONSTANT.LOCAL_DB.APP): string {
+export function getDataDir(appName = CONSTANT.CONFIGURATION.APP): string {
     let basePath: string;
 
     switch (process.platform) {

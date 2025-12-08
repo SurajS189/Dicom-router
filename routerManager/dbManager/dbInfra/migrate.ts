@@ -7,7 +7,8 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { getDb, dbPath } from './connection';
-import { CONSTANT } from '../../utilities';
+import { CONSTANT, loggerService } from '../../utilities';
+import { inspect } from 'util';
 
 const TRANSACTION = CONSTANT.LOCAL_DB.SQL_TRANSACTION;
 
@@ -34,14 +35,14 @@ export async function migrate(): Promise<void> {
             .sort();
     } catch (err: any) {
         if (err?.code === CONSTANT.ENOENT) {
-            console.log(`No migrations directory found at: ${migrationsDir}. Skipping.`);
+            loggerService.info(`No migrations directory found at: ${migrationsDir}. Skipping.`);
             return;
         }
         throw err;
     }
 
     if (entries.length === 0) {
-        console.log('No migration files to apply. Skipping.');
+        loggerService.info('No migration files to apply. Skipping.');
         return;
     }
 
@@ -52,17 +53,17 @@ export async function migrate(): Promise<void> {
             const sql = await fs.readFile(filePath, 'utf8');
             try {
                 await db.exec(sql);
-                console.log(`Applied migration: ${file}`);
+                loggerService.info(`Applied migration: ${file}`);
             } catch (fileError) {
-                console.error(`Failed migration: ${file}`, fileError);
+                loggerService.error(`Failed migration: ${file}: ${inspect(fileError)}`);
                 throw fileError;
             }
         }
         await db.exec(TRANSACTION.COMMIT);
-        console.log('Migrations applied:', dbPath);
+        loggerService.info(`Migrations applied: ${dbPath}`);
     } catch (e: any) {
         await db.exec(TRANSACTION.ROLLBACK);
-        console.error('Migration failed:', e?.message || e);
+        loggerService.error(`Migration failed: ${inspect(e)}`);
         process.exit(1);
     }
 }

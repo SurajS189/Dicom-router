@@ -6,7 +6,8 @@
 
 import express, { Request, Response } from 'express';
 import { convertAndSaveDicomToTxt } from '../controllers/mwl.controller';
-import { CONSTANT } from '../../../utilities';
+import { CONSTANT, loggerService } from '../../../utilities';
+import { inspect } from 'util';
 
 const convertWlToDcmRoute = express.Router();
 
@@ -23,12 +24,12 @@ const convertWlToDcmRoute = express.Router();
 export default convertWlToDcmRoute
     .post('/json', async(req: Request, res: Response) => {
         const data: any = req.body;
-        console.log(`Data received in convertWlToDcmRoute:`);
+        loggerService.info(`Data received in convertWlToDcmRoute:`);
         try {
             const resp = await convertAndSaveDicomToTxt(data,'sample.txt');  // this is for testing only.
             res.status(CONSTANT.STATUS_CODE.ACCEPT).json(resp);
         } catch (error) {
-            console.error('Failed to process request:', error);
+            loggerService.error(`Failed to process request: ${inspect(error)}`);
             res.status(CONSTANT.STATUS_CODE.BAD_REQUEST).json({ error: 'Failed to process request' });
         }
     });

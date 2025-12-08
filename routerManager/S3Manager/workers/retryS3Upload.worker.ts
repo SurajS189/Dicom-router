@@ -7,6 +7,8 @@
 import retryS3UploadQueue from '../queue/retryS3Upload.queue';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import { ENVIRONMENT } from '../../configurationManager';
+import { loggerService } from '../../utilities';
+import { inspect } from 'util';
 
 // Flag to ensure only one retry process runs at a time
 let isRetryUploadProcessing = false;
@@ -26,15 +28,15 @@ async function processRetryUploadQueue() {
     isRetryUploadProcessing = true;
 
     try {
-        console.log(`Retry Processing seriesId: ${stableSeriesData?.seriesId}`);
+        loggerService.info(`Retry Processing seriesId: ${stableSeriesData?.seriesId}`);
         await imagePushHandler(stableSeriesData, remainingRetries - 1);
-        console.log(`[RetryUploadWorker] Successfully retried upload for: ${seriesId}`);
+        loggerService.info(`[RetryUploadWorker] Successfully retried upload for: ${seriesId}`);
     } catch (error) {
         if (remainingRetries > 1) {
             retryS3UploadQueue.enqueue({ ...stableSeriesData, retries: remainingRetries - 1 });
-            console.warn(`[RetryUploadWorker] Re-enqueued seriesId ${seriesId} with retries left: ${remainingRetries - 1}`);
+            loggerService.warn(`[RetryUploadWorker] Re-enqueued seriesId ${seriesId} with retries left: ${remainingRetries - 1}`);
         } else {
-            console.error(`[RetryUploadWorker] Final retry failed for seriesId ${seriesId}`, error);
+            loggerService.error(`[RetryUploadWorker] Final retry failed for seriesId ${seriesId}: ${inspect(error)}`);
         }
     } finally {
         isRetryUploadProcessing = false;

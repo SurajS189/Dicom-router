@@ -8,6 +8,8 @@ import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../dbInfra/dbUtil';
 import { PatientModel } from '../../modelsManager';
 import crypto from 'crypto';
+import { loggerService } from '../../utilities';
+import { inspect } from 'util';
 
 class PatientRepository {
     /**
@@ -17,7 +19,7 @@ class PatientRepository {
    * @returns A promise that resolves when the insert is complete.
    */
     async insert(patient: PatientModel): Promise<void> {
-        console.log('PatientRepository.insert called.');
+        loggerService.info('PatientRepository.insert called.');
         try {
             const id = crypto.randomUUID();
             await runWithRetry(async() => {
@@ -49,7 +51,7 @@ class PatientRepository {
                 return id;
             });
         } catch (error) {
-            console.error('PatientRepository: insert Error inserting patient into database:', error);
+            loggerService.error(`PatientRepository: insert Error inserting patient into database: ${inspect(error)}`);
             throw error;
         }
     }
@@ -61,7 +63,7 @@ class PatientRepository {
    * @returns A promise that resolves to the local patient ID if found, or null if not found.
    */
     async getByInnovxcareId(innovxcareId: string): Promise<any> {
-        console.log('PatientRepository.getByInnovxcareId called.');
+        loggerService.info('PatientRepository.getByInnovxcareId called.');
         try {
             return await runWithRetry(async() => {
                 const db = await getDb();
@@ -74,7 +76,7 @@ class PatientRepository {
                 return result;
             });
         } catch (error) {
-            console.error('PatientRepository: getByInnovxcareId Error inserting patient into database:', error);
+            loggerService.error(`PatientRepository: getByInnovxcareId Error inserting patient into database: ${inspect(error)}`);
             throw error;
         }
     }
@@ -86,7 +88,7 @@ class PatientRepository {
      * @returns A promise that resolves to the patient record if found, or null if not found.
      */
     async getByExternalId(externalId: string): Promise<any> {
-        console.log('PatientRepository.getByExternalId called.');
+        loggerService.info('PatientRepository.getByExternalId called.');
         try {
             return await runWithRetry(async() => {
                 const db = await getDb();
@@ -95,7 +97,7 @@ class PatientRepository {
                 return row;
             });
         } catch (error) {
-            console.error('PatientRepository: getByExternalId error:', error);
+            loggerService.error(`PatientRepository: getByExternalId error: ${inspect(error)}`);
             throw error;
         }
     }
