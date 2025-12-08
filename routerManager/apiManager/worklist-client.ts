@@ -86,17 +86,17 @@ export class WorklistClient {
      * @param serviceRequest - The service request model containing serviceRequest details
      * @returns The API response data containing the created serviceRequest item
      */
-    static async createVisitExam(serviceRequest: ServiceRequestModel) {
-        console.log('WorklistClient: createVisitExam called.');
+    static async createPatientVisitStudy(serviceRequest: ServiceRequestModel) {
+        console.log('WorklistClient: createPatientVisitStudy called.');
         try {
             return await withRetry(async() => {
-                const response = await axiosInstance.post(`${API_BASE}/study/patient/exam`,
-                    { exam: { ...serviceRequest?.exam } }
+                const response = await axiosInstance.post(`${API_BASE}/study/patient/visit-study`,
+                    { ...serviceRequest }
                 );
                 return response.data;
-            }, 'createVisitExam');
+            }, 'createPatientVisitStudy');
         } catch (error) {
-            console.error('WorklistClient: createVisitExam, Failed to create visit exam: ', error);
+            console.error('WorklistClient: createPatientVisitStudy, Failed to create visit exam: ', error);
             throw error;
         }
     }
