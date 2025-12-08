@@ -248,7 +248,7 @@ function OnStableSeries(seriesId, tags)
   worklist.patientID = shared.PatientID or studyTags.PatientID or ""
   worklist.patientName = shared.PatientName or studyTags.PatientName or ""
   worklist.patientSex = shared.PatientSex or studyTags.PatientSex or ""
-  worklist.studyDate = studyTags.StudyDate or shared.StudyDate or nil
+  worklist.studyDate = shared.StudyDate or studyTags.StudyDate or nil
   worklist.studyNumber = studyTags.StudyID or shared.StudyID or ""
   worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
   worklist.modality = modality or ""
