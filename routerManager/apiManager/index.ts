@@ -9,6 +9,7 @@ import { OrthancClient } from './orthanc-client';
 import { PatientClient } from './patient-client';
 import { S3Client } from './s3-client';
 import { WorklistClient } from './worklist-client';
+import { ReportClient } from './report-client';
 
 export {
     AuthClient,
@@ -16,4 +17,5 @@ export {
     PatientClient,
     WorklistClient,
     OrthancClient,
+    ReportClient,
 };

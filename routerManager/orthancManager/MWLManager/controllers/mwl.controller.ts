@@ -18,7 +18,7 @@ import { getDump2dcmPath } from '../../initOrthanc';
 import { inspect } from 'util';
 
 const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
-const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, 'Worklists');
+const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER || 'Worklists');
 
 /**
  * Formats a DICOM tag string by adding parentheses and separating group and element.

@@ -7,9 +7,11 @@
 import PatientRepository from './patient-repository';
 import VisitRepository from './visit-repository';
 import WorklistRepository from './worklist-repository';
+import ReportIntervalRepository from './report-interval-repository';
 
 export {
     PatientRepository,
     VisitRepository,
     WorklistRepository,
+    ReportIntervalRepository,
 };

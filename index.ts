@@ -14,6 +14,7 @@ import { loggerService } from './routerManager/utilities';
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
+import { reportProcessingQueue } from './routerManager/reportsManager/queues/retrive-reports.queue';
 
 async function InitializingDB() {
     try {
@@ -23,6 +24,7 @@ async function InitializingDB() {
         // Restore and initialize queues
         await HL7MessageQueue.initialize();
         await OrthancStableSeriesQueue.initialize();
+        await reportProcessingQueue.initialize();
     } catch (error) {
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
     }

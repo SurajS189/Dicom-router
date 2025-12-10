@@ -174,6 +174,7 @@ export default {
         PORT: '3500',
         DEVICE: 'ORTHANC',
         TYPE: 'AUTO',
+        WORKLIST_FOLDER: 'Worklists',
         EXPORT_FOLDER: 'OrthancSeriesExports',
         STATUS: 'notStarted',
         STATUS_URL: 'http://localhost:8042',
@@ -183,6 +184,10 @@ export default {
         MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
         DATA_RETENTION_DAYS: 14,
+    },
+    REPORTS: {
+        REPORT_FETCH_INTERVAL_NAME: 'reports',
+        REPORTS_RETRIVE_PROCESS_INTERVAL_MS: 15000,
     },
     S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,
@@ -225,5 +230,56 @@ export default {
         RETRY_COUNT: 3,
         RETENTION_DAYS: 14,
         CONCURRENCY: 1,
+    },
+    CONFIGURATION_SERVICE: {
+        SOURCES: [
+            // HL7 Source Example
+            {
+                UNIQUE_SOURCE_ID: 'hl7_source_1',
+                TYPE: 'HL7',
+                IP: '127.0.0.1',
+                PORT: '1080',
+                SENDING_APPLICATION: 'APP_NAME',
+                FORWARD_IDS: ['destid-1', 'destid-2'],
+            },
+
+            // FHIR Source Example
+            {
+                UNIQUE_SOURCE_ID: 'fhir_source_1',
+                TYPE: 'FHIR',
+                API_URL: 'https://fhir-server-url',
+                META_SOURCE_DETAIL: 'source-meta',
+                FORWARD_IDS: ['destid-1', 'destid-2'],
+            },
+
+            // DICOM_NODE Source Example
+            {
+                UNIQUE_SOURCE_ID: 'pacs_source_1',
+                TYPE: 'DICOM_NODE',
+                IP: '192.168.1.10',
+                PORT: 104,
+                AE_TITLE: 'AETITLE',
+                FORWARD_IDS: ['destid-1', 'destid-2'],
+            },
+        ],
+        DESTINATIONS: [
+            {
+                DEST_ID: 'destid-1',
+                TYPE: 'HL7',
+                IP: '127.0.0.5',
+                PORT: 2575,
+            },
+            {
+                DEST_ID: 'destid-2',
+                TYPE: 'FHIR',
+                API_URL: 'https://fhir-dest-url',
+            },
+            {
+                DEST_ID: 'destid-3',
+                TYPE: 'DICOM_NODE',
+                IP: '192.168.1.20',
+                PORT: 104,
+            },
+        ],
     },
 };

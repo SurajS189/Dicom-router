@@ -9,6 +9,7 @@ import orthancImageHandlerRoutes from './ImageHandler/routes/index';
 import orthancMWLManagerRoutes from './MWLManager/routes/index';
 import './OrthancStarterStop/starterStoper';
 import './MWLManager/workers/retriveWorklistData.worker';
+import '../reportsManager/workers/retrive-reports.worker';
 import { ENVIRONMENT } from '../configurationManager';
 import { CONSTANT, loggerService } from '../utilities';
 
