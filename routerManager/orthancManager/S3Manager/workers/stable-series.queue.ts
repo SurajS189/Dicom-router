@@ -1,5 +1,5 @@
 /**
- * @file  [stableSeries.queue.ts]
+ * @file  [stable-series.queue.ts]
  * @description Orthanc message queue for queuing.
  * @author Quest-Global
  */

@@ -10,7 +10,7 @@ import CONSTANT from './constant';
 import loggerService from './logger';
 import { formatGenderForAPI, normalizeGender } from './normalize-gender';
 import { withRetry } from './retry-util';
-import safeStringify from './safe-stringfy';
+import safeStringify from './safe-stringify';
 import { convertKeysToCamelCase } from './to-camel-case';
 import { convertKeysToSnakeCase } from './to-snake-case';
 
