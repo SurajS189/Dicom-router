@@ -113,7 +113,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
       -- 2) PNGs only for Ultrasound (US)
       if isUltrasound and (not instanceIsSR) then
         if nframes > 1 then
-          for f = 1, nframes do
+          for f = 0, (nframes - 1) do
             local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
             if png ~= nil then
               local out = string.format("%s/%s_frame%04d.png", work, sop, f)
@@ -253,7 +253,7 @@ function OnStableSeries(seriesId, tags)
   worklist.patientName = shared.PatientName or studyTags.PatientName or ""
   worklist.patientSex = shared.PatientSex or studyTags.PatientSex or ""
   worklist.studyDate = shared.StudyDate or studyTags.StudyDate or nil
-  worklist.studyNumber = studyTags.StudyID or shared.StudyID or ""
+  worklist.studyNumber = shared.StudyID or studyTags.StudyID or ""
   worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
   worklist.modality = modality or ""
   worklist.anatomy = "" -- not typically present in tags; leave blank
