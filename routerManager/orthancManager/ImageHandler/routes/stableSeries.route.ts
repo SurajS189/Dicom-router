@@ -6,9 +6,9 @@
 
 import express, { Request, Response } from 'express';
 import { stableSeriesController } from '../controllers/index';
-import { stableSeriesData } from '../types/stableSeries.type';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { inspect } from 'util';
+import { OrthancPayload } from '../../../modelsManager';
 
 /**
  * POST /
@@ -24,8 +24,8 @@ import { inspect } from 'util';
 const getStableseries = express.Router();
 export default getStableseries
     .post('/', async(req: Request, res: Response) => {
-        const data: stableSeriesData = req.body;
-        loggerService.info(`data received: ${inspect(data)}`);
+        const data: OrthancPayload = req.body;
+        loggerService.info(`StableSeries.getStableseries data received:`);
         try {
             await stableSeriesController.stableSeriesReceiveData(data);
             res.status(CONSTANT.STATUS_CODE.ACCEPT).json({ message: 'Request accepted for processing' });

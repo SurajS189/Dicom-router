@@ -6,11 +6,10 @@
 
 import path from 'path';
 import fsPromises from 'fs/promises';
-import { stableSeriesData } from '../../orthancManager/ImageHandler/types/stableSeries.type';
 import retryS3UploadQueue from '../queue/retryS3Upload.queue';
 import { CONSTANT, loggerService } from '../../utilities';
 import { S3Client, WorklistClient } from '../../apiManager';
-import { UploadSeriesInfo } from '../../modelsManager';
+import { StableSeriesData, UploadSeriesInfo } from '../../modelsManager';
 import { inspect } from 'util';
 
 /**
@@ -37,16 +36,16 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
 /**
  * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
  *
- * @param {stableSeriesData} data - Object containing series information (`seriesId`, `exportFolder`, `seriesFolder`).
+ * @param {StableSeriesData} data - Object containing series information (`seriesId`, `exportFolder`, `seriesFolder`).
  * @param {number} retries - Number of retries remaining in case of upload failure.
  * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
  *
  */
-export async function imagePushHandler(data: stableSeriesData, retries: number): Promise<void> {
-    const { seriesId, studyId, exportFolder, seriesFolder, accessionNo } = data;
+export async function imagePushHandler(data: StableSeriesData, retries: number): Promise<void> {
+    const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
-    if (!seriesId || !studyId || !exportFolder || !accessionNo) {
-        throw new Error('Missing seriesId or studyId or exportFolder or accessionNo.');
+    if (!seriesId || !studyId || !exportFolder) {
+        throw new Error('Missing seriesId or studyId or exportFolder.');
     }
 
     const seriesFolderPath = seriesFolder;
@@ -90,7 +89,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
 
         const fileBuffer = await fsPromises.readFile(latestZipPath);
 
-        const uploadInfo = await S3Client.getUploadUrls(accessionNo, [seriesId]);
+        const uploadInfo = await S3Client.getUploadUrls(studyId, [seriesId]);
 
         const seriesEntry = uploadInfo.series.find((s: UploadSeriesInfo) => s.seriesId === seriesId);
         if (!seriesEntry || !seriesEntry.uploadUrl) {
@@ -102,7 +101,7 @@ export async function imagePushHandler(data: stableSeriesData, retries: number):
         if (!success) {
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
-        await WorklistClient.updateStatusById(accessionNo, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
+        await WorklistClient.updateStatusById(studyId, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
 
         // Delete entire folder including all ZIPs
         try {

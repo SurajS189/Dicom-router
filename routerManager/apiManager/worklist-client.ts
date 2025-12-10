@@ -93,11 +93,8 @@ export class WorklistClient {
             return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/patient/visit-study`,
                     { ...serviceRequest }
-                const response = await axiosInstance.post(`${API_BASE}/study/patient/visit-study`,
-                    { ...serviceRequest }
                 );
                 return response.data;
-            }, 'createPatientVisitStudy');
             }, 'createPatientVisitStudy');
         } catch (error) {
             loggerService.error(`WorklistClient: createPatientVisitStudy, Failed to create visit exam: ${inspect(error)}`);

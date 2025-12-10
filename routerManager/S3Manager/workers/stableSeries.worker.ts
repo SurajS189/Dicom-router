@@ -6,9 +6,10 @@
 
 import { inspect } from 'util';
 import { ENVIRONMENT } from '../../configurationManager';
-import { loggerService } from '../../utilities';
+import { CONSTANT, loggerService } from '../../utilities';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import stableSeriesQueue from '../queue/stableSeries.queue';
+import { WorklistClient } from '../../apiManager';
 
 // Parse retry count from environment/constant or default to 2
 const parsedRetries = ENVIRONMENT.S3_UPLOAD_RETRY_COUNT;
@@ -24,16 +25,44 @@ let isProcessing = false;
  */
 async function processStableSeriesQueue() {
     if (isProcessing) return;
-    const stableSeriesData = stableSeriesQueue.dequeue();
-    if (!stableSeriesData) return;
+    const payload = stableSeriesQueue.dequeue();
+    if (!payload) return;
     isProcessing = true;
 
+    const { stableSeries, worklist } = payload;
     try {
-        loggerService.info(`Processing seriesId: ${stableSeriesData?.seriesId}`);
-        await imagePushHandler(stableSeriesData, retryCount);
-        loggerService.info(`Processed seriesId ${stableSeriesData?.seriesId} successfully.`);
+        loggerService.info(`Processing seriesId: ${stableSeries?.seriesId}`);
+        let innovxcareId: string | undefined;
+        let response: any;
+        worklist.studyDate = worklist?.studyDate != null ? new Date(worklist?.studyDate) : null;
+        worklist.ascensionNumber = worklist?.ascensionNumber !== null ? String(worklist?.ascensionNumber) : undefined;
+        worklist.numberOfImages = worklist?.numberOfImages !== '' ? String(worklist?.numberOfImages) : undefined;
+        worklist.numberOfSeries = worklist?.numberOfSeries !== '' ? String(worklist?.numberOfSeries) : undefined;
+        worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
+        worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
+
+        const accession = (worklist?.ascensionNumber || '').toString();
+
+        if (accession.startsWith('SparkID_')) {
+            loggerService.info(`Accession '${accession}' recognized as Spark-origin. Skipping worklist creation.`);
+        } else {
+            // create worklist entry via API client
+            loggerService.info('Creating worklist entry via WorklistClient.create()');
+            response = await WorklistClient.create(worklist);
+            innovxcareId = response?.id;
+            if (innovxcareId && stableSeries) {
+                stableSeries.studyId = innovxcareId;
+                loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);
+            } else {
+                loggerService.warn('WorklistClient.create() returned no id. stableSeries.studyId not set.');
+            }
+        }
+        if(stableSeries){
+            await imagePushHandler(stableSeries, retryCount);
+        }
+        loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully.`);
     } catch (error) {
-        loggerService.error(`Failed processing seriesId ${stableSeriesData?.seriesId}: ${inspect(error)}`);
+        loggerService.error(`Failed processing seriesId ${stableSeries?.seriesId}: ${inspect(error)}`);
     } finally {
         isProcessing = false;
     }
