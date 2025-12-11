@@ -7,9 +7,8 @@
 import { Message } from 'node-hl7-client';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { PersistentQueue } from '../../../dbManager/utilities';
-import { SenderConfig } from '../../../modelsManager';
-import config from '../../../configurationManager/config.json';
 import { getProcessorByVersion } from '../utils/getProcessorByVersion';
+import { ENVIRONMENT } from '../../../configurationManager';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 
@@ -27,7 +26,6 @@ class HL7MessageQueue extends PersistentQueue<string> {
      * @returns A promise that resolves once the HL7 message has been fully processed.
      */
     async handle(rawMessage: string) {
-        const senderConfigs: SenderConfig[] = config as any;
 
         try {
             const parsedMessage = new Message({ text: rawMessage });
@@ -37,22 +35,27 @@ class HL7MessageQueue extends PersistentQueue<string> {
             const originalSendingApp: string = parsedMessage.get(HEADER.SENDING_APP)?.toString() ?? '';
             const originalSendingFac: string = parsedMessage.get(HEADER.SENDING_FACILITY)?.toString() ?? '';
 
-            const senderConfig = senderConfigs.find(
-                (cfg) =>
-                    cfg.sendingApplication === originalSendingApp &&
-                    cfg.sendingFacility === originalSendingFac
+            const configSvc = ENVIRONMENT.CONFIGURATION_SERVICE;
+            const hl7Sources = (configSvc?.SOURCES || []).filter(
+                (src: any) => src.TYPE === 'HL7'
+            );
+
+            const matchedSource = hl7Sources.find(
+                (src: any) =>
+                    src.SENDING_APPLICATION === originalSendingApp &&
+                    src.SENDING_FACILITY === originalSendingFac
             );
 
             loggerService.info('\nWorker: Processing HL7 message in queue.');
 
-            if (senderConfig) {
+            if (matchedSource) {
                 await hl7processor.processMessage(parsedMessage);
                 loggerService.info(
                     `Worker: Processed HL7 message (${originalSendingApp}/${originalSendingFac}) v${hl7Version}`
                 );
             } else {
                 loggerService.warn(
-                    `Worker: No matching sender config for ${originalSendingApp}/${originalSendingFac}`
+                    `Worker: No matching source found for hl7 in CONFIGURATION_SERVICE for ${originalSendingApp}/${originalSendingFac}`
                 );
             }
         } catch (error: any) {

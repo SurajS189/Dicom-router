@@ -27,4 +27,6 @@ export type WorklistModel = {
     isDeleted?: string,
     innovxcareId?: string;
     id?: string,
+    source?: string,
+    transferStatus?: string,
 }

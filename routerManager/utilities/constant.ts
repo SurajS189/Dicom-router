@@ -150,6 +150,7 @@ export default {
                 ANATOMY: 'OBR.31',
                 REPORTING_DOCTOR: 'OBR.32',
                 SCHEDULED_DATE: 'OBR.36',
+                SENDING_APP: 'MSH.3',
             },
         },
     },
@@ -239,7 +240,8 @@ export default {
                 TYPE: 'HL7',
                 IP: '127.0.0.1',
                 PORT: '1080',
-                SENDING_APPLICATION: 'APP_NAME',
+                SENDING_APPLICATION: 'SENDER_QUERY_APP',
+                SENDING_FACILITY: 'SENDER_QUERY_FACILITY',
                 FORWARD_IDS: ['destid-1', 'destid-2'],
             },
 

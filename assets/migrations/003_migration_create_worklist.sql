@@ -32,7 +32,9 @@ CREATE TABLE IF NOT EXISTS tb_worklist (
   visit_id                  TEXT,
   router_id                 TEXT,
   innovxcare_id             TEXT,
-  external_id               TEXT
+  external_id               TEXT,
+  source                    TEXT CHECK (length(source) <= 100),
+  transfer_status           TEXT CHECK (length(transfer_status) <= 100)
 );
 
 

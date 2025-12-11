@@ -23,8 +23,9 @@ class WorklistRepository {
                         id, study_date, modality, anatomy, study_description,
                         reporting_doctor, institution_name, patient_name, patient_id,
                         patient_sex, patient_age, study_number, study_uuid,
-                        pacs_sync_status, router_id, is_deleted, innovxcare_id, visit_id, external_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        pacs_sync_status, router_id, is_deleted, innovxcare_id, visit_id, external_id,
+                        source, transfer_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT DO NOTHING
                 `);
 
@@ -47,7 +48,9 @@ class WorklistRepository {
                     serviceRequest?.worklist?.isDeleted ? 1 : 0,
                     serviceRequest?.worklist?.innovxcareId,
                     serviceRequest?.visit?.id,
-                    serviceRequest?.worklist?.id
+                    serviceRequest?.worklist?.id,
+                    serviceRequest?.worklist?.source,
+                    serviceRequest?.worklist?.transferStatus
                 );
 
                 await stmt.finalize();
@@ -84,8 +87,10 @@ class WorklistRepository {
                         pacs_sync_status,
                         router_id,
                         is_deleted,
-                        innovxcare_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        innovxcare_id,
+                        source,
+                        transfer_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT DO NOTHING
                 `);
 
@@ -107,7 +112,9 @@ class WorklistRepository {
                         worklist?.pacsSyncStatus,
                         worklist?.routerId,
                         worklist?.isDeleted ? 1 : 0,
-                        worklist?.id
+                        worklist?.id,
+                        worklist?.source,
+                        worklist?.transferStatus
                     );
                 }
 

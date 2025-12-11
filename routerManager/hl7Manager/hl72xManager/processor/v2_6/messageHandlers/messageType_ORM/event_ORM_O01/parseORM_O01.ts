@@ -6,6 +6,7 @@
 
 import { ServiceRequestModel } from '../../../../../../../modelsManager';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../../utilities';
+import { findSourceAndDestinations } from '../../../../../../../utilities/find-source-destination';
 import { getHl7DateElement, getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
 
@@ -22,6 +23,8 @@ const VISIT = CONSTANT.HL7.V2_6.ADMIT_VISIT;
 export function parseORM_O01(message: Message): ServiceRequestModel {
     const visitId = getHl7Element(message, VISIT.ID);
     const patientId = getHl7Element(message, PATIENT.ID);
+    const result = findSourceAndDestinations('HL7', getHl7Element(message, ORDER.SENDING_APP) ?? '');
+    const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
 
     const patient = {
         id: patientId,
@@ -49,6 +52,7 @@ export function parseORM_O01(message: Message): ServiceRequestModel {
         anatomy: getHl7Element(message, ORDER.ANATOMY),
         referringPhysician: getHl7Element(message, ORDER.REFERRING_PHYSICIAN),
         reportingDoctor: getHl7Element(message, ORDER.REPORTING_DOCTOR),
+        source: receivingSource,
     };
     return {
         patient,
