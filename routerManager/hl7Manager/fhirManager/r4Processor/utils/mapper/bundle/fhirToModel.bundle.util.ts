@@ -7,6 +7,7 @@
 import { Bundle, Encounter, Patient, ServiceRequest } from 'fhir/r4';
 import { ServiceRequestModel } from '../../../../../../modelsManager';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../utilities';
+import { findSourceAndDestinations } from '../../../../../../utilities/find-source-destination';
 
 const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
 
@@ -36,6 +37,9 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
         ?.find((contact) => contact.relationship?.some((rel) => rel.coding?.some((coding) => coding.code == REGISTERATION.EMERGENCY_CONTACT_CODE)))
         ?.telecom?.find((t) => t.system === REGISTERATION.PHONE_SYSTEM)?.value;
 
+    const result = findSourceAndDestinations('FHIR', data?.meta?.source || '');
+    const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
+
     const model: ServiceRequestModel = {
         worklist: {
             patientID: patient?.identifier?.[0]?.value ?? serviceRequest?.subject?.identifier?.value ?? undefined,
@@ -45,6 +49,7 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
             anatomy: serviceRequest?.bodySite?.[0]?.coding?.[0]?.display ?? undefined,
             referringPhysician: serviceRequest?.requester?.display ?? undefined,
             reportingDoctor: serviceRequest?.performer?.[0]?.display ?? undefined,
+            source: receivingSource,
         },
     };
 

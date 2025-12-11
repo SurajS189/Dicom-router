@@ -250,7 +250,7 @@ export default {
                 UNIQUE_SOURCE_ID: 'fhir_source_1',
                 TYPE: 'FHIR',
                 API_URL: 'https://fhir-server-url',
-                META_SOURCE_DETAIL: 'source-meta',
+                META_SOURCE_DETAIL: 'fhir-source-meta-sample',
                 FORWARD_IDS: ['destid-1', 'destid-2'],
             },
 

@@ -6,6 +6,7 @@
 
 import { ServiceRequest } from 'fhir/r4';
 import { ServiceRequestModel } from '../../../../../../modelsManager';
+import { findSourceAndDestinations } from '../../../../../../utilities/find-source-destination';
 
 /**
  * This function is to parse the FHIR Json to model.
@@ -14,6 +15,10 @@ import { ServiceRequestModel } from '../../../../../../modelsManager';
  * @returns returns data in DB format.
  */
 export function fhirToModelServiceRequestCreation(data: ServiceRequest): ServiceRequestModel {
+
+    const result = findSourceAndDestinations('FHIR', data?.meta?.source || '');
+    const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
+
     const serviceRequest: ServiceRequestModel = {
         worklist: {
             patientID: data?.subject?.identifier?.value,
@@ -23,6 +28,7 @@ export function fhirToModelServiceRequestCreation(data: ServiceRequest): Service
             anatomy: data?.bodySite?.[0]?.coding?.[0]?.display,
             referringPhysician: data?.requester?.display,
             reportingDoctor: data?.performer?.[0]?.display,
+            source: receivingSource,
         },
     };
 
