@@ -62,6 +62,7 @@ export class PersistentQueue<T> {
      * into the local SQLite database for crash-recovery durability.
      */
     async enqueue(item: T, priority?: number) {
+        loggerService.info(`${this.queueName}: Enqueued.`);
         const id = crypto.randomUUID();
 
         // 1. Persist to DB
@@ -131,7 +132,7 @@ export class PersistentQueue<T> {
             await db.run(
                 `UPDATE tb_message_queue 
                 SET retry_count = retry_count + 1,
-                    last_error = ?
+                    error_message = ?
                 WHERE id = ?`,
                 [error, id],
             );

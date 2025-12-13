@@ -24,6 +24,7 @@ export default {
     DEFAULT_VISIT_STATUS: 'Registered',
     OK_STATUS: 'OK',
     UNKNOWN_ERROR: 'Unknown Error',
+    DEFAULT_PATIENT_NAME: 'ANONYMOUS',
     PACS_SYNC_STATUS: {
         SCHEDULED: 'SCHEDULED',
         STARTED: 'STARTED',
@@ -176,7 +177,7 @@ export default {
         WORKLIST_FOLDER_NAME: 'Worklists',
         EXPORT_FOLDER: 'OrthancSeriesExports',
         STATUS: 'notStarted',
-        STATUS_URL: 'http://localhost:8042',
+        STATUS_URL: 'http://127.0.0.1:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,

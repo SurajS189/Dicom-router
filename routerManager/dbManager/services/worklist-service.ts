@@ -10,7 +10,7 @@ import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } f
 import { PatientRepository, VisitRepository, WorklistRepository } from '../repository';
 
 class WorklistService {
-    async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<void> {
+    async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {
         loggerService.info('WorklistService.createAndStoreServiceRequest called.');
         let response;
         let patientPayload, visitPayload, localPatientId;

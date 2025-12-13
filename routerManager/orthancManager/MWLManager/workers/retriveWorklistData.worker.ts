@@ -99,5 +99,3 @@ export async function cleanupOldWorklistFiles() {
 // We are starting the process and is used in server.ts
 setInterval(retriveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS);
 
-// Schedule cleanup of old worklist files
-setInterval(cleanupOldWorklistFiles, ENVIRONMENT.MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS);
