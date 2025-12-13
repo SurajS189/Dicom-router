@@ -7,10 +7,10 @@
 import PQueue from 'p-queue';
 import { ENVIRONMENT } from '../../configurationManager';
 import { CONSTANT, loggerService, safeStringify } from '../../utilities';
-import { getDb } from './connection';
-import { runWithRetry } from './dbUtil';
 import crypto from 'crypto';
 import { PersistentQueueItem } from '../../modelsManager';
+import { getDb } from '../dbInfra/connection';
+import { runWithRetry } from './run-with-retry';
 
 export class PersistentQueue<T> {
     private queue: PQueue;

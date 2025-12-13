@@ -129,7 +129,7 @@ Update below values in ~/.spark-dicom-router/config.json for local development
   "SERVER_API_URL": "http://localhost:5005/local/dicom",
   "SERVER_API_USERNAME": "",
   "SERVER_API_PASSWORD": "",
-  "ORTHANC_STATUS_URL": "http://localhost:8042/system",
+  "ORTHANC_STATUS_URL": "http://localhost:8042",
   "ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN": "true",
   "ORTHANC_START_COMMAND_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command"
 }

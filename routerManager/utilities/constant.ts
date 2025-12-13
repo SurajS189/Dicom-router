@@ -176,12 +176,13 @@ export default {
         WORKLIST_FOLDER_NAME: 'Worklists',
         EXPORT_FOLDER: 'OrthancSeriesExports',
         STATUS: 'notStarted',
-        STATUS_URL: 'http://localhost:8042/system',
+        STATUS_URL: 'http://localhost:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,
         MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
+        DATA_RETENTION_DAYS: 14,
     },
     S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,
@@ -225,4 +226,8 @@ export default {
         RETENTION_DAYS: 14,
         CONCURRENCY: 1,
     },
+    TRASHER: {
+        TURN_ON_TRASHER: true,
+        SHEDULE_INTERVAL_MS: 86400000, // run every 24 hours
+    }
 };

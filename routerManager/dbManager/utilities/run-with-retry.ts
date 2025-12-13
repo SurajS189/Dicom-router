@@ -1,6 +1,6 @@
 /**
- * @file  [dbUtil.ts]
- * @description Utility functions in DB
+ * @file  [run-with-retry.ts]
+ * @description Utility functions run with retry for DB operations.
  * @author Quest-Global
  */
 

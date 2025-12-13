@@ -10,7 +10,9 @@ import os from 'os';
 import { CONSTANT } from '.';
 import { ENVIRONMENT } from '../configurationManager';
 
-const {CONFIGURATION} = CONSTANT;
+const { CONFIGURATION } = CONSTANT;
+const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
+const logDir = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
 
 /**
  * Logger class for handling console and file logging.
@@ -78,40 +80,40 @@ export class Logger {
      * Creates a daily log file and performs automatic cleanup of logs older than 7 days.
      */
     private fileTransportSetup(): void {
-        const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
-        const logDir = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
-        if (!fs.existsSync(logDir)) {
-            fs.mkdirSync(logDir, { recursive: true });
+        try {
+            if (!fs.existsSync(logDir)) {
+                fs.mkdirSync(logDir, { recursive: true });
+            }
+
+            const currentDate = new Date().toISOString().split('T')[0];
+            const logFilePath = path.join(logDir, `${currentDate}.log`);
+
+            this.transports.push(
+                new winston.transports.File({
+                    filename: logFilePath,
+                    level: this.level,
+                    handleExceptions: true,
+                    format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+                }),
+            );
+        } catch (err) {
+            console.error(`Failed to create log directory ${logDir}:`, err);
         }
-
-        const currentDate = new Date().toISOString().split('T')[0];
-        const logFilePath = path.join(logDir, `${currentDate}.log`);
-
-        this.transports.push(
-            new winston.transports.File({
-                filename: logFilePath,
-                level: this.level,
-                handleExceptions: true,
-                format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
-            }),
-        );
-
-        this.cleanupOldLogs(logDir);
     }
 
     /**
      * Removes log files older than 7 days from the given directory.
      *
-     * @param logDir - Directory path containing log files.
+     * @param logDirectroy - Directory path containing log files.
      */
-    private cleanupOldLogs(logDir: string): void {
-        const files = fs.readdirSync(logDir);
+    public cleanupOldLogs(logDirectroy: string = logDir): void {
+        const files = fs.readdirSync(logDirectroy);
         const now = Date.now();
         const maxFileAgeDays = ENVIRONMENT.LOG_MAX_FILE_AGE_DAYS ?? CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS;
         const maxFileAgeMs = maxFileAgeDays * 24 * 60 * 60 * 1000;
 
         files.forEach((file) => {
-            const filePath = path.join(logDir, file);
+            const filePath = path.join(logDirectroy, file);
             try {
                 const stats = fs.statSync(filePath);
                 if (now - stats.mtimeMs > maxFileAgeMs) {

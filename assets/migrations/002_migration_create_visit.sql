@@ -30,6 +30,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_visit_unique_external_id
 ON tb_visit(external_id)
 WHERE external_id IS NOT NULL;
 
+CREATE INDEX IF NOT EXISTS idx_tb_visit_created_at ON tb_visit(created_at);
+
 -- Trigger to auto-update `updated_at` on row update
 DROP TRIGGER IF EXISTS trg_tb_visit_touch_updated_at;
 CREATE TRIGGER trg_tb_visit_touch_updated_at

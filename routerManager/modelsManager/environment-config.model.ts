@@ -12,6 +12,7 @@ export type EnvironmentConfig = {
   ORTHANC_STATUS_URL?: string;
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: string;
   ORTHANC_START_COMMAND_PATH?: string;
+  ORTHANC_DATA_RETENTION_DAYS?: number;
   ENVIRONMENT_RESOURCE_PATH?: string;
   ENVIRONMENT_LABEL?: string;
   ENVIRONMENT_CHANNEL?: string;
@@ -36,4 +37,6 @@ export type EnvironmentConfig = {
   QUEUE_RETRY_COUNT?: number;
   QUEUE_RETENTION_DAYS?: number;
   QUEUE_CONCURRENCY?: number;
+  TURN_ON_TRASHER?: boolean;
+  TRASHER_SHEDULE_INTERVAL_MS: number;
 }

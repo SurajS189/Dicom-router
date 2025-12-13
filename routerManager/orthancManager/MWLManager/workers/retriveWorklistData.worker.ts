@@ -40,7 +40,11 @@ async function retriveWorklistData() {
     }
 }
 
-async function cleanupOldWorklistFiles() {
+/**
+ * Deletes old MWL (Modality Worklist) files from the worklist directory
+ * based on the configured age threshold.
+ */
+export async function cleanupOldWorklistFiles() {
     try {
         const now = Date.now();
 
