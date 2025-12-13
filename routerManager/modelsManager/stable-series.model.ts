@@ -13,4 +13,5 @@ export type StableSeriesData = {
     seriesFolder: string;
     exportFolder: string;
     retries?: number; // for queues to retry upload
+    priority?: number;
 };
