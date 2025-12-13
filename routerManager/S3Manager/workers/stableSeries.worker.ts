@@ -44,7 +44,15 @@ async function processStableSeriesQueue() {
         const accession = (worklist?.ascensionNumber || '').toString();
 
         if (accession.startsWith('SparkID_')) {
+            let data = accession.split('_');
+            if (data.length >= 2) {
+                innovxcareId = data[1];
+            }
+            if (innovxcareId && stableSeries) {
+                stableSeries.studyId = innovxcareId;
+            }
             loggerService.info(`Accession '${accession}' recognized as Spark-origin. Skipping worklist creation.`);
+            loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);
         } else {
             // create worklist entry via API client
             loggerService.info('Creating worklist entry via WorklistClient.create()');
