@@ -173,12 +173,15 @@ export default {
         PORT: '3500',
         DEVICE: 'ORTHANC',
         TYPE: 'AUTO',
+        WORKLIST_FOLDER_NAME: 'Worklists',
         EXPORT_FOLDER: 'OrthancSeriesExports',
         STATUS: 'notStarted',
         STATUS_URL: 'http://localhost:8042/system',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,
+        MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
+        MWL_FILE_AGE_THRESHOLD_DAYS: 14,
     },
     S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,

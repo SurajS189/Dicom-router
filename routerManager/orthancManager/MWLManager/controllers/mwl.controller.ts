@@ -10,6 +10,7 @@ import { execSaveFile } from '../utils/execSaveFile.util';
 import { ENVIRONMENT } from '../../../configurationManager';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 import * as fsp from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { WorklistClient } from '../../../apiManager';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { WorklistService } from '../../../dbManager/services';
@@ -17,8 +18,7 @@ import { getDump2dcmPath } from '../../initOrthanc';
 import { inspect } from 'util';
 
 const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
-const WORKLIST_FOLDER_PATH  = path.join(getOrthancDir, 'Worklists');
-
+const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER_NAME || 'Worklists');
 
 /**
  * Formats a DICOM tag string by adding parentheses and separating group and element.
@@ -45,11 +45,7 @@ function formatValue(vr: VR, value?: any[]): string | null {
                 return person;
             } else if (typeof person === 'object' && person !== null) {
                 const pn = person as DicomPersonName;
-                const parts = [
-                    pn.Alphabetic ?? '',
-                    pn.Ideographic ?? '',
-                    pn.Phonetic ?? ''
-                ].filter(Boolean);
+                const parts = [pn.Alphabetic ?? '', pn.Ideographic ?? '', pn.Phonetic ?? ''].filter(Boolean);
                 return parts.join('=');
             } else {
                 return '(no value available)';
@@ -80,7 +76,7 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
 
     for (const tag in dataset) {
         const element = dataset[tag];
-        const {vr} = element;
+        const { vr } = element;
         const value = element.Value;
         const tagLine = formatTag(tag);
 
@@ -91,7 +87,7 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
             sequenceItems.forEach((item) => {
                 if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
                     const dicomItem = item as DicomSequenceItem;
-                    lines.push(`${indent(1)  }(fffe,e000)`);
+                    lines.push(`${indent(1)}(fffe,e000)`);
                     for (const innerTag in dicomItem) {
                         const innerElement = dicomItem[innerTag];
                         const innerVR = innerElement.vr;
@@ -100,16 +96,16 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
                         const formatted = formatValue(innerVR, innerValue);
 
                         if (formatted === null) {
-                            lines.push(`${indent(2)  }${innerTagLine} ${innerVR} (no value available)`);
+                            lines.push(`${indent(2)}${innerTagLine} ${innerVR} (no value available)`);
                         } else {
-                            lines.push(`${indent(2)  }${innerTagLine} ${innerVR} ${formatted}`);
+                            lines.push(`${indent(2)}${innerTagLine} ${innerVR} ${formatted}`);
                         }
                     }
-                    lines.push(`${indent(1)  }(fffe,e00d)`);
+                    lines.push(`${indent(1)}(fffe,e00d)`);
                 } else {
                     // Optional: handle invalid or unexpected sequence item types
-                    lines.push(`${indent(1)  }(fffe,e000)`);
-                    lines.push(`${indent(1)  }(fffe,e00d)`);
+                    lines.push(`${indent(1)}(fffe,e000)`);
+                    lines.push(`${indent(1)}(fffe,e00d)`);
                 }
             });
             lines.push(`(fffe,e0dd)`);
@@ -135,17 +131,14 @@ export async function convertJsonToTxt(dataset: DicomJsonDataset): Promise<strin
  * @param {string} [folderPath] - Optional output folder path; defaults to configured path.
  * @returns {Promise<void>}
  */
-export async function convertAndSaveDicomToTxt(
-    dataset: DicomJsonDataset,
-    filename: string,
-    folderPath: string = WORKLIST_FOLDER_PATH
-): Promise<void> {
+export async function convertAndSaveDicomToTxt(dataset: DicomJsonDataset, filename: string, folderPath: string = WORKLIST_FOLDER_PATH): Promise<void> {
     const lines = await convertJsonToTxt(dataset);
     const content = lines.join('\n');
 
     const timestamp = Date.now().toString();
 
-    const fileNameToSave = filename || timestamp;
+    const fileNameToSave = `${filename}_${timestamp}`;
+
     const fullPath = path.join(folderPath, `${fileNameToSave}.txt`);
 
     await fsp.mkdir(folderPath, { recursive: true });
@@ -153,11 +146,11 @@ export async function convertAndSaveDicomToTxt(
         await fsp.writeFile(fullPath, content, 'utf-8');
         await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
         loggerService.info(`File saved to: ${fullPath}`);
-        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.STARTED, 'Created Successfully' );
+        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.STARTED, 'Created Successfully');
         await WorklistClient.updateStatusById(filename, CONSTANT.PACS_SYNC_STATUS.STARTED);
     } catch (error) {
         loggerService.error(`Error writing file via execSaveFile: ${inspect(error)}`);
-        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.SCHEDULED, 'Error writing file via execSaveFile:' );
+        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.SCHEDULED, 'Error writing file via execSaveFile:');
         throw error;
     }
 }
@@ -193,4 +186,73 @@ export async function convertJsonToDicomJson(jsonData: any, name: string): Promi
     const dicomJson = mapJsonToDicomJson(jsonData);
     const resp = await convertAndSaveDicomToTxt(dicomJson, name);
     return resp;
+}
+
+/**
+ * Deletes worklist files (.wl and .txt) that match the given filename prefix.
+ *
+ * @param {string} fileName - The prefix of the files to delete.
+ * @returns {Promise<void>}
+ */
+export async function deleteCompletedWorklists(fileName: string): Promise<void> {
+    try {
+        // Check if directory exists
+        try {
+            await fsp.access(WORKLIST_FOLDER_PATH, constants.F_OK);
+        } catch {
+            // No directory, nothing to delete
+            return;
+        }
+
+        const files = await fsp.readdir(WORKLIST_FOLDER_PATH);
+
+        for (const file of files) {
+            const isMatch = file.startsWith(fileName) && (file.endsWith('.wl') || file.endsWith('.txt'));
+
+            if (isMatch) {
+                const fullPath = path.join(WORKLIST_FOLDER_PATH, file);
+
+                try {
+                    await safeUnlink(fullPath);
+                    loggerService.info(`Deleted file: ${file}`);
+                } catch (err) {
+                    loggerService.error(`Failed to delete file ${file}: ${err}`);
+                }
+            }
+        }
+    } catch (error) {
+        loggerService.error(`Error in deleteCompletedWorklists: ${error}`);
+    }
+}
+
+
+/**
+ * Safely deletes a file with retry + exponential backoff.
+ * This helps on Windows where files may remain locked briefly.
+ *
+ * @param filePath - Absolute path to the file to delete.
+ * @param retries - Number of retry attempts.
+ * @param delayMs - Initial delay in milliseconds.
+ */
+async function safeUnlink(filePath: string, retries = 5, delayMs = 100): Promise<void> {
+    for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+            await fsp.unlink(filePath);
+            return;
+        } catch (err: any) {
+            if (attempt === retries) throw err;
+
+            // Common Windows locked file error codes: EPERM, EBUSY, ENFILE, EMFILE
+            const lockErrors = ['EPERM', 'EBUSY', 'ENFILE', 'EMFILE'];
+
+            if (!lockErrors.includes(err.code)) {
+                // Not a lock issue → rethrow immediately
+                throw err;
+            }
+
+            // Wait before retrying
+            await new Promise((res) => setTimeout(res, delayMs));
+            delayMs *= 2; // Exponential backoff
+        }
+    }
 }
