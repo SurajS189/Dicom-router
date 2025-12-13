@@ -48,7 +48,15 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             let innovxcareId: string | undefined;
 
             if (accession.startsWith('SparkID_')) {
-                loggerService.info(`Accession '${accession}' is Spark-origin. Skipping worklist creation.`);
+                let data = accession.split('_');
+                if (data.length >= 2) {
+                    innovxcareId = data[1];
+                }
+                if (innovxcareId && stableSeries) {
+                    stableSeries.studyId = innovxcareId;
+                }
+                loggerService.info(`Accession '${accession}' recognized as Spark-origin. Skipping worklist creation.`);
+                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);
             } else {
                 loggerService.info('Creating worklist entry via WorklistClient.create()');
                 const response = await WorklistClient.create(worklist);
