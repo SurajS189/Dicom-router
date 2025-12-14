@@ -87,13 +87,15 @@ export class Logger {
 
             const currentDate = new Date().toISOString().split('T')[0];
             const logFilePath = path.join(logDir, `${currentDate}.log`);
-
+            const timestampFormat = winston.format.timestamp({
+                format: CONFIGURATION.LOG_TIME_FORMAT,
+              });
             this.transports.push(
                 new winston.transports.File({
                     filename: logFilePath,
                     level: this.level,
                     handleExceptions: true,
-                    format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+                    format: winston.format.combine(timestampFormat, winston.format.json()),
                 }),
             );
         } catch (err) {
