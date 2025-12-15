@@ -158,6 +158,7 @@ export default {
         PORT: '3000',
         VISIT_RESOURCE_TYPE: 'Encounter',
         SERVICE_REQUEST_RESOURCE_TYPE: 'ServiceRequest',
+        DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport',
         BUNDLE_RESOURCE_TYPE: 'Bundle',
         STATUS: 'active',
         PATIENT_REGISTERATION: {
@@ -242,7 +243,7 @@ export default {
                 PORT: '1080',
                 SENDING_APPLICATION: 'SENDER_QUERY_APP',
                 SENDING_FACILITY: 'SENDER_QUERY_FACILITY',
-                FORWARD_IDS: ['destid-1', 'destid-2'],
+                FORWARD_IDS: ['destid-1'],
             },
 
             // FHIR Source Example
@@ -251,7 +252,7 @@ export default {
                 TYPE: 'FHIR',
                 API_URL: 'https://fhir-server-url',
                 META_SOURCE_DETAIL: 'fhir-source-meta-sample',
-                FORWARD_IDS: ['destid-1', 'destid-2'],
+                FORWARD_IDS: ['destid-2'],
             },
 
             // DICOM_NODE Source Example
@@ -261,7 +262,7 @@ export default {
                 IP: '192.168.1.10',
                 PORT: 104,
                 AE_TITLE: 'AETITLE',
-                FORWARD_IDS: ['destid-1', 'destid-2'],
+                FORWARD_IDS: ['destid-3'],
             },
         ],
         DESTINATIONS: [

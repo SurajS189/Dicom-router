@@ -6,7 +6,7 @@
 
 import { inspect } from 'util';
 import { ReportClient } from '../../apiManager';
-import { convertKeysToSnakeCase, loggerService } from '../../utilities';
+import { loggerService } from '../../utilities';
 import { ReportIntervalRepository } from '../repository';
 import { reportProcessingQueue } from '../../reportsManager/queues/retrive-reports.queue';
 import { ENVIRONMENT } from '../../configurationManager';
@@ -39,43 +39,30 @@ class ReportService {
 
             // Fetch reports using fromDate/toDate
             const response = await ReportClient.getReports(fromDate, toDate);
-            // const convertedReports: ReportsResponsePayload = Array.isArray(response?.data) ? convertKeysToSnakeCase(response.data) : [];
+            // const convertedReports: ReportsResponsePayload = Array.isArray(response?.data) ? response.data : [];
 
             const convertedReports: ReportsResponsePayload = [
                 {
                     id: 'rep-001',
                     studyNumber: 'ST-20250101-123',
                     studyUUID: 'c1a4fcb5-8e1f-4c0f-9bb0-2a4f778d1f23',
-                    source: 'Hospital PACS',
+                    source: 'hl7_source_1',
                     modality: 'MRI',
-                    transferStatus: 'COMPLETED',
-                    attachments: [
-                        {
-                            fileName: 'report.pdf',
-                            url: 'https://example.com/report-001.pdf',
-                        },
-                        {
-                            fileName: 'images.zip',
-                            url: 'https://example.com/report-001-images.zip',
-                        },
-                    ],
-                },
-                {
-                    id: 'rep-002',
-                    studyNumber: 'ST-20250102-456',
-                    studyUUID: '5f8b02e4-e7dc-40b6-a22f-f29c9a7b7d22',
-                    source: 'Cloud Gateway',
-                    modality: 'US',
                     transferStatus: 'PENDING',
                     attachments: [
                         {
-                            fileName: 'notes.txt',
-                            url: 'https://example.com/report-002-notes.txt',
+                            fileName: '175625835/files/doc_downloads/test.pdf',
+                            url: 'https://s29.q4cdn.com/175625835/files/doc_downloads/test.pdf',
+                        },
+                        {
+                            fileName: 'page1.html',
+                            url: 'https://example.htmlsave.net/page1.html',
                         },
                     ],
                 },
             ];
 
+            loggerService.warn(`ReportService: Fetched ${convertedReports.length} reports from ${fromDate} to ${toDate}.`);
             // enqueue each report
             if (Array.isArray(convertedReports) && convertedReports.length > 0) {
                 for (const report of convertedReports) {

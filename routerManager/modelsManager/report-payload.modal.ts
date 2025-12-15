@@ -21,3 +21,12 @@ export type ReportResponseItem = {
 
 export type ReportsResponsePayload = ReportResponseItem[];
 
+export type DownloadUrlResponseItem = {
+  location?: string;
+  downloadUrl?: string | null;
+  error?: string;
+};
+
+export type DownloadUrlResponse = DownloadUrlResponseItem[];
+
+

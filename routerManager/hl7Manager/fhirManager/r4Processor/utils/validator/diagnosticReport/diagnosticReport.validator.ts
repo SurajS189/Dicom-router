@@ -1,0 +1,44 @@
+/**
+ * @file  diagnosticReport.validator.ts
+ * @description To validate the fhir json for Diagnostic Report resource.
+ * @author Quest-Global
+ */
+
+import { CONSTANT } from '../../../../../../utilities';
+import { makeAjv } from '../../ajv.setup';
+import fhirSchema from '../../../../fhirschemas/fhir-r4.schema.json';
+
+
+const jsonValidator = makeAjv();
+jsonValidator.addSchema(fhirSchema as any, 'fhir.schema.json');
+
+const rawValidator = jsonValidator.getSchema('fhir.schema.json#/definitions/DiagnosticReport');
+if (!rawValidator) {
+    throw new Error('Could not load Diagnostic Report validator from schema.');
+}
+const validateDiagnosticReport = rawValidator;
+
+/**
+ * To validate the fhir json for Diagnostic Report resource.
+ * @param {any} diagnosticReport - Diagnostic Report resource in FHIR format.
+ * @return - returns true or false and message according to the DB format.
+ */
+export function validateDiagnosticReportResource(diagnosticReport: any): {
+  isValid: boolean;
+  message: string;
+} {
+    if (diagnosticReport?.resourceType !== CONSTANT.FHIR.DIAGNOSTIC_REPORT_RESOURCE_TYPE) {
+        return {
+            isValid: false,
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.DIAGNOSTIC_REPORT_RESOURCE_TYPE}.`
+        };
+    }
+
+    const isValid = validateDiagnosticReport(diagnosticReport);
+    return {
+        isValid: Boolean(isValid),
+        message: isValid
+            ? 'Diagnostic Report resource is valid.'
+            : 'Diagnostic Report resource is invalid.',
+    };
+}

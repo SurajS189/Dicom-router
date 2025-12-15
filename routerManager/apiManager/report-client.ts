@@ -32,4 +32,24 @@ export class ReportClient {
             throw error;
         }
     }
+
+    /**
+     * Fetch signed download URLs for the given S3 locations.
+     *
+     * @param {string[]} locations - Array of S3 object keys/paths.
+     * @returns {Promise<any>} A promise resolving to the signed URLs result.
+     */
+    static async getDownloadUrls(locations: string[]) {
+        loggerService.info('ReportClient: getDownloadUrls called.');
+
+        try {
+            return await withRetry(async() => {
+                const response = await axiosInstance.post(`${API_BASE}/study/download-urls`, { locations });
+                return response.data;
+            }, 'getDownloadUrls');
+        } catch (error) {
+            loggerService.error(`ReportClient: getDownloadUrls, Failed to get download URLs: ${inspect(error)}`);
+            throw error;
+        }
+    }
 }
