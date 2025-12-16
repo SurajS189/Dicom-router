@@ -10,7 +10,7 @@ import os from 'os';
 import { CONSTANT } from '.';
 import { ENVIRONMENT } from '../configurationManager';
 
-const {CONFIGURATION} = CONSTANT;
+const { CONFIGURATION } = CONSTANT;
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const logDir = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
 
@@ -80,22 +80,27 @@ export class Logger {
      * Creates a daily log file and performs automatic cleanup of logs older than 7 days.
      */
     private fileTransportSetup(): void {
-        
-        if (!fs.existsSync(logDir)) {
-            fs.mkdirSync(logDir, { recursive: true });
+        try {
+            if (!fs.existsSync(logDir)) {
+                fs.mkdirSync(logDir, { recursive: true });
+            }
+
+            const currentDate = new Date().toISOString().split('T')[0];
+            const logFilePath = path.join(logDir, `${currentDate}.log`);
+            const timestampFormat = winston.format.timestamp({
+                format: CONFIGURATION.LOG_TIME_FORMAT,
+            });
+            this.transports.push(
+                new winston.transports.File({
+                    filename: logFilePath,
+                    level: this.level,
+                    handleExceptions: true,
+                    format: winston.format.combine(timestampFormat, winston.format.json()),
+                }),
+            );
+        } catch (err) {
+            console.error(`Failed to create log directory ${logDir}:`, err);
         }
-
-        const currentDate = new Date().toISOString().split('T')[0];
-        const logFilePath = path.join(logDir, `${currentDate}.log`);
-
-        this.transports.push(
-            new winston.transports.File({
-                filename: logFilePath,
-                level: this.level,
-                handleExceptions: true,
-                format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
-            }),
-        );
     }
 
     /**

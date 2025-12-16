@@ -1,32 +1,30 @@
 -- OnStableSeriesExport.lua  (Windows + Linux compatible)
-
+ 
 -- ===== OS utilities =====
 local IS_WINDOWS = (package.config:sub(1,1) == "\\")
 local SEP = IS_WINDOWS and "\\" or "/"
-
--- Replace your current `join` with this:
+ 
 local function join(...)
   local parts = {...}
   if #parts == 0 then return "" end
-
+ 
   -- Keep the first part's leading separators (absolute paths) intact
   local first = tostring(parts[1] or "")
   -- Always strip trailing separators from the first part
   first = first:gsub(SEP.."+$", "")
   parts[1] = first
-
+ 
   -- For subsequent parts: strip both leading and trailing separators
   for i = 2, #parts do
     local p = tostring(parts[i] or "")
     p = p:gsub("^"..SEP.."+", ""):gsub(SEP.."+$", "")
     parts[i] = p
   end
-
+ 
   -- Join with the platform separator
   return table.concat(parts, SEP)
 end
-
-
+ 
 -- Simple command quoting for cmd/bash
 local function q(s)
   s = tostring(s or "")
@@ -39,14 +37,14 @@ local function q(s)
     return "'" .. s:gsub("'", [['"'"']]) .. "'"
   end
 end
-
+ 
 -- PowerShell-safe string literal with double quotes escaped
 local function q_ps(s)
   s = tostring(s or "")
   s = s:gsub('"', '\\"')
   return '"' .. s .. '"'
 end
-
+ 
 local function mkdir_p(path)
   if IS_WINDOWS then
     -- Windows mkdir creates intermediate dirs by default
@@ -55,7 +53,7 @@ local function mkdir_p(path)
     return os.execute("mkdir -p " .. q(path))
   end
 end
-
+ 
 local function remove_tree(path)
   if IS_WINDOWS then
     return os.execute("rmdir /S /Q " .. q(path))
@@ -63,7 +61,7 @@ local function remove_tree(path)
     return os.execute("rm -rf " .. q(path))
   end
 end
-
+ 
 local function zip_dir_contents(srcDir, outZip)
   if IS_WINDOWS then
     -- tar.exe with -a (creates .zip)
@@ -76,13 +74,33 @@ local function zip_dir_contents(srcDir, outZip)
     return os.execute(zipCmd)
   end
 end
--- ===== end OS utilities =====
 
+local function zip_single_file(baseDir, filename, outZip)
+  if IS_WINDOWS then
+    -- tar.exe needs to run from the base directory
+    local cmd = 'tar -a -c -f '
+      .. q(outZip)
+      .. ' -C '
+      .. q(baseDir)
+      .. ' '
+      .. q(filename)
+    return os.execute(cmd)
+  else
+    local cmd = 'cd '
+      .. q(baseDir)
+      .. ' && zip -q -D -X '
+      .. q(outZip)
+      .. ' '
+      .. q(filename)
+    return os.execute(cmd)
+  end
+end
+-- ===== end OS utilities =====
 
 -- To get the export path and webhookurl from Orthanc config file
 local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
 local exportFolder = luaConfig["OrthancSeriesExportFolder"]
-local WEBHOOK_URL  = luaConfig["RouterStableSeriesURL"]
+local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
 
 if exportFolder ~= nil then
   mkdir_p(exportFolder)
@@ -94,29 +112,16 @@ end
 -- Generic notifier using HttpPost for external URLs
 local function notifyWebhook(eventName, payloadTable)
   local jsonPayload = DumpJson(payloadTable)
-  local maxRetries = 3
-  local delaySec = 2
-
-  for attempt = 1, maxRetries do
-    local ok, err = HttpPost(
-      WEBHOOK_URL,
-      jsonPayload,
-      { ["Content-Type"] = "application/json" }
-    )
-
-    if ok then
-      print(eventName .. ": Notification sent successfully (attempt " .. attempt .. ").")
-      return true
-    else
-      print(eventName .. ": Failed to send notification (attempt " .. attempt .. "): " .. tostring(err))
-      if attempt < maxRetries then
-        print("Retrying in " .. delaySec .. " second(s)...")
-        Sleep(delaySec * 1000)  -- Sleep expects milliseconds in Orthanc Lua
-      end
-    end
+  local ok, err = HttpPost(
+    WEBHOOK_URL,
+    jsonPayload,
+    { ["Content-Type"] = "application/json" }
+  )
+  if ok then
+    print(eventName .. ": Notification sent successfully.")
+  else
+    print(eventName .. ": Failed to send notification: " .. tostring(err))
   end
-  print(eventName .. ": All retries failed. Giving up.")
-  return false
 end
 
 -- Get current timestamp
@@ -124,10 +129,121 @@ local function GetTimestamp()
   return os.date("%Y%m%d_%H%M%S")
 end
 
+----------------------------------------------------------------
+-- Helper: detect Structured Report instances
+-- Recognizes Series/Instance Modality == "SR" and SOP Class UIDs
+-- in the 1.2.840.10008.5.1.4.1.1.88.* SR family.
+----------------------------------------------------------------
+local function isStructuredReport(itags)
+  if not itags then return false end
+  local modality = tostring(itags.Modality or ""):upper()
+  if modality == "SR" then
+    return true
+  end
+  local sopClass = tostring(itags.SOPClassUID or "")
+  -- Match the SR SOP Class UID family prefix: 1.2.840.10008.5.1.4.1.1.88
+  if sopClass:match("^1%.2%.840%.10008%.5%.1%.4%.1%.1%.88") then
+    return true
+  end
+  return false
+end
+
+-- Create a quick ZIP containing a single DICOM instance (SR case)
+local function CreateSingleSRZip(instanceId, exportFolder, timestamp)
+  local tags = ParseJson(RestApiGet('/instances/' .. instanceId .. '/tags?simplify'))
+  local sop = tags.SOPInstanceUID or instanceId
+  local seriesUID = tags.SeriesInstanceUID or "UNKNOWN_SERIES"
+  local studyUID = tags.StudyInstanceUID or "UNKNOWN_STUDY"
+
+  local seriesFolder = join(exportFolder, seriesUID)
+  mkdir_p(seriesFolder)
+
+  -- prefix SR_ to the exported file name
+  local filename = "SR_" .. sop .. ".dcm"
+  local dcmPath = join(seriesFolder, filename)
+
+  local dcmBytes = RestApiGet('/instances/' .. instanceId .. '/file')
+
+  local fh = assert(io.open(dcmPath, "wb"))
+  fh:write(dcmBytes)
+  fh:close()
+
+  local zipPath = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
+
+  local ok = zip_single_file(seriesFolder, filename, zipPath)
+  
+  if not ok then
+    print("[ZIP] ERROR: Failed to zip file: " .. filename)
+    return nil
+  end
+
+  return zipPath, studyUID, seriesUID
+end
+
 -- Triggered when a new DICOM instance is stored
 function OnStoredInstance(instanceId, tags, metadata, origin)
   local iid = tostring(instanceId or "<nil>")
   print("OnStoredInstance triggered for InstanceID: " .. iid)
+
+  -- Load full tags to detect SR
+  local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
+  if not itags then return end
+
+  if isStructuredReport(itags) then
+    print("SR instance detected. Immediate export trigger.")
+
+    local timestamp = GetTimestamp()
+
+    -- Create SR-only ZIP
+    local zipPath, studyUID, seriesUID =
+      CreateSingleSRZip(iid, exportFolder, timestamp)
+
+    if not zipPath then return end
+
+    local seriesFolder = join(exportFolder, seriesUID)
+
+    print("SR Export ZIP created: " .. tostring(zipPath))
+
+    -- Build webhook payload
+    local payload = {
+      event = "OnStableSeries",
+      stableSeries = {
+        seriesId = seriesUID,
+        studyId = studyUID,
+        timestamp = timestamp,
+        zipPath = zipPath,
+        seriesFolder = seriesFolder,
+        exportFolder = exportFolder,
+        modality = "SR",
+        retries = 0,
+        priority = 2,
+      },
+      worklist = {
+        patientID = itags.PatientID or "",
+        patientName = itags.PatientName or "",
+        patientSex = itags.PatientSex or "",
+        studyDate = itags.StudyDate or "",
+        studyNumber = itags.StudyID or "",
+        studyDescription = itags.StudyDescription or "",
+        modality = "SR",
+        anatomy = "",
+        referringPhysician = itags.ReferringPhysicianName or "",
+        reportingDoctor = "",
+        patientAge = itags.PatientAge or "",
+        studyUUID = studyUID or "",
+        numberOfSeries = "",
+        numberOfImages = "1",
+        ascensionNumber = itags.AccessionNumber or "",
+        institutionName = itags.InstitutionName or "",
+        institutionAddress = "",
+      }
+    }
+
+    -- Send notification
+    notifyWebhook("OnStableSeries", payload)
+
+    return  -- Important: DO NOT continue to normal processing
+  end
 end
 
 ----------------------------------------------------------------
@@ -157,6 +273,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
   end
 
   local totalPngs, totalDcMs = 0, 0
+  local priority = 0
 
   for _, item in ipairs(instances) do
     local iid = toInstanceId(item)
@@ -168,46 +285,44 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
       local sop   = itags.SOPInstanceUID or iid
       local nframes = tonumber(itags.NumberOfFrames or "1") or 1
 
-      -- 1) Always write the original DICOM
-      local dcmBytes = RestApiGet('/instances/' .. iid .. '/file')
-      do
-        local out = join(work, sop .. ".dcm")
-        local fh, err = io.open(out, "wb")
-        if not fh then
-          print("Failed to write file: " .. out .. " - " .. tostring(err))
-        else
+      local instanceIsSR = isStructuredReport(itags)
+      if instanceIsSR then
+        print("[FLAT-ZIP] Skipping SR instance (exported separately)")
+      else
+        -- 1) Always write the original DICOM
+        local dcmBytes = RestApiGet('/instances/' .. iid .. '/file')
+        do
+          local out = join(work, sop .. ".dcm")
+          local fh = assert(io.open(out, "wb"))
           fh:write(dcmBytes)
           fh:close()
+          totalDcMs = totalDcMs + 1
         end
-        totalDcMs = totalDcMs + 1
-      end
 
-      -- 2) PNGs only for Ultrasound (US)
-      if isUltrasound then
-        if nframes > 1 then
-          for f = 1, nframes do
-            local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
-            local out = join(work, string.format("%s_frame%04d.png", sop, f))
-            local fh, err = io.open(out, "wb")
-            if not fh then
-              print("Failed to write file: " .. out .. " - " .. tostring(err))
-            else
+        -- 2) PNGs only for Ultrasound (US)
+        if isUltrasound and (not instanceIsSR) then
+          priority = 1
+          if nframes > 1 then
+            for f = 0, nframes - 1 do
+              local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
+              if png ~= nil then
+                local out = join(work, string.format("%s_frame%04d.png", sop, f))
+                local fh = assert(io.open(out, "wb"))
+                fh:write(png)
+                fh:close()
+                totalPngs = totalPngs + 1
+              end
+            end
+          else
+            local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
+            if png ~= nil then
+              local out = join(work, sop .. ".png")
+              local fh = assert(io.open(out, "wb"))
               fh:write(png)
               fh:close()
+              totalPngs = totalPngs + 1
             end
-            totalPngs = totalPngs + 1
           end
-        else
-          local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
-          local out = join(work, sop .. ".png")
-          local fh, err = io.open(out, "wb")
-          if not fh then
-            print("Failed to write file: " .. out .. " - " .. tostring(err))
-          else
-            fh:write(png)
-            fh:close()
-          end
-          totalPngs = totalPngs + 1
         end
       end
     end
@@ -238,7 +353,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
 
   print(("Created FLAT ZIP with %d DICOM(s) and %d PNG(s): %s")
         :format(totalDcMs, totalPngs, flatZip))
-  return flatZip, totalDcMs, totalPngs
+  return flatZip, totalDcMs, totalPngs, priority
 end
 
 
@@ -269,6 +384,27 @@ function OnStableSeries(seriesId, tags)
     end
   end
 
+  -- Detect if the entire series is SR only
+  local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify')) or {}
+  local allSR = true
+
+  for _, item in ipairs(instances) do
+    local iid = (type(item) == "string") and item
+                or (type(item) == "table" and (item.ID or item.Id or item.id))
+    if iid then
+      local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
+      if not isStructuredReport(itags) then
+        allSR = false
+        break
+      end
+    end
+  end
+
+  if allSR then
+    print("OnStableSeries: Pure SR-only series detected → skipping (already exported in OnStoredInstance).")
+    return
+  end
+
   print(('Stable series=%s  Accession=%s  StudyUID=%s  Modality=%s  US=%s')
         :format(seriesUID, accession, studyUID, tostring(modality), tostring(isUltrasound)))
 
@@ -277,7 +413,8 @@ function OnStableSeries(seriesId, tags)
   mkdir_p(seriesFolder)
 
   -- Make one flat ZIP containing DICOMs always, PNGs only for US
-  local flatZipPath, dcmCount, pngCount =
+  -- priority: 2 = SR, 1 = US with PNGs, 0 = others
+  local flatZipPath, dcmCount, pngCount, priority =
     CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
 
   if flatZipPath == nil then
@@ -287,18 +424,19 @@ function OnStableSeries(seriesId, tags)
 
   print("Exported mixed archive to: " .. flatZipPath)
 
-  -- Build stableSeries part (matching stableSeriesData)
+  -- Notify
   local stableSeriesPart = {
     event = "OnStableSeries",
     seriesId = seriesUID,
     studyId  = studyUID,
     timestamp = timestamp,
-    filePath = flatZipPath,
+    zipPath = flatZipPath,
     seriesFolder = seriesFolder,
     exportFolder = exportFolder,
     accessionNo = accession,
     modality = modality,
-    retries = 0
+    retries = 0,
+    priority = priority,
   }
 
   -- Build worklist part (attempt to populate sensible fields from study/series tags)
@@ -307,7 +445,8 @@ function OnStableSeries(seriesId, tags)
   -- Try study-level tags for extra info
   local studyTags = {}
   if studyUID and studyUID ~= "" then
-    local ok, sTags = pcall(function() return ParseJson(RestApiGet('/studies/' .. studyUID .. '/tags?simplify')) end)
+    print(studyUID .. ": StudyUID.")
+    local ok, sTags = pcall(function() return ParseJson(RestApiGet('/studies/' .. studyUID .. '/tags', { simplify = 'true' })) end)
     if ok and type(sTags) == "table" then
       studyTags = sTags
     end
@@ -316,7 +455,7 @@ function OnStableSeries(seriesId, tags)
   -- numberOfSeries: count series in the study (best effort)
   local numberOfSeries = ""
   if studyUID and studyUID ~= "" then
-    local ok, sSeries = pcall(function() return ParseJson(RestApiGet('/studies/' .. studyUID .. '/series?simplify')) end)
+    local ok, sSeries = pcall(function() return ParseJson(RestApiGet('/studies/' .. studyUID .. '/series', { simplify = 'true' })) end)
     if ok and type(sSeries) == "table" then
       numberOfSeries = tostring(#sSeries)
     end
@@ -332,14 +471,14 @@ function OnStableSeries(seriesId, tags)
   worklist.patientID = shared.PatientID or studyTags.PatientID or ""
   worklist.patientName = shared.PatientName or studyTags.PatientName or ""
   worklist.patientSex = shared.PatientSex or studyTags.PatientSex or ""
-  worklist.studyDate = studyTags.StudyDate or shared.StudyDate or nil
-  worklist.studyNumber = studyTags.StudyID or shared.StudyID or ""
+  worklist.studyDate = shared.StudyDate or studyTags.StudyDate or nil
+  worklist.studyNumber = shared.StudyID or studyTags.StudyID or ""
   worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
   worklist.modality = modality or ""
   worklist.anatomy = "" -- not typically present in tags; leave blank
-  worklist.referringPhysician = studyTags.ReferringPhysicianName or shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""
+  worklist.referringPhysician = shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""
   worklist.reportingDoctor = "" -- not available; leave blank
-  worklist.patientAge = studyTags.PatientAge or shared.PatientAge or ""
+  worklist.patientAge = shared.PatientAge or studyTags.PatientAge or ""
   worklist.studyUUID = studyUID or ""
   worklist.numberOfSeries = numberOfSeries
   worklist.numberOfImages = numberOfImages

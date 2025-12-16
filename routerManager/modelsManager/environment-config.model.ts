@@ -23,7 +23,7 @@ export type EnvironmentConfig = {
     SERVER_API_PASSWORD?: string;
     S3_UPLOAD_RETRY_COUNT?: number;
     TOKEN_RETRY_COUNT?: string;
-    WORKLIST_FOLDER?: string;
+    WORKLIST_FOLDER_NAME?: string;
     ORTHANC_START_STOP_PROCESS_INTERVAL_MS?: number;
     MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS?: number;
     REPORT_FETCH_INTERVAL_NAME?: string;
@@ -43,4 +43,5 @@ export type EnvironmentConfig = {
     QUEUE_CONCURRENCY?: number;
     TURN_ON_TRASHER?: boolean;
     CONFIGURATION_SERVICE?: CONFIGURATION_SERVICE;
+    TRASHER_SHEDULE_INTERVAL_MS?: number;
 };

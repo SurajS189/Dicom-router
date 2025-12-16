@@ -24,7 +24,7 @@ export default {
     DEFAULT_VISIT_STATUS: 'Registered',
     OK_STATUS: 'OK',
     UNKNOWN_ERROR: 'Unknown Error',
-    TURN_ON_TRASHER: true,
+    DEFAULT_PATIENT_NAME: 'ANONYMOUS',
     PACS_SYNC_STATUS: {
         SCHEDULED: 'SCHEDULED',
         STARTED: 'STARTED',
@@ -176,10 +176,10 @@ export default {
         PORT: '3500',
         DEVICE: 'ORTHANC',
         TYPE: 'AUTO',
-        WORKLIST_FOLDER: 'Worklists',
+        WORKLIST_FOLDER_NAME: 'Worklists',
         EXPORT_FOLDER: 'OrthancSeriesExports',
         STATUS: 'notStarted',
-        STATUS_URL: 'http://localhost:8042',
+        STATUS_URL: 'http://127.0.0.1:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,
@@ -238,6 +238,10 @@ export default {
         RETRY_COUNT: 3,
         RETENTION_DAYS: 14,
         CONCURRENCY: 1,
+    },
+    TRASHER: {
+        TURN_ON_TRASHER: true,
+        SHEDULE_INTERVAL_MS: 86400000, // run every 24 hours
     },
     CONFIGURATION_SERVICE: {
         SOURCES: [

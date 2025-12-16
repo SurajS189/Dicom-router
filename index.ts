@@ -25,6 +25,7 @@ async function InitializingDB() {
         await HL7MessageQueue.initialize();
         await OrthancStableSeriesQueue.initialize();
         await reportProcessingQueue.initialize();
+        startTrasherSystem();
     } catch (error) {
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
     }

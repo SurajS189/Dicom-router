@@ -18,7 +18,7 @@ import { getDump2dcmPath } from '../../initOrthanc';
 import { inspect } from 'util';
 
 const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
-const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER || 'Worklists');
+const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER_NAME || 'Worklists');
 
 /**
  * Formats a DICOM tag string by adding parentheses and separating group and element.
@@ -213,7 +213,7 @@ export async function deleteCompletedWorklists(fileName: string): Promise<void> 
                 const fullPath = path.join(WORKLIST_FOLDER_PATH, file);
 
                 try {
-                    await fsp.unlink(fullPath);
+                    await safeUnlink(fullPath);
                     loggerService.info(`Deleted file: ${file}`);
                 } catch (err) {
                     loggerService.error(`Failed to delete file ${file}: ${err}`);
@@ -222,5 +222,37 @@ export async function deleteCompletedWorklists(fileName: string): Promise<void> 
         }
     } catch (error) {
         loggerService.error(`Error in deleteCompletedWorklists: ${error}`);
+    }
+}
+
+
+/**
+ * Safely deletes a file with retry + exponential backoff.
+ * This helps on Windows where files may remain locked briefly.
+ *
+ * @param filePath - Absolute path to the file to delete.
+ * @param retries - Number of retry attempts.
+ * @param delayMs - Initial delay in milliseconds.
+ */
+async function safeUnlink(filePath: string, retries = 5, delayMs = 100): Promise<void> {
+    for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+            await fsp.unlink(filePath);
+            return;
+        } catch (err: any) {
+            if (attempt === retries) throw err;
+
+            // Common Windows locked file error codes: EPERM, EBUSY, ENFILE, EMFILE
+            const lockErrors = ['EPERM', 'EBUSY', 'ENFILE', 'EMFILE'];
+
+            if (!lockErrors.includes(err.code)) {
+                // Not a lock issue → rethrow immediately
+                throw err;
+            }
+
+            // Wait before retrying
+            await new Promise((res) => setTimeout(res, delayMs));
+            delayMs *= 2; // Exponential backoff
+        }
     }
 }

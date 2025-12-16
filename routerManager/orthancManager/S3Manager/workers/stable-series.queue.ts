@@ -1,15 +1,46 @@
 /**
- * @file  [stableSeries.queue.ts]
+ * @file  [stable-series.queue.ts]
  * @description Orthanc message queue for queuing.
  * @author Quest-Global
  */
 
-import { OrthancPayload } from '../../../modelsManager';
+import { OrthancPayload, ServiceRequestModel } from '../../../modelsManager';
 import { PersistentQueue } from '../../../dbManager/utilities';
 import { CONSTANT, loggerService } from '../../../utilities';
-import { WorklistClient } from '../../../apiManager';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import { inspect } from 'util';
+import { WorklistService } from '../../../dbManager/services';
+
+/**
+ * Maps incoming order/worklist data into a ServiceRequestModel
+ */
+export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
+    const patient = {
+        id: worklist?.patientID ? String(worklist?.patientID) : undefined,
+        name: worklist?.patientName ? String(worklist?.patientName) : CONSTANT.DEFAULT_PATIENT_NAME,
+        gender: worklist?.patientSex ? String(worklist?.patientSex) : undefined,
+        age: worklist?.patientAge ? String(worklist?.patientAge) : undefined,
+    };
+    const visit = {
+        id: worklist?.patientID ? String(worklist?.patientID) : undefined,
+        visitStatus: CONSTANT.DEFAULT_VISIT_STATUS,
+    };
+
+    worklist.studyDate = worklist?.studyDate ? new Date(worklist?.studyDate) : null;
+    worklist.ascensionNumber = worklist?.ascensionNumber ? String(worklist?.ascensionNumber) : undefined;
+    worklist.numberOfImages = worklist?.numberOfImages ? String(worklist?.numberOfImages) : undefined;
+    worklist.numberOfSeries = worklist?.numberOfSeries ? String(worklist?.numberOfSeries) : undefined;
+    worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
+    worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
+
+    const fullPayload: ServiceRequestModel = {
+        patient,
+        visit,
+        worklist,
+    };
+
+    return fullPayload;
+}
 
 export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayload> {
     constructor() {
@@ -30,29 +61,27 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
 
         try {
             // Normalize worklist
-            worklist.studyDate = worklist?.studyDate != null ? new Date(worklist?.studyDate) : null;
-
-            worklist.ascensionNumber = worklist?.ascensionNumber != null ? String(worklist?.ascensionNumber) : undefined;
-
-            worklist.numberOfImages = worklist?.numberOfImages !== '' ? String(worklist?.numberOfImages) : undefined;
-
-            worklist.numberOfSeries = worklist?.numberOfSeries !== '' ? String(worklist?.numberOfSeries) : undefined;
-
-            worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
-
-            worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
-
+            const worklistData = mapToServiceRequestModel(worklist);
             const accession = String(worklist?.ascensionNumber || '');
 
             // Create Worklist entry if needed
             let innovxcareId: string | undefined;
 
             if (accession.startsWith('SparkID_')) {
-                loggerService.info(`Accession '${accession}' is Spark-origin. Skipping worklist creation.`);
+                const data = accession.split('_');
+                if (data.length >= 2) {
+                    innovxcareId = data[1];
+                }
+                if (innovxcareId && stableSeries) {
+                    stableSeries.studyId = innovxcareId;
+                }
+                loggerService.info(`Accession '${accession}' recognized as Spark-origin. Skipping worklist creation.`);
+                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);
             } else {
                 loggerService.info('Creating worklist entry via WorklistClient.create()');
-                const response = await WorklistClient.create(worklist);
-                innovxcareId = response?.id;
+                const response = await WorklistService.createAndStoreServiceRequest(worklistData);
+                const { study } = response?.data || {};
+                innovxcareId = study?.id;
 
                 if (innovxcareId && stableSeries) {
                     stableSeries.studyId = innovxcareId;

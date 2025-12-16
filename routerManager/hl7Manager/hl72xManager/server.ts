@@ -53,6 +53,7 @@ export async function startHL7Server(): Promise<void> {
         process.on('SIGINT', async() => {
             loggerService.info('SIGINT received, closing HL7 server...');
             await inboundListener.close();
+            await HL7MessageQueue.drainAndShutdown();
             process.exit(CONSTANT.HL7.EXIT_CODE);
         });
         process.on('uncaughtException', (error) => {

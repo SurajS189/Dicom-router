@@ -13,6 +13,7 @@ import { OrthancClient } from '../../apiManager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { initOrthanc } from '../initOrthanc';
 import { inspect } from 'util';
+import { OrthancStableSeriesQueue } from '../S3Manager/workers/stable-series.queue';
 
 const defaultOrthancPath = path.join(os.homedir(), '.spark-dicom-router', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
 const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath;
@@ -145,6 +146,7 @@ shutdownSignals.forEach((signal: string) => {
         const shutdownOrthanc = ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?.toLowerCase() === 'true' ? true : false;
         if (shutdownOrthanc) {
             await gracefulShutdownOrthanc(signal);
+            await OrthancStableSeriesQueue.drainAndShutdown();
         }
     });
 });

@@ -14,7 +14,7 @@ import * as fsp from 'node:fs/promises';
 import { constants } from 'node:fs';
 
 const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
-const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER || 'Worklists');
+const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER_NAME || 'Worklists');
 
 // Threshold is got from environment or defaults to two weeks.
 const MWL_FILE_AGE_THRESHOLD_DAYS = ENVIRONMENT.MWL_FILE_AGE_THRESHOLD_DAYS ?? 14;
@@ -57,6 +57,7 @@ export async function cleanupOldWorklistFiles() {
         }
 
         const files = await fsp.readdir(WORKLIST_FOLDER_PATH);
+        const deletionTasks = [];
 
         for (const file of files) {
             const fullPath = path.join(WORKLIST_FOLDER_PATH, file);
@@ -75,8 +76,19 @@ export async function cleanupOldWorklistFiles() {
 
             const ageInDays = (now - timestamp) / (1000 * 60 * 60 * 24);
             if (ageInDays > MWL_FILE_AGE_THRESHOLD_DAYS) {
-                await fsp.unlink(fullPath);
-                loggerService.info(`Deleted old worklist file: ${file}`);
+                deletionTasks.push(
+                    fsp.unlink(fullPath)
+                        .then(() => {
+                            loggerService.info(`Deleted old worklist file: ${file}`);
+                        })
+                );
+            }
+        }
+
+        const results = await Promise.allSettled(deletionTasks);
+        for (const result of results) {
+            if (result.status === 'rejected') {
+                loggerService.error(`File deletion failed: ${inspect(result.reason)}`);
             }
         }
     } catch (error) {
@@ -86,3 +98,4 @@ export async function cleanupOldWorklistFiles() {
 
 // We are starting the process and is used in server.ts
 setInterval(retriveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS);
+

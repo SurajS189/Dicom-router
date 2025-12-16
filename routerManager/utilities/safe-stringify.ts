@@ -1,5 +1,5 @@
 /**
- * @file  safe-stringfy.ts
+ * @file  safe-stringify.ts
  * @description Safely converts a JavaScript object into a JSON string
  * @author Quest-Global
  */

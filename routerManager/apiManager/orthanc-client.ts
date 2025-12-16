@@ -73,7 +73,7 @@ export class OrthancClient {
      * @param {string} studyId - The Orthanc study identifier to delete.
      * @returns {Promise<void>}=
      */
-    static async deleteStudies(studyId: any) {
+    static async deleteStudy(studyId: any) {
         try {
             await axios.delete(`${orthancStatusURL}/studies/${studyId}`);
         } catch (error) {

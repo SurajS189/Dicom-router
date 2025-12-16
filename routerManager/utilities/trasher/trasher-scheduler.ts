@@ -56,11 +56,19 @@ export class TrasherScheduler {
     start() {
         for (const job of this.jobs) {
             // Run immediately
-            trasherQueue.add(() => job.run());
+            trasherQueue
+                .add(() => job.run())
+                .catch((err) => {
+                    console.error(`Immediate run failed for job ${job.name}:`, err);
+                });
 
             // Schedule future runs
             setInterval(() => {
-                trasherQueue.add(() => job.run());
+                trasherQueue
+                    .add(() => job.run())
+                    .catch((err) => {
+                        console.error(`Scheduled run failed for job ${job.name}:`, err);
+                    });
             }, job.schedule);
         }
     }
