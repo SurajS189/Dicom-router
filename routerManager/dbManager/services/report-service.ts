@@ -5,12 +5,13 @@
  */
 
 import { inspect } from 'util';
-import { ReportClient } from '../../apiManager';
-import { loggerService } from '../../utilities';
+import { ReportClient, WorklistClient } from '../../apiManager';
+import { CONSTANT, loggerService } from '../../utilities';
 import { ReportIntervalRepository } from '../repository';
 import { reportProcessingQueue } from '../../reportsManager/queues/retrive-reports.queue';
 import { ENVIRONMENT } from '../../configurationManager';
 import { ReportsResponsePayload } from '../../modelsManager/report-payload.modal';
+import { WorklistModel } from '../../modelsManager';
 
 class ReportService {
     async fetchReports(): Promise<void> {
@@ -43,7 +44,7 @@ class ReportService {
 
             const convertedReports: ReportsResponsePayload = [
                 {
-                    id: 'rep-001',
+                    id: '00038aff-a95a-4dde-8eb2-ed184304711b',
                     studyNumber: 'ST-20250101-123',
                     studyUUID: 'c1a4fcb5-8e1f-4c0f-9bb0-2a4f778d1f23',
                     source: 'hl7_source_1',
@@ -67,6 +68,13 @@ class ReportService {
 
                     await reportProcessingQueue.enqueue(report, priority);
                     loggerService.info(`Queued ${report.id} for processing with priority ${priority}.`);
+
+                    const worklistUpdatePayload: WorklistModel = {
+                        id: `${report.id}`,
+                        transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.PENDING,
+                    };
+
+                    await WorklistClient.updateWorklistById(worklistUpdatePayload);
 
                 }
                 loggerService.info(`Queued ${convertedReports.length} reports for processing.`);

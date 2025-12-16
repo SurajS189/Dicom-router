@@ -81,6 +81,28 @@ export class WorklistClient {
     }
 
     /**
+     * Update a worklist item by its ID using the provided worklist data.
+     * Sends a POST request to the API and retries on failure using `withRetry`.
+     *
+     * @param payload - The worklist model containing updated worklist details
+     * @returns The API response data confirming the update
+     */
+    static async updateWorklistById(payload: WorklistModel) {
+        loggerService.info('WorklistClient: updateWorklistById called.');
+        try {
+            const { id, ...rest } = payload;
+            const requestBody = { worklistId: id, ...rest };
+            return await withRetry(async() => {
+                const response = await axiosInstance.post(`${API_BASE}/study/update-worklist`, requestBody);
+                return response.data;
+            }, 'updateWorklistById');
+        } catch (error) {
+            loggerService.error(`WorklistClient: updateWorklistById, Failed to update worklist by id: ${inspect(error)}`);
+            throw error;
+        }
+    }
+
+    /**
      * Create a new serviceRequest item using the provided service request data.
      * Sends a POST request to the API and retries on failure using `withRetry`.
      *

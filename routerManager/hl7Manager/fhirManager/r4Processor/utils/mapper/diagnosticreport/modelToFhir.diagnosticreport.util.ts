@@ -46,7 +46,7 @@ export function modelToFhirGetDiagnosticReport(data: DiagnosticReportModel): Dia
 /**
  * Builds a DiagnosticReport FHIR R4 resource.
  */
-export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: Array<{ contentType: string; title: string; base64data: string }>) {
+export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: Array<{ contentType: string; title: string; base64data: string }>): DiagnosticReport {
     return {
         resourceType: 'DiagnosticReport',
         id: modal.id,
@@ -61,13 +61,27 @@ export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: 
                 ],
             },
         ],
-        code: {
-            text: `Study ${modal.studyNumber || ''}`,
-        },
+        contained: [
+            {
+                resourceType: 'Patient',
+                id: 'patient-1',
+            },
+        ],
+
         subject: {
-            // You may link to a Patient resource if you have one
-            reference: `Patient/${modal.studyUUID || 'Unknown'}`,
+            reference: '#patient-1',
         },
+        code: {
+            coding: [
+                {
+                    system: 'http://loinc.org',
+                    code: '18748-4',
+                    display: 'Radiology Diagnostic study note',
+                },
+            ],
+            text: modal.studyDescription || 'Radiology Report',
+        },
+
         effectiveDateTime: new Date().toISOString(),
         issued: new Date().toISOString(),
         presentedForm: presentedForm.map((item) => ({

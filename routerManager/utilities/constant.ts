@@ -190,6 +190,12 @@ export default {
     REPORTS: {
         REPORT_FETCH_INTERVAL_NAME: 'reports',
         REPORTS_RETRIVE_PROCESS_INTERVAL_MS: 15000,
+        TRANSFER_STATUS: {
+            PENDING: 'PENDING',
+            TRANSFERED: 'TRANSFERED',
+            FAILED: 'FAILED',
+            NA: 'N/A',
+        },
     },
     S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,
@@ -243,7 +249,7 @@ export default {
                 PORT: '1080',
                 SENDING_APPLICATION: 'SENDER_QUERY_APP',
                 SENDING_FACILITY: 'SENDER_QUERY_FACILITY',
-                FORWARD_IDS: ['destid-1'],
+                FORWARD_IDS: ['destid-1', 'destid-2'],
             },
 
             // FHIR Source Example
@@ -275,7 +281,7 @@ export default {
             {
                 DEST_ID: 'destid-2',
                 TYPE: 'FHIR',
-                API_URL: 'https://fhir-dest-url',
+                API_URL: 'https://example.com/fhir-api-url-to-receive-reports',
             },
             {
                 DEST_ID: 'destid-3',

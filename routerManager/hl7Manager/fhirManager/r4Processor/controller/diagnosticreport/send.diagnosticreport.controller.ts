@@ -5,13 +5,14 @@ import { convertAttachmentsToBase64 } from '../../../../../utilities/base64-conv
 import { buildDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
 import { validateDiagnosticReportResource } from '../../utils/validator/diagnosticReport/diagnosticReport.validator';
 import { ReportClient } from '../../../../../apiManager';
+import { DiagnosticReport } from 'fhir/r4';
 
 /**
  * Receives reports modal and send the diagnostic report.
  *
  * @param {object} modal - ReportResponseItem.
  */
-export async function sendDiagnosticReport(modal: ReportResponseItem) {
+export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<DiagnosticReport | null> {
     try {
         loggerService.info('FHIR R4: sendDiagnosticReport called.');
         if (!modal) {

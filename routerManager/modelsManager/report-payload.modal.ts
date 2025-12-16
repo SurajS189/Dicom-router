@@ -13,6 +13,8 @@ export type ReportAttachment = {
 
 export type ReportResponseItem = {
   id?: string;
+  patientId?: string;
+  studyDescription?: string;
   studyNumber?: string;
   studyUUID?: string;
   source?: string;

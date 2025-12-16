@@ -8,7 +8,7 @@ export type WorklistModel = {
     patientID?: string,
     patientName?: string,
     patientSex?: string,
-    studyDate: Date | null,
+    studyDate?: Date | null,
     studyNumber?: string,
     studyDescription?: string,
     modality?: string,

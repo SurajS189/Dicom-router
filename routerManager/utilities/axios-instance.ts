@@ -49,4 +49,6 @@ const axiosInstance: AxiosInstance = axios.create(axiosOptions);
 
 attachAuthInterceptor(axiosInstance);
 
+export const axiosInstanceWithoutAuth: AxiosInstance = axios.create(axiosOptions);
+
 export default axiosInstance;

@@ -7,6 +7,8 @@
 import { inspect } from 'util';
 import { ENVIRONMENT } from '../configurationManager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
+import { DiagnosticReport } from 'fhir/r4';
+import { axiosInstanceWithoutAuth } from '../utilities/axios-instance';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -49,6 +51,19 @@ export class ReportClient {
             }, 'getDownloadUrls');
         } catch (error) {
             loggerService.error(`ReportClient: getDownloadUrls, Failed to get download URLs: ${inspect(error)}`);
+            throw error;
+        }
+    }
+
+    static async sendReportToFHIRApi(apiurl: string, payload: DiagnosticReport) {
+        loggerService.info('ReportClient: sendReportToFHIRApi called.');
+        try {
+            return await withRetry(async() => {
+                const response = await axiosInstanceWithoutAuth.post(`${apiurl}`, { payload });
+                return response.data;
+            }, 'sendReportToFHIRApi');
+        } catch (error) {
+            loggerService.error(`ReportClient: sendReportToFHIRApi, Failed to send report to FHIR API: ${inspect(error)}`);
             throw error;
         }
     }
