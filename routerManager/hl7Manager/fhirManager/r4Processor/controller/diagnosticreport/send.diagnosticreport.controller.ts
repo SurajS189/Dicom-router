@@ -1,28 +1,31 @@
 import { DownloadUrlResponse, ReportResponseItem } from '../../../../../modelsManager/report-payload.modal';
-import { CONSTANT, loggerService } from '../../../../../utilities';
+import { loggerService } from '../../../../../utilities';
 import { inspect } from 'util';
 import { convertAttachmentsToBase64 } from '../../../../../utilities/base64-convert';
 import { buildDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
 import { validateDiagnosticReportResource } from '../../utils/validator/diagnosticReport/diagnosticReport.validator';
 import { ReportClient } from '../../../../../apiManager';
 
-const { STATUS_CODE } = CONSTANT;
 /**
  * Receives reports modal and send the diagnostic report.
  *
  * @param {object} modal - ReportResponseItem.
  */
 export async function sendDiagnosticReport(modal: ReportResponseItem) {
-
     try {
         loggerService.info('FHIR R4: sendDiagnosticReport called.');
         if (!modal) {
-            throw new Error('Report payload is empty');
+            loggerService.error('FHIR R4: sendDiagnosticReport - Empty report payload received.');
+            return null;
         }
 
-        const locations = (modal.attachments ?? [])
-            .map(a => a.fileName)
-            .filter(Boolean) as string[];
+        /** Collect all locations (pdf + html txt) */
+        const locations: string[] = [];
+
+        modal.attachments?.forEach((a) => {
+            if (a.fileName) locations.push(a.fileName);
+            if (a.htmlLocation) locations.push(a.htmlLocation);
+        });
 
         const signedUrlMap: DownloadUrlResponse = await ReportClient.getDownloadUrls(locations);
 
@@ -30,24 +33,43 @@ export async function sendDiagnosticReport(modal: ReportResponseItem) {
 
         // Convert attachments
         let presentedForm: any[] = [];
+
         if (modal.attachments?.length) {
-            presentedForm = await Promise.all(
-                modal.attachments.map(async(a) => {
-                    if (!a.fileName) return null;
+            const results = await Promise.all(
+                modal.attachments.flatMap(async(a) => {
+                    const forms: any[] = [];
 
-                    // Find presigned url for this filename
-                    const match = signedUrlMap.find(
-                        x => x.location === a.fileName
-                    );
+                    /** PDF */
+                    if (a.fileName) {
+                        const pdfMatch = signedUrlMap.find((x) => x.location === a.fileName);
 
-                    if (!match?.downloadUrl) {
-                        loggerService.error(`Missing presigned URL for ${a.fileName}`);
-                        return null;
+                        if (pdfMatch?.downloadUrl) {
+                            try {
+                                forms.push(await convertAttachmentsToBase64(a.fileName, pdfMatch.downloadUrl));
+                            } catch (error) {
+                                loggerService.error(`Failed to download PDF ${a.fileName}: ${inspect(error)}`);
+                            }
+                        }
                     }
 
-                    return convertAttachmentsToBase64(a.fileName, match.downloadUrl);
-                })
-            ).then(results => results.filter(Boolean));
+                    /** HTML stored as TXT */
+                    if (a.htmlLocation) {
+                        const htmlMatch = signedUrlMap.find((x) => x.location === a.htmlLocation);
+
+                        if (htmlMatch?.downloadUrl) {
+                            try {
+                                forms.push(await convertAttachmentsToBase64(a.htmlLocation, htmlMatch.downloadUrl));
+                            } catch (error) {
+                                loggerService.error(`Failed to download HTML ${a.htmlLocation}: ${inspect(error)}`);
+                            }
+                        }
+                    }
+
+                    return forms;
+                }),
+            );
+
+            presentedForm = results.flat();
         }
 
         // Build the FHIR DiagnosticReport resource
@@ -56,16 +78,14 @@ export async function sendDiagnosticReport(modal: ReportResponseItem) {
         const validationResult = validateDiagnosticReportResource(diagnosticReport);
         if (!validationResult.isValid) {
             loggerService.error(`FHIR DiagnosticReport validation failed: ${inspect(validationResult.message)}`);
-            return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
+            return null;
         }
 
-        // loggerService.warn(`FHIR R4: DiagnosticReport ready to send: ${inspect(diagnosticReport)}`);
+        loggerService.warn(`FHIR R4: DiagnosticReport ready to send: ${inspect(diagnosticReport)}`);
 
         return diagnosticReport;
-
     } catch (error) {
         loggerService.error(`FHIR R4: sendDiagnosticReport error: ${inspect(error)}`);
-        throw error;
+        return null;
     }
-
 }

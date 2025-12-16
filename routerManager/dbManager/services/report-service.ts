@@ -51,12 +51,8 @@ class ReportService {
                     transferStatus: 'PENDING',
                     attachments: [
                         {
-                            fileName: '175625835/files/doc_downloads/test.pdf',
-                            url: 'https://s29.q4cdn.com/175625835/files/doc_downloads/test.pdf',
-                        },
-                        {
-                            fileName: 'page1.html',
-                            url: 'https://example.htmlsave.net/page1.html',
+                            fileName: 'dev/org/45158e93-b565-49d3-9d8f-42794dc4d902/report/7ba6e4bb-680a-4af5-a039-61298eed5025-Chest-CT/V1/Kartik-Kukar-25-M-V1.pdf',
+                            htmlLocation: 'dev/org/45158e93-b565-49d3-9d8f-42794dc4d902/report/0a82e0b8-e4ab-4b6b-a28d-f2edc88de2e5_Chest_CT/plain_content.txt',
                         },
                     ],
                 },

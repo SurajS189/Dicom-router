@@ -7,6 +7,8 @@
 export type ReportAttachment = {
   fileName?: string;
   url?: string;
+  htmlLocation?: string;
+  htmlUrl?: string;
 };
 
 export type ReportResponseItem = {

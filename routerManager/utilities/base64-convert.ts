@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { withRetry } from './retry-util';
 
 export async function convertAttachmentsToBase64(fileName: string, url: string) {
     const contentType = resolveContentType(fileName);
@@ -13,11 +14,24 @@ export async function convertAttachmentsToBase64(fileName: string, url: string) 
 
 function resolveContentType(fileName: string): string {
     if (fileName.endsWith('.pdf')) return 'application/pdf';
-    if (fileName.endsWith('.html') || fileName.endsWith('.htm')) return 'text/html';
+
+    // HTML content stored as .txt
+    if (fileName.endsWith('.txt') || fileName.endsWith('.html') || fileName.endsWith('.htm')) {
+        return 'text/html';
+    }
+
     return 'application/octet-stream';
 }
 
 async function downloadAsBase64(url: string): Promise<string> {
-    const response = await axios.get(url, { responseType: 'arraybuffer' });
-    return Buffer.from(response.data).toString('base64');
+    return withRetry(
+        async() => {
+            const response = await axios.get(url, {
+                responseType: 'arraybuffer',
+            });
+
+            return Buffer.from(response.data).toString('base64');
+        },
+        'downloadAsBase64'
+    );
 }
