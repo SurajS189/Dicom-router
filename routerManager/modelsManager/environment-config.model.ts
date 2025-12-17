@@ -41,7 +41,7 @@ export type EnvironmentConfig = {
     QUEUE_RETRY_COUNT?: number;
     QUEUE_RETENTION_DAYS?: number;
     QUEUE_CONCURRENCY?: number;
-    TURN_ON_TRASHER?: boolean;
     CONFIGURATION_SERVICE?: CONFIGURATION_SERVICE;
+    TURN_ON_TRASHER?: boolean;
     TRASHER_SHEDULE_INTERVAL_MS?: number;
 };

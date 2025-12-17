@@ -74,7 +74,7 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
         }
 
         // Build the FHIR DiagnosticReport resource
-        const diagnosticReport = buildDiagnosticReport(modal, presentedForm);
+        const diagnosticReport: DiagnosticReport = buildDiagnosticReport(modal, presentedForm);
 
         const validationResult = validateDiagnosticReportResource(diagnosticReport);
         if (!validationResult.isValid) {
