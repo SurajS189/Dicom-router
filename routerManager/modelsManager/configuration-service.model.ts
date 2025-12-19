@@ -38,6 +38,8 @@ export type HL7Destination = {
     TYPE?: 'HL7';
     IP?: string;
     PORT?: number;
+    RECEIVING_APPLICATION?: string;
+    RECEIVING_FACILITY?: string;
 };
 
 export type FHIRDestination = {

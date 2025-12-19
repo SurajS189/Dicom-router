@@ -3,6 +3,7 @@ import { PersistentQueue } from '../../dbManager/utilities';
 import { ReportResponseItem } from '../../modelsManager/report-payload.modal';
 import { loggerService } from '../../utilities';
 import { findSourceAndDestinationsById } from '../../utilities/find-source-destination';
+import { processHL7Report } from '../processors/hl7Processor/hl7Processing.service';
 import { processFHIRReport } from '../processors/r4Processor/fhirProcessing.service';
 
 export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
@@ -28,6 +29,7 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
 
             // Delegate FHIR processing to separate service
             await processFHIRReport(payload, source, destinations);
+            await processHL7Report(payload, source, destinations);
 
             loggerService.warn(`Processing report id: ${payload.id}, Study Number: ${payload.studyNumber}, Modality: ${payload.modality} and source deatils: ${JSON.stringify(result)}`);
         } catch (error) {

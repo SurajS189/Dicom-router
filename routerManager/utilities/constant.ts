@@ -249,8 +249,8 @@ export default {
             {
                 UNIQUE_SOURCE_ID: 'hl7_source_1',
                 TYPE: 'HL7',
-                IP: '127.0.0.1',
-                PORT: '1080',
+                IP: '192.168.1.2',
+                PORT: 64578,
                 SENDING_APPLICATION: 'SENDER_QUERY_APP',
                 SENDING_FACILITY: 'SENDER_QUERY_FACILITY',
                 FORWARD_IDS: ['destid-1', 'destid-2'],
@@ -279,8 +279,10 @@ export default {
             {
                 DEST_ID: 'destid-1',
                 TYPE: 'HL7',
-                IP: '127.0.0.5',
-                PORT: 2575,
+                IP: '192.168.1.2',
+                PORT: 53787,
+                RECEIVING_APPLICATION: 'RECEIVER_APP',
+                RECEIVING_FACILITY: 'RECEIVER_FACILITY',
             },
             {
                 DEST_ID: 'destid-2',
