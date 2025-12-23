@@ -10,9 +10,13 @@ import os from 'os';
 import { CONSTANT } from '.';
 import { ENVIRONMENT } from '../configurationManager';
 
+const STARTUP_TIMESTAMP = new Date()
+    .toISOString()
+    .replace(/[:.]/g, '-');
+
 const { CONFIGURATION } = CONSTANT;
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
-const logDir = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
+const BASE_LOG_DIR = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
 
 /**
  * Logger class for handling console and file logging.
@@ -81,25 +85,29 @@ export class Logger {
      */
     private fileTransportSetup(): void {
         try {
-            if (!fs.existsSync(logDir)) {
-                fs.mkdirSync(logDir, { recursive: true });
+            if (!fs.existsSync(BASE_LOG_DIR)) {
+                fs.mkdirSync(BASE_LOG_DIR, { recursive: true });
             }
 
-            const currentDate = new Date().toISOString().split('T')[0];
-            const logFilePath = path.join(logDir, `${currentDate}.log`);
-            const timestampFormat = winston.format.timestamp({
-                format: CONFIGURATION.LOG_TIME_FORMAT,
-              });
             this.transports.push(
                 new winston.transports.File({
-                    filename: logFilePath,
+                    filename: path.join(
+                        BASE_LOG_DIR,
+                        `${STARTUP_TIMESTAMP}.log`
+                    ),
                     level: this.level,
                     handleExceptions: true,
-                    format: winston.format.combine(timestampFormat, winston.format.json()),
-                }),
+                    maxsize: 10 * 1024 * 1024, // 10 MB
+                    format: winston.format.combine(
+                        winston.format.timestamp({
+                            format: CONFIGURATION.LOG_TIME_FORMAT,
+                        }),
+                        winston.format.json(),
+                    ),
+                })
             );
         } catch (err) {
-            console.error(`Failed to create log directory ${logDir}:`, err);
+            console.error(`Failed to create log directory ${BASE_LOG_DIR}:`, err);
         }
     }
 
@@ -108,7 +116,7 @@ export class Logger {
      *
      * @param logDirectroy - Directory path containing log files.
      */
-    public cleanupOldLogs(logDirectroy: string = logDir): void {
+    public cleanupOldLogs(logDirectroy: string = BASE_LOG_DIR): void {
         const files = fs.readdirSync(logDirectroy);
         const now = Date.now();
         const maxFileAgeDays = ENVIRONMENT.LOG_MAX_FILE_AGE_DAYS ?? CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS;
