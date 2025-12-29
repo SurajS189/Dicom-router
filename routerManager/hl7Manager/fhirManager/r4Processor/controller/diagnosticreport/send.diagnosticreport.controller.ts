@@ -15,62 +15,66 @@ import { DiagnosticReport } from 'fhir/r4';
 export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<DiagnosticReport | null> {
     try {
         loggerService.info('FHIR R4: sendDiagnosticReport called.');
-        if (!modal) {
-            loggerService.error('FHIR R4: sendDiagnosticReport - Empty report payload received.');
+
+        if (!modal?.reports?.length) {
+            loggerService.warn('FHIR R4: sendDiagnosticReport - Empty report payload received.');
             return null;
         }
 
-        /** Collect all locations (pdf + html txt) */
-        const locations: string[] = [];
-
-        modal.attachments?.forEach((a) => {
-            if (a.fileName) locations.push(a.fileName);
-            if (a.htmlLocation) locations.push(a.htmlLocation);
-        });
-
-        const signedUrlMap: DownloadUrlResponse = await ReportClient.getDownloadUrls(locations);
-
-        loggerService.warn(`signedUrl ${JSON.stringify(signedUrlMap)}`);
-
         // Convert attachments
-        let presentedForm: any[] = [];
+        const presentedForm: any[] = [];
 
-        if (modal.attachments?.length) {
-            const results = await Promise.all(
-                modal.attachments.flatMap(async(a) => {
-                    const forms: any[] = [];
+        for (const report of modal.reports) {
+            const version = report.versions?.[0];
 
-                    /** PDF */
-                    if (a.fileName) {
-                        const pdfMatch = signedUrlMap.find((x) => x.location === a.fileName);
+            if (!version?.id) {
+                loggerService.warn(`Report ${report.id} has no valid version.`);
+                continue;
+            }
 
-                        if (pdfMatch?.downloadUrl) {
-                            try {
-                                forms.push(await convertAttachmentsToBase64(a.fileName, pdfMatch.downloadUrl));
-                            } catch (error) {
-                                loggerService.error(`Failed to download PDF ${a.fileName}: ${inspect(error)}`);
-                            }
-                        }
-                    }
+            let downloadUrls: DownloadUrlResponse;
+            try {
+                downloadUrls = await ReportClient.getDownloadUrlsByVersion(version.id);
+            } catch (error) {
+                loggerService.error(
+                    `Failed to fetch download URLs for reportVersion ${version.id}: ${inspect(error)}`
+                );
+                continue;
+            }
 
-                    /** HTML stored as TXT */
-                    if (a.htmlLocation) {
-                        const htmlMatch = signedUrlMap.find((x) => x.location === a.htmlLocation);
+            loggerService.warn(`Download URLs for reportVersion ${version.id}: ${inspect(downloadUrls)}`);
 
-                        if (htmlMatch?.downloadUrl) {
-                            try {
-                                forms.push(await convertAttachmentsToBase64(a.htmlLocation, htmlMatch.downloadUrl));
-                            } catch (error) {
-                                loggerService.error(`Failed to download HTML ${a.htmlLocation}: ${inspect(error)}`);
-                            }
-                        }
-                    }
+            /** PDF */
+            if (downloadUrls.pdfDownloadUrl && downloadUrls.pdfLocation) {
+                try {
+                    presentedForm.push(
+                        await convertAttachmentsToBase64(
+                            downloadUrls.pdfLocation,
+                            downloadUrls.pdfDownloadUrl
+                        )
+                    );
+                } catch (error) {
+                    loggerService.error(
+                        `Failed to download PDF ${downloadUrls.pdfLocation}: ${inspect(error)}`
+                    );
+                }
+            }
 
-                    return forms;
-                }),
-            );
-
-            presentedForm = results.flat();
+            /** HTML stored as TXT */
+            if (downloadUrls.htmlDownloadUrl && downloadUrls.htmlLocation) {
+                try {
+                    presentedForm.push(
+                        await convertAttachmentsToBase64(
+                            downloadUrls.htmlLocation,
+                            downloadUrls.htmlDownloadUrl
+                        )
+                    );
+                } catch (error) {
+                    loggerService.error(
+                        `Failed to download HTML ${downloadUrls.htmlLocation}: ${inspect(error)}`
+                    );
+                }
+            }
         }
 
         // Build the FHIR DiagnosticReport resource

@@ -18,16 +18,6 @@ export async function buildMDM_T02(payload: ReportResponseItem, meta: HL7MetaDat
         .replace(/[-:.TZ]/g, '')
         .slice(0, 14);
 
-    /** Collect attachment locations */
-    const locations: string[] = [];
-
-    payload.attachments?.forEach((a) => {
-        if (a.fileName) locations.push(a.fileName);
-        if (a.htmlLocation) locations.push(a.htmlLocation);
-    });
-
-    const signedUrlMap: DownloadUrlResponse = await ReportClient.getDownloadUrls(locations);
-
     const message = new Message({
         messageHeader: {
             msh_9_1: 'MDM',
@@ -68,56 +58,76 @@ export async function buildMDM_T02(payload: ReportResponseItem, meta: HL7MetaDat
     /** Convert attachments */
     let obxIndex = 1;
 
-    if (payload.attachments?.length) {
-        for (const a of payload.attachments) {
-            if (a.fileName) {
-                const pdfMatch = signedUrlMap.find((x) => x.location === a.fileName);
+    if (!payload?.reports?.length) {
+        loggerService.warn('Build MDM_T02: No reports found in payload.');
+        return message;
+    }
 
-                if (pdfMatch?.downloadUrl) {
-                    try {
-                        const attachment = await convertAttachmentsToBase64(a.fileName, pdfMatch.downloadUrl);
+    for (const report of payload.reports) {
+        const version = report.versions?.[0];
 
-                        if (attachment?.base64data) {
-                            addObxED(message, {
-                                index: obxIndex++,
-                                idCode: 'REPORT',
-                                idText: 'PDF',
-                                mimeType: 'application/pdf',
-                                dataSubtype: 'PDF',
-                                base64data: attachment.base64data,
-                            });
-                        } else {
-                            loggerService.warn(`PDF conversion returned empty for ${a.fileName}`);
-                        }
-                    } catch (error) {
-                        loggerService.error(`Failed PDF conversion ${a.fileName}: ${inspect(error)}`);
-                    }
+        if (!version?.id) {
+            loggerService.warn(`MDM_T02: Report ${report.id} has no valid version.`);
+            continue;
+        }
+
+        let downloadUrls: DownloadUrlResponse;
+        try {
+            downloadUrls = await ReportClient.getDownloadUrlsByVersion(version.id);
+        } catch (error) {
+            loggerService.error(
+                `MDM_T02: Failed to fetch URLs for reportVersion ${version.id}: ${inspect(error)}`
+            );
+            continue;
+        }
+
+        /** PDF */
+        if (downloadUrls.pdfDownloadUrl && downloadUrls.pdfLocation) {
+            try {
+                const attachment = await convertAttachmentsToBase64(
+                    downloadUrls.pdfLocation,
+                    downloadUrls.pdfDownloadUrl
+                );
+
+                if (attachment?.base64data) {
+                    addObxED(message, {
+                        index: obxIndex++,
+                        idCode: 'REPORT',
+                        idText: 'PDF',
+                        mimeType: 'application/pdf',
+                        dataSubtype: 'PDF',
+                        base64data: attachment.base64data,
+                    });
                 }
+            } catch (error) {
+                loggerService.error(
+                    `MDM_T02: Failed PDF conversion ${downloadUrls.pdfLocation}: ${inspect(error)}`
+                );
             }
+        }
 
-            if (a.htmlLocation) {
-                const htmlMatch = signedUrlMap.find((x) => x.location === a.htmlLocation);
+        /** HTML (TXT) */
+        if (downloadUrls.htmlDownloadUrl && downloadUrls.htmlLocation) {
+            try {
+                const attachment = await convertAttachmentsToBase64(
+                    downloadUrls.htmlLocation,
+                    downloadUrls.htmlDownloadUrl
+                );
 
-                if (htmlMatch?.downloadUrl) {
-                    try {
-                        const attachment = await convertAttachmentsToBase64(a.htmlLocation, htmlMatch.downloadUrl);
-
-                        if (attachment?.base64data) {
-                            addObxED(message, {
-                                index: obxIndex++,
-                                idCode: 'REPORT',
-                                idText: 'HTML',
-                                mimeType: 'text/html',
-                                dataSubtype: 'HTML',
-                                base64data: attachment.base64data,
-                            });
-                        } else {
-                            loggerService.warn(`HTML conversion returned empty for ${a.htmlLocation}`);
-                        }
-                    } catch (error) {
-                        loggerService.error(`Failed HTML conversion ${a.htmlLocation}: ${inspect(error)}`);
-                    }
+                if (attachment?.base64data) {
+                    addObxED(message, {
+                        index: obxIndex++,
+                        idCode: 'REPORT',
+                        idText: 'HTML',
+                        mimeType: 'text/html',
+                        dataSubtype: 'HTML',
+                        base64data: attachment.base64data,
+                    });
                 }
+            } catch (error) {
+                loggerService.error(
+                    `MDM_T02: Failed HTML conversion ${downloadUrls.htmlLocation}: ${inspect(error)}`
+                );
             }
         }
     }

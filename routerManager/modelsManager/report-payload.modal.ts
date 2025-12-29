@@ -5,32 +5,35 @@
  */
 
 export type ReportAttachment = {
-  fileName?: string;
-  url?: string;
-  htmlLocation?: string;
-  htmlUrl?: string;
+    id?: string;
+    versions?: ReportAttachmentVersion[];
+};
+
+export type ReportAttachmentVersion = {
+  id?: string;
+  versionNumber?: number | null;
+  updatedAt?: string  | null;
 };
 
 export type ReportResponseItem = {
-  id?: string;
-  patientId?: string;
-  studyDescription?: string;
-  studyNumber?: string;
-  studyUUID?: string;
-  source?: string;
-  modality?: string;
-  transferStatus?: string;
-  attachments?: ReportAttachment[];
+    id?: string;
+    patientId?: string | null;
+    patientName?: string | null;
+    studyDescription?: string | null;
+    studyNumber?: string | null;
+    studyUUID?: string | null;
+    studyDate?: string | null;
+    source?: string | null;
+    modality?: string | null;
+    transferStatus?: string | null;
+    reports?: ReportAttachment[];
 };
 
 export type ReportsResponsePayload = ReportResponseItem[];
 
-export type DownloadUrlResponseItem = {
-  location?: string;
-  downloadUrl?: string | null;
-  error?: string;
+export type DownloadUrlResponse = {
+    pdfLocation?: string | null;
+    pdfDownloadUrl?: string | null;
+    htmlLocation?: string | null;
+    htmlDownloadUrl?: string | null;
 };
-
-export type DownloadUrlResponse = DownloadUrlResponseItem[];
-
-

@@ -87,13 +87,11 @@ export class WorklistClient {
      * @param payload - The worklist model containing updated worklist details
      * @returns The API response data confirming the update
      */
-    static async updateWorklistById(payload: WorklistModel) {
+    static async updateWorklistById(id: string, payload: WorklistModel) {
         loggerService.info('WorklistClient: updateWorklistById called.');
         try {
-            const { id, ...rest } = payload;
-            const requestBody = { worklistId: id, ...rest };
             return await withRetry(async() => {
-                const response = await axiosInstance.post(`${API_BASE}/study/update-worklist`, requestBody);
+                const response = await axiosInstance.put(`${API_BASE}/study/worklist/${id}`, payload);
                 return response.data;
             }, 'updateWorklistById');
         } catch (error) {

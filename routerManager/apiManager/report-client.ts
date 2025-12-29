@@ -24,7 +24,7 @@ export class ReportClient {
         loggerService.info('ReportClient: getReports called.');
         try {
             return await withRetry(async() => {
-                const response = await axiosInstance.get(`${API_BASE}/study/attachments`, {
+                const response = await axiosInstance.get(`${API_BASE}/study/reports`, {
                     params: { from, to },
                 });
                 return response.data;
@@ -36,21 +36,21 @@ export class ReportClient {
     }
 
     /**
-     * Fetch signed download URLs for the given S3 locations.
+     * Fetch signed download URLs for a specific report version.
      *
-     * @param {string[]} locations - Array of S3 object keys/paths.
+     * @param {string} reportVersionId - The ID of the report version.
      * @returns {Promise<any>} A promise resolving to the signed URLs result.
      */
-    static async getDownloadUrls(locations: string[]) {
-        loggerService.info('ReportClient: getDownloadUrls called.');
+    static async getDownloadUrlsByVersion(reportVersionId: string) {
+        loggerService.info('ReportClient: getDownloadUrlsByVersion called.');
 
         try {
             return await withRetry(async() => {
-                const response = await axiosInstance.post(`${API_BASE}/study/download-urls`, { locations });
+                const response = await axiosInstance.get(`${API_BASE}/study/report-version/${reportVersionId}/download-urls`);
                 return response.data;
-            }, 'getDownloadUrls');
+            }, 'getDownloadUrlsByVersion');
         } catch (error) {
-            loggerService.error(`ReportClient: getDownloadUrls, Failed to get download URLs: ${inspect(error)}`);
+            loggerService.error(`ReportClient: Failed to get download URLs for version ${reportVersionId}: ${inspect(error)}`);
             throw error;
         }
     }

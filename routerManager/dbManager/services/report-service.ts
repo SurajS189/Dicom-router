@@ -44,16 +44,26 @@ class ReportService {
 
             const convertedReports: ReportsResponsePayload = [
                 {
-                    id: '00038aff-a95a-4dde-8eb2-ed184304711b',
-                    studyNumber: 'ST-20250101-123',
-                    studyUUID: 'c1a4fcb5-8e1f-4c0f-9bb0-2a4f778d1f23',
+                    id: '09888929-120c-4858-8478-d8a8052290da',
+                    patientId: '960539-000015',
+                    patientName: 'Sonya Manjeet',
+                    studyDescription: 'DICOM AVAILABLE - MRI Pelvis',
+                    studyNumber: '1',
+                    studyUUID: null,
+                    studyDate: '2025-09-07T18:30:00.000Z',
                     source: 'hl7_source_1',
-                    modality: 'MRI',
-                    transferStatus: 'PENDING',
-                    attachments: [
+                    modality: 'MR',
+                    transferStatus: 'COMPLETED-TEST4',
+                    reports: [
                         {
-                            fileName: 'dev/org/45158e93-b565-49d3-9d8f-42794dc4d902/report/7ba6e4bb-680a-4af5-a039-61298eed5025-Chest-CT/V1/Kartik-Kukar-25-M-V1.pdf',
-                            htmlLocation: 'dev/org/45158e93-b565-49d3-9d8f-42794dc4d902/report/0a82e0b8-e4ab-4b6b-a28d-f2edc88de2e5_Chest_CT/plain_content.txt',
+                            id: '00e2607d-ed9b-4eb7-a038-09ba1789c026-Abdomen-MRI',
+                            versions: [
+                                {
+                                    id: 'c1d0e831cfbe46dc6d4be723d95a8c302c1a03aa7c050deb16b7e49852f144b5',
+                                    versionNumber: 3,
+                                    updatedAt: '2025-06-05T06:51:58.314Z',
+                                },
+                            ],
                         },
                     ],
                 },
@@ -70,12 +80,10 @@ class ReportService {
                     loggerService.info(`Queued ${report.id} for processing with priority ${priority}.`);
 
                     const worklistUpdatePayload: WorklistModel = {
-                        id: `${report.id}`,
                         transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.PENDING,
                     };
 
-                    await WorklistClient.updateWorklistById(worklistUpdatePayload);
-
+                    await WorklistClient.updateWorklistById(report.id ?? '', worklistUpdatePayload);
                 }
                 loggerService.info(`Queued ${convertedReports.length} reports for processing.`);
             }

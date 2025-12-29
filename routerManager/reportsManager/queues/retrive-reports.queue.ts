@@ -14,8 +14,8 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
     // This gets called automatically for each queued item
     async handle(payload: ReportResponseItem) {
         try {
-            if (!payload.attachments || payload.attachments.length === 0) {
-                loggerService.warn(`No attachments to download for report ${payload.id}`);
+            if (!payload.reports || payload.reports.length === 0) {
+                loggerService.warn(`No reports to download for ${payload.id}`);
                 return;
             }
 
