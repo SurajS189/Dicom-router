@@ -42,8 +42,6 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
                 continue;
             }
 
-            loggerService.warn(`Download URLs for reportVersion ${version.id}: ${inspect(downloadUrls)}`);
-
             /** PDF */
             if (downloadUrls.pdfDownloadUrl && downloadUrls.pdfLocation) {
                 try {
