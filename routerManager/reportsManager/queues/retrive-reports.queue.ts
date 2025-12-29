@@ -31,7 +31,7 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
             await processFHIRReport(payload, source, destinations);
             await processHL7Report(payload, source, destinations);
 
-            loggerService.warn(`Processing report id: ${payload.id}, Study Number: ${payload.studyNumber}, Modality: ${payload.modality} and source deatils: ${JSON.stringify(result)}`);
+            loggerService.warn(`Processed report id: ${payload.id}, Study Number: ${payload.studyNumber}, Modality: ${payload.modality} and source deatils: ${JSON.stringify(result)}`);
         } catch (error) {
             loggerService.error(`Error processing report id: ${payload.id}. Error: ${(error as Error).message}`);
             throw error; // VERY IMPORTANT — lets parent increment retry
