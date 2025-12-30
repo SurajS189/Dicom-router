@@ -25,6 +25,7 @@ export default {
     OK_STATUS: 'OK',
     UNKNOWN_ERROR: 'Unknown Error',
     DEFAULT_PATIENT_NAME: 'ANONYMOUS',
+    CREATE_WL_WITH_WORKLIST_ID: true,
     PACS_SYNC_STATUS: {
         SCHEDULED: 'SCHEDULED',
         STARTED: 'STARTED',
