@@ -71,31 +71,43 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
 async function ensureExecutableOnDisk(): Promise<string> {
     const isPackaged = !!(process as any).pkg;
 
-    const binName =
-        process.platform === CONSTANT.PACKAGE.PLATFORM.MAC ? 'dump2dcm-macos' :
-            process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX ? 'dump2dcm-linux' :
-                process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? 'dump2dcm-win.exe' : 'dump2dcm';
+    const platformDir = getPlatformBinDir();
+    const exeName =
+        process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS
+            ? 'dump2dcm.exe'
+            : 'dump2dcm';
 
     if (isPackaged) {
         // Read from snapshot; write to real FS (tmp)
-        const bundledPath = path.resolve(__dirname, '../assets/bin', binName);
-        const tempOut = path.join(os.tmpdir(), binName);
+        const bundledDir = path.resolve(__dirname, '../assets/bin', platformDir);
+        const tempDir = path.join(os.tmpdir(), `dump2dcm-${platformDir}`);
+        const exePath = path.join(tempDir, exeName);
 
         // Only copy if missing
-        if (!(await pathExists(tempOut))) {
-            await copyFile(bundledPath, tempOut);
+        if (!(await pathExists(exePath))) {
+            await mkdir(tempDir, { recursive: true });
+
+            const files = await fs.readdir(bundledDir);
+            for (const file of files) {
+                await copyFile(
+                    path.join(bundledDir, file),
+                    path.join(tempDir, file)
+                );
+            }
+
             if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
-                await chmod(tempOut, 0o755);
+                await chmod(exePath, 0o755);
             }
         }
-        return tempOut;
+        return exePath;
     }
 
     // Dev: use a real FS path inside the repo/app
     // Adjust to your project structure if needed.
-    const baseDir = path.resolve(__dirname, '../..');
-    const emittedPath = path.join(baseDir, 'assets/bin', binName);
-    return emittedPath;
+    // const baseDir = path.resolve(__dirname, '../..');
+    // const emittedPath = path.join(baseDir, 'assets/bin', binName);
+    // return emittedPath;
+    return path.resolve(__dirname, '../../assets/bin', platformDir, exeName);
 }
 
 let _initPromise: Promise<void> | null = null;
@@ -129,5 +141,12 @@ export function initOrthanc(commandPath: string): Promise<void> {
 /** Returns the resolved dump2dcm executable path (throws if not initialized). */
 export function getDump2dcmPath(): string {
     return _dump2dcmPath!;
+}
+
+function getPlatformBinDir(): string {
+    if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) return 'windows';
+    if (process.platform === CONSTANT.PACKAGE.PLATFORM.MAC) return 'macos';
+    if (process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX) return 'linux';
+    return '';
 }
 
