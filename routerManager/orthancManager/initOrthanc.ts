@@ -104,9 +104,6 @@ async function ensureExecutableOnDisk(): Promise<string> {
 
     // Dev: use a real FS path inside the repo/app
     // Adjust to your project structure if needed.
-    // const baseDir = path.resolve(__dirname, '../..');
-    // const emittedPath = path.join(baseDir, 'assets/bin', binName);
-    // return emittedPath;
     return path.resolve(__dirname, '../../assets/bin', platformDir, exeName);
 }
 
@@ -143,6 +140,7 @@ export function getDump2dcmPath(): string {
     return _dump2dcmPath!;
 }
 
+/** Returns the platform-specific binary directory name for dump2dcm. */
 function getPlatformBinDir(): string {
     if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) return 'windows';
     if (process.platform === CONSTANT.PACKAGE.PLATFORM.MAC) return 'macos';
