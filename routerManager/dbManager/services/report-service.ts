@@ -40,35 +40,7 @@ class ReportService {
 
             // Fetch reports using fromDate/toDate
             const response = await ReportClient.getReports(fromDate, toDate);
-            // const convertedReports: ReportsResponsePayload = Array.isArray(response?.data) ? response.data : [];
-
-            const convertedReports: ReportsResponsePayload = [
-                {
-                    id: '09888929-120c-4858-8478-d8a8052290da',
-                    patientId: '960539-000015',
-                    patientName: 'Sonya Manjeet',
-                    studyDescription: 'DICOM AVAILABLE - MRI Pelvis',
-                    studyNumber: '1',
-                    studyUUID: null,
-                    studyDate: '2025-09-07T18:30:00.000Z',
-                    source: 'hl7_source_1',
-                    modality: 'MR',
-                    transferStatus: 'COMPLETED-TEST4',
-                    reports: [
-                        {
-                            id: '00e2607d-ed9b-4eb7-a038-09ba1789c026-Abdomen-MRI',
-                            versions: [
-                                {
-                                    id: 'c1d0e831cfbe46dc6d4be723d95a8c302c1a03aa7c050deb16b7e49852f144b5',
-                                    versionNumber: 3,
-                                    updatedAt: '2025-06-05T06:51:58.314Z',
-                                },
-                            ],
-                        },
-                    ],
-                },
-            ];
-
+            const convertedReports: ReportsResponsePayload = Array.isArray(response) ? response : [];
             loggerService.warn(`ReportService: Fetched ${convertedReports.length} reports from ${fromDate} to ${toDate}.`);
             // enqueue each report
             if (Array.isArray(convertedReports) && convertedReports.length > 0) {
