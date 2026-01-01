@@ -249,11 +249,11 @@ export default {
             {
                 UNIQUE_SOURCE_ID: 'hl7_source_1',
                 TYPE: 'HL7',
-                IP: '192.168.1.2',
-                PORT: 64578,
+                IP: '192.168.1.3',
+                PORT: 58822,
                 SENDING_APPLICATION: 'SENDER_QUERY_APP',
                 SENDING_FACILITY: 'SENDER_QUERY_FACILITY',
-                FORWARD_IDS: ['destid-1', 'destid-2'],
+                FORWARD_IDS: ['destid-1', 'destid-3'],
             },
 
             // FHIR Source Example
@@ -269,9 +269,9 @@ export default {
             {
                 UNIQUE_SOURCE_ID: 'pacs_source_1',
                 TYPE: 'DICOM_NODE',
-                IP: '192.168.1.10',
+                IP: '192.168.1.3',
                 PORT: 104,
-                AE_TITLE: 'AETITLE',
+                AE_TITLE: 'MODALITY',
                 FORWARD_IDS: ['destid-3'],
             },
         ],
@@ -279,21 +279,22 @@ export default {
             {
                 DEST_ID: 'destid-1',
                 TYPE: 'HL7',
-                IP: '192.168.1.2',
-                PORT: 53787,
+                IP: '192.168.1.3',
+                PORT: 64578,
                 RECEIVING_APPLICATION: 'RECEIVER_APP',
                 RECEIVING_FACILITY: 'RECEIVER_FACILITY',
             },
             {
                 DEST_ID: 'destid-2',
                 TYPE: 'FHIR',
-                API_URL: 'https://example.com/fhir-api-url-to-receive-reports',
+                API_URL: 'https://webhook.site/5749ea86-37f7-446f-bdc0-3b20ee8044ff',
             },
             {
                 DEST_ID: 'destid-3',
                 TYPE: 'DICOM_NODE',
-                IP: '192.168.1.20',
+                IP: '192.168.1.2',
                 PORT: 104,
+                AE_TITLE: 'DVTK',
             },
         ],
     },

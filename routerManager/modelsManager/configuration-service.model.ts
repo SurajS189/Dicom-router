@@ -53,6 +53,7 @@ export type DICOMDestination = {
     TYPE?: 'DICOM_NODE';
     IP?: string;
     PORT?: number;
+    AE_TITLE?: string;
 };
 
 export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination;

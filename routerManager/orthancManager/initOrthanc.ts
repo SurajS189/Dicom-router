@@ -98,8 +98,57 @@ async function ensureExecutableOnDisk(): Promise<string> {
     return emittedPath;
 }
 
+async function ensureStorescuExecutableOnDisk(): Promise<string> {
+    const isPackaged = !!(process as any).pkg;
+
+    const binName =
+        process.platform === CONSTANT.PACKAGE.PLATFORM.MAC ? 'storescu-macos' :
+            process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX ? 'storescu-linux' :
+                process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? 'storescu-win.exe' :
+                    'storescu';
+
+    if (isPackaged) {
+        const bundledPath = path.resolve(__dirname, '../assets/bin', binName);
+        const tempOut = path.join(os.tmpdir(), binName);
+
+        if (!(await pathExists(tempOut))) {
+            await copyFile(bundledPath, tempOut);
+            if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
+                await chmod(tempOut, 0o755);
+            }
+        }
+        return tempOut;
+    }
+
+    const baseDir = path.resolve(__dirname, '../..');
+    return path.join(baseDir, 'assets/bin', binName);
+}
+
+async function ensureDicomDictionaryOnDisk(): Promise<string> {
+    const isPackaged = !!(process as any).pkg;
+    const dictName = 'dicom.dic';
+
+    if (isPackaged) {
+        const bundledPath = path.resolve(__dirname, '../assets/dicom', dictName);
+        const tempOut = path.join(os.tmpdir(), dictName);
+
+        if (!(await pathExists(tempOut))) {
+            await copyFile(bundledPath, tempOut);
+        }
+        return tempOut;
+    }
+
+    const baseDir = path.resolve(__dirname, '../..');
+    return path.join(baseDir, 'assets/dicom', dictName);
+}
+
+
+
 let _initPromise: Promise<void> | null = null;
 let _dump2dcmPath: string | undefined;
+let _storescuPath: string | undefined;
+let _dicomDictPath: string | undefined;
+
 
 /**
  * Initializes Orthanc-related assets exactly once per process.
@@ -115,10 +164,14 @@ export function initOrthanc(commandPath: string): Promise<void> {
     _initPromise = (async() => {
         await ensureOrthancAssetsOnDisk(commandPath);
         _dump2dcmPath = await ensureExecutableOnDisk();
+        _storescuPath = await ensureStorescuExecutableOnDisk();
+        _dicomDictPath = await ensureDicomDictionaryOnDisk();
     })().catch((err) => {
         // allow retries after a failure
         _initPromise = null;
         _dump2dcmPath = undefined;
+        _storescuPath = undefined;
+        _dicomDictPath = undefined;
         throw err;
     });
 
@@ -131,3 +184,10 @@ export function getDump2dcmPath(): string {
     return _dump2dcmPath!;
 }
 
+export function getStorescuPath(): string {
+    return _storescuPath!;
+}
+
+export function getDicomDictPath(): string {
+    return _dicomDictPath!;
+}

@@ -38,9 +38,11 @@ export async function processFHIRReport(payload: ReportResponseItem, source: any
     const sentTo: string[] = [];
     for (const url of fhirTargets) {
         try {
-            await ReportClient.sendReportToFHIRApi(url, diagnosticReportAsFHIR);
-            loggerService.info(`Report id ${payload.id} sent to FHIR API at ${url}`);
-            sentTo.push(url);
+            const response = await ReportClient.sendReportToFHIRApi(url, diagnosticReportAsFHIR);
+            if (response.status >= 200 && response.status < 300) {
+                sentTo.push(url);
+                loggerService.info(`Report id ${payload.id} sent to FHIR API at ${url}`);
+            }
         } catch (error) {
             loggerService.error(`Failed to send report id ${payload.id} to ${url}: ${(error as Error).message}`);
         }

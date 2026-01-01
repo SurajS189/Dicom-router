@@ -5,6 +5,7 @@
  */
 
 export type HL7SenderQueuePayload = {
+    id?: string;
     message: string;
     ip: string;
     port: number;

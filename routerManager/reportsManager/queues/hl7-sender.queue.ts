@@ -1,7 +1,8 @@
 // file: retrive-report.queue.ts
+import { WorklistClient } from '../../apiManager';
 import { PersistentQueue } from '../../dbManager/utilities';
-import { HL7SenderQueuePayload } from '../../modelsManager';
-import { loggerService } from '../../utilities';
+import { HL7SenderQueuePayload, WorklistModel } from '../../modelsManager';
+import { CONSTANT, loggerService } from '../../utilities';
 import { Client, Message } from 'node-hl7-client';
 
 export class Hl7SenderQueue extends PersistentQueue<HL7SenderQueuePayload> {
@@ -23,6 +24,14 @@ export class Hl7SenderQueue extends PersistentQueue<HL7SenderQueuePayload> {
                 async(res) => {
                     // ACK received
                     const ack = res.getMessage();
+                    const ackText = ack.toString();
+                    if (ackText.includes('|AA|')) {
+                        const worklistUpdatePayload: WorklistModel = {
+                            transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED,
+                        };
+
+                        await WorklistClient.updateWorklistById(payload.id ?? '', worklistUpdatePayload);
+                    }
                     loggerService.info(`HL7 ACK received: ${ack.toString()}`);
                 },
             );

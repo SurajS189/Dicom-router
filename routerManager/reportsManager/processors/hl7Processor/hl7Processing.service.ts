@@ -4,11 +4,8 @@ import { ReportResponseItem } from '../../../modelsManager/report-payload.modal'
 import { loggerService } from '../../../utilities';
 import { hl7SenderQueue } from '../../queues/hl7-sender.queue';
 
-interface HL7ProcessingResult {
-    sentTo: string[];
-}
 
-export async function processHL7Report(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<HL7ProcessingResult | null> {
+export async function processHL7Report(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<void> {
     const hl7Targets: HL7Destination[] = [];
 
     // Source may itself be an HL7 endpoint
@@ -31,10 +28,8 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
 
     if (hl7Targets.length === 0) {
         loggerService.info(`No HL7 processing needed for report id: ${payload.id}`);
-        return null;
+        return;
     }
-
-    const sentTo: string[] = [];
 
     for (const target of hl7Targets) {
         try {
@@ -65,6 +60,7 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
 
             // Enqueue the HL7 message for sending
             const payloadToSend = {
+                id: payload.id,
                 message: hl7Message.toString(),
                 ip: target.IP,
                 port: target.PORT,
@@ -76,12 +72,10 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
             await hl7SenderQueue.enqueue(payloadToSend, priority);
 
             const endpoint = `${target.IP}:${target.PORT}`;
-            loggerService.info(`Report id ${payload.id} sent via HL7 to ${endpoint}`);
-            sentTo.push(endpoint);
+            loggerService.info(`Report id ${payload.id} queued to HL7 sender queue for ${endpoint}`);
         } catch (error) {
-            loggerService.error(`Failed to send report id ${payload.id} via HL7 to ${target.IP}:${target.PORT}: ${(error as Error).message}`);
+            loggerService.error(`Failed to queue report id ${payload.id} via HL7 to ${target.IP}:${target.PORT}: ${(error as Error).message}`);
         }
     }
-
-    return { sentTo };
+    return;
 }

@@ -1,7 +1,7 @@
 import { DownloadUrlResponse, ReportResponseItem } from '../../../../../modelsManager/report-payload.modal';
 import { loggerService } from '../../../../../utilities';
 import { inspect } from 'util';
-import { convertAttachmentsToBase64 } from '../../../../../utilities/base64-convert';
+import { convertAttachmentsToBase64 } from '../../../../../utilities/download-report';
 import { buildDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
 import { validateDiagnosticReportResource } from '../../utils/validator/diagnosticReport/diagnosticReport.validator';
 import { ReportClient } from '../../../../../apiManager';
