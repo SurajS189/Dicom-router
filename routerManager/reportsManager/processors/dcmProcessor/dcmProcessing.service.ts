@@ -11,6 +11,7 @@ export async function processDCMReport(payload: ReportResponseItem, source: Conf
     if (source.TYPE === 'DICOM_NODE' && source.IP && source.PORT && source.AE_TITLE) {
         const key = `${source.IP}|${source.PORT}|${source.AE_TITLE}`;
         dicomTargetMap.set(key, {
+            ID: source.UNIQUE_SOURCE_ID || '',
             IP: source.IP,
             PORT: source.PORT,
             AE_TITLE: source.AE_TITLE,
@@ -22,6 +23,7 @@ export async function processDCMReport(payload: ReportResponseItem, source: Conf
         if (d.TYPE === 'DICOM_NODE' && d.IP && d.PORT && d.AE_TITLE) {
             const key = `${d.IP}|${d.PORT}|${d.AE_TITLE}`;
             dicomTargetMap.set(key, {
+                ID: d.DEST_ID || '',
                 IP: d.IP,
                 PORT: d.PORT,
                 AE_TITLE: d.AE_TITLE,

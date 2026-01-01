@@ -36,41 +36,25 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
             try {
                 downloadUrls = await ReportClient.getDownloadUrlsByVersion(version.id);
             } catch (error) {
-                loggerService.error(
-                    `Failed to fetch download URLs for reportVersion ${version.id}: ${inspect(error)}`
-                );
+                loggerService.error(`Failed to fetch download URLs for reportVersion ${version.id}: ${inspect(error)}`);
                 continue;
             }
 
             /** PDF */
             if (downloadUrls.pdfDownloadUrl && downloadUrls.pdfLocation) {
                 try {
-                    presentedForm.push(
-                        await convertAttachmentsToBase64(
-                            downloadUrls.pdfLocation,
-                            downloadUrls.pdfDownloadUrl
-                        )
-                    );
+                    presentedForm.push(await convertAttachmentsToBase64(downloadUrls.pdfLocation, downloadUrls.pdfDownloadUrl));
                 } catch (error) {
-                    loggerService.error(
-                        `Failed to download PDF ${downloadUrls.pdfLocation}: ${inspect(error)}`
-                    );
+                    loggerService.error(`Failed to download PDF ${downloadUrls.pdfLocation}: ${inspect(error)}`);
                 }
             }
 
             /** HTML stored as TXT */
             if (downloadUrls.htmlDownloadUrl && downloadUrls.htmlLocation) {
                 try {
-                    presentedForm.push(
-                        await convertAttachmentsToBase64(
-                            downloadUrls.htmlLocation,
-                            downloadUrls.htmlDownloadUrl
-                        )
-                    );
+                    presentedForm.push(await convertAttachmentsToBase64(downloadUrls.htmlLocation, downloadUrls.htmlDownloadUrl));
                 } catch (error) {
-                    loggerService.error(
-                        `Failed to download HTML ${downloadUrls.htmlLocation}: ${inspect(error)}`
-                    );
+                    loggerService.error(`Failed to download HTML ${downloadUrls.htmlLocation}: ${inspect(error)}`);
                 }
             }
         }
@@ -83,9 +67,6 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
             loggerService.error(`FHIR DiagnosticReport validation failed: ${inspect(validationResult.message)}`);
             return null;
         }
-
-        loggerService.warn(`FHIR R4: DiagnosticReport ready to send: ${inspect(diagnosticReport)}`);
-
         return diagnosticReport;
     } catch (error) {
         loggerService.error(`FHIR R4: sendDiagnosticReport error: ${inspect(error)}`);

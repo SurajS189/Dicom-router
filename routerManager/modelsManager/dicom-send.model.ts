@@ -20,6 +20,7 @@ export interface SendDCMResult {
 }
 
 export interface DCMTarget {
+    ID: string;
     IP: string;
     PORT: number;
     AE_TITLE?: string;
