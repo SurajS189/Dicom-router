@@ -42,8 +42,10 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
                     transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED,
                 };
 
-                await WorklistClient.updateWorklistById(payload.id ?? '', worklistUpdatePayload);
-                loggerService.info(`Report ${payload.id} successfully delivered to at least one destination`);
+                if (payload?.id) {
+                    await WorklistClient.updateWorklistById(payload.id, worklistUpdatePayload);
+                    loggerService.info(`Report ${payload.id} successfully delivered to at least one destination`);
+                }
             }
 
             loggerService.warn(`Processed report id: ${payload.id}`);
