@@ -156,32 +156,14 @@ export class PersistentQueue<T> {
         loggerService.info(`Starting cleanup of old messages in queue: ${this.queueName}`);
         const retentionDays = ENVIRONMENT.QUEUE_RETENTION_DAYS;
 
-        await runWithRetry(async () => {
-            const db = await getDb();
-            await db.run(
-                `
-                DELETE FROM tb_message_queue 
-                WHERE queue_name = ?
-                AND created_at < datetime('now', ?)
-                `,
-                [this.queueName, `-${retentionDays} days`],
-            );
-        });
+        const db = await getDb();
+        await db.run(
+            `
+            DELETE FROM tb_message_queue 
+            WHERE queue_name = ?
+              AND created_at < datetime('now', ?)
+        `,
+            [this.queueName, `-${retentionDays} days`],
+        );
     }
-
-    async drainAndShutdown() {
-        loggerService.info(`[${this.queueName}] Draining queue...`);
-
-        // Stop taking new tasks
-        this.queue.pause();
-
-        // Wait until:
-        //   - no running tasks
-        //   - queue is empty
-        await this.queue.onEmpty();
-        await this.queue.onIdle();
-
-        loggerService.info(`[${this.queueName}] Shutdown complete.`);
-    }
-
 }

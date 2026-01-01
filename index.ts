@@ -44,4 +44,3 @@ async function startAllServers(): Promise<void> {
 
 InitializingDB();
 startAllServers();
-startTrasherSystem();

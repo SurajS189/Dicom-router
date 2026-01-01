@@ -4,6 +4,7 @@
  * @author Quest-Global
  */
 
+import { ENVIRONMENT } from '../../../configurationManager';
 import { formatAge, formatDateToDA, formatDicomName, formatTimeToTM } from '../../../utilities/dicom-formatting';
 
 /**
@@ -37,7 +38,6 @@ export const mapJsonToDicomJson = (jsonData: any) => {
         '00100040': { 'vr': 'CS', 'Value': [jsonData.patient_sex] },                                // Patient Sex
         '00101010': { 'vr': 'AS', 'Value': [formatAge(jsonData.patient_age)] },                     // Patient Age
         '00200010': { 'vr': 'SH', 'Value': [jsonData.study_number] },                               // Study ID
-        '0020000D': { 'vr': 'UI', 'Value': [jsonData.id] },                                         // Study Instance UID
         '00080090': { 'vr': 'LO', 'Value': [jsonData.referring_physician] },                        // Referring Physician
         '00400100': {
             'vr': 'SQ',
@@ -51,5 +51,9 @@ export const mapJsonToDicomJson = (jsonData: any) => {
         }
     };
 
+    // Conditionally attach Study Instance UID
+    if (ENVIRONMENT.CREATE_WL_WITH_WORKLIST_ID) {
+        dicomJson['0020000D'] = {vr: 'UI',Value: [jsonData.id] };                                   // Study Instance UID
+    }
     return dicomJson;
 };

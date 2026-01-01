@@ -68,7 +68,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             let innovxcareId: string | undefined;
 
             if (accession.startsWith('SparkID_')) {
-                const data = accession.split('_');
+                let data = accession.split('_');
                 if (data.length >= 2) {
                     innovxcareId = data[1];
                 }

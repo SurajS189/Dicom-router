@@ -44,4 +44,5 @@ export type EnvironmentConfig = {
     CONFIGURATION_SERVICE?: CONFIGURATION_SERVICE;
     TURN_ON_TRASHER?: boolean;
     TRASHER_SHEDULE_INTERVAL_MS?: number;
+    CREATE_WL_WITH_WORKLIST_ID: boolean;
 };
