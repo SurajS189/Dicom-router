@@ -9,7 +9,7 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
 
     // Source may itself be an HL7 endpoint
     if (source.TYPE === 'HL7' && source.IP && source.PORT) {
-        const key = `${source.IP}:${source.PORT}`;
+        const key = `${source.IP}:${source.PORT}:${source.SENDING_APPLICATION}:${source.SENDING_FACILITY}`;
         hl7TargetMap.set(key, {
             IP: source.IP,
             PORT: Number(source.PORT),
@@ -22,7 +22,7 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
     // Collect HL7 destinations
     destinations.forEach((d) => {
         if (d.TYPE === 'HL7' && d.IP && d.PORT) {
-            const key = `${d.IP}:${d.PORT}`;
+            const key = `${d.IP}:${d.PORT}:${d.RECEIVING_APPLICATION}:${d.RECEIVING_FACILITY}`;
             hl7TargetMap.set(key, d);
         }
     });
