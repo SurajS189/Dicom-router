@@ -5,11 +5,12 @@ import { DICOMSender } from '../../../orthancManager/DICOMSender/sendDICOM';
 import { DCMProcessingResult, DCMSentTarget, DCMTarget } from '../../../modelsManager/dicom-send.model';
 
 export async function processDCMReport(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<DCMProcessingResult | null> {
-    const dicomTargets: DCMTarget[] = [];
+    const dicomTargetMap = new Map<string, DCMTarget>();
 
     // Check if source is DICOM
     if (source.TYPE === 'DICOM_NODE' && source.IP && source.PORT && source.AE_TITLE) {
-        dicomTargets.push({
+        const key = `${source.IP}|${source.PORT}|${source.AE_TITLE}`;
+        dicomTargetMap.set(key, {
             IP: source.IP,
             PORT: source.PORT,
             AE_TITLE: source.AE_TITLE,
@@ -19,13 +20,16 @@ export async function processDCMReport(payload: ReportResponseItem, source: Conf
     // Check destinations for DICOM nodes
     destinations.forEach((d) => {
         if (d.TYPE === 'DICOM_NODE' && d.IP && d.PORT && d.AE_TITLE) {
-            dicomTargets.push({
+            const key = `${d.IP}|${d.PORT}|${d.AE_TITLE}`;
+            dicomTargetMap.set(key, {
                 IP: d.IP,
                 PORT: d.PORT,
                 AE_TITLE: d.AE_TITLE,
             });
         }
     });
+
+    const dicomTargets = Array.from(dicomTargetMap.values());
 
     if (dicomTargets.length === 0) {
         loggerService.info(`No DICOM processing needed for report id: ${payload.id}`);
@@ -53,7 +57,6 @@ export async function processDCMReport(payload: ReportResponseItem, source: Conf
             }
 
             loggerService.info(`Report id ${payload.id} sent to DICOM node ${target.IP}:${target.PORT}`);
-
         } catch (error) {
             loggerService.error(`Failed to send report id ${payload.id} to DICOM node ${target.IP}:${target.PORT}. Error: ${(error as Error).message}`);
         }

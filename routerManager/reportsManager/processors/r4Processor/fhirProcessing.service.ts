@@ -8,19 +8,21 @@ interface FHIRProcessingResult {
 }
 
 export async function processFHIRReport(payload: ReportResponseItem, source: any, destinations: any[]): Promise<FHIRProcessingResult | null> {
-    const fhirTargets: string[] = [];
+    const fhirTargetSet = new Set<string>();
 
     // Check if source is FHIR
     if (source.TYPE === 'FHIR' && source.API_URL) {
-        fhirTargets.push(source.API_URL);
+        fhirTargetSet.add(source.API_URL);
     }
 
     // Check destinations for FHIR targets
     destinations.forEach((d) => {
         if (d.TYPE === 'FHIR' && d.API_URL) {
-            fhirTargets.push(d.API_URL);
+            fhirTargetSet.add(d.API_URL);
         }
     });
+
+    const fhirTargets = Array.from(fhirTargetSet);
 
     if (fhirTargets.length === 0) {
         loggerService.info(`No FHIR processing needed for report id: ${payload.id}`);

@@ -37,7 +37,7 @@ export const mapJsonToEncapsulatedPdfDicom = (
         // Encapsulated Document
         '00420010': { vr: 'ST', Value: ['Report (PDF)'] },       // Document Title
         '00420012': { vr: 'LO', Value: ['application/pdf'] },              // MIME Type
-        '00420011': { vr: 'OB', Value: [pdfBinary] }                  // PDF bytes
+        '00420011': { vr: 'OW', Value: [pdfBinary] }                  // PDF bytes
     };
 };
 
@@ -76,10 +76,10 @@ export const mapJsonToEncapsulatedHtmlDicom = (
 
         // Encapsulated Document
         '00420010': { vr: 'ST', Value: ['Report (HTML)'] },
-        '00420012': { vr: 'LO', Value: ['text/html'] },
+        '00420012': { vr: 'LO', Value: ['text/xml'] },
         '00420011': {
-            vr: 'OB',
-            Value: [new TextEncoder().encode(htmlText)]
+            vr: 'OW',
+            Value: [new TextEncoder().encode('<html><body><p>Test report</p></body></html>')]
         }
     };
 };

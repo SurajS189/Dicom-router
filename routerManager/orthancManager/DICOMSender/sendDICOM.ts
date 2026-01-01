@@ -64,9 +64,6 @@ export class DICOMSender {
 
                         const pdfDcmBuffer = serializeDicomJson(pdfDicomJson);
 
-                        loggerService.warn(`PDF bytes: ${pdf.binary.length}`);
-                        loggerService.warn(`PDF DICOM buffer length: ${pdfDcmBuffer.length}`);
-
                         await sendDicomBuffer(pdfDcmBuffer, {
                             ip: targetIp,
                             port: targetPort,
@@ -95,8 +92,6 @@ export class DICOMSender {
                         );
 
                         const htmlDcmBuffer = serializeDicomJson(htmlDicomJson);
-                        loggerService.warn(`Html Text bytes: ${html.text.length}`);
-                        loggerService.warn(`HTML DICOM buffer length: ${htmlDcmBuffer.length}`);
 
                         await sendDicomBuffer(htmlDcmBuffer, {
                             ip: targetIp,

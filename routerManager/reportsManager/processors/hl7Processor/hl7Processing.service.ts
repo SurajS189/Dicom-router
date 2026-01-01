@@ -4,13 +4,13 @@ import { ReportResponseItem } from '../../../modelsManager/report-payload.modal'
 import { loggerService } from '../../../utilities';
 import { hl7SenderQueue } from '../../queues/hl7-sender.queue';
 
-
 export async function processHL7Report(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<void> {
-    const hl7Targets: HL7Destination[] = [];
+    const hl7TargetMap = new Map<string, HL7Destination>();
 
     // Source may itself be an HL7 endpoint
     if (source.TYPE === 'HL7' && source.IP && source.PORT) {
-        hl7Targets.push({
+        const key = `${source.IP}:${source.PORT}`;
+        hl7TargetMap.set(key, {
             IP: source.IP,
             PORT: Number(source.PORT),
             TYPE: 'HL7',
@@ -22,9 +22,12 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
     // Collect HL7 destinations
     destinations.forEach((d) => {
         if (d.TYPE === 'HL7' && d.IP && d.PORT) {
-            hl7Targets.push(d);
+            const key = `${d.IP}:${d.PORT}`;
+            hl7TargetMap.set(key, d);
         }
     });
+
+    const hl7Targets = Array.from(hl7TargetMap.values());
 
     if (hl7Targets.length === 0) {
         loggerService.info(`No HL7 processing needed for report id: ${payload.id}`);
