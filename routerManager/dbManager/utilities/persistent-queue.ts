@@ -66,7 +66,7 @@ export class PersistentQueue<T> {
         const id = crypto.randomUUID();
 
         // 1. Persist to DB
-        await runWithRetry(async () => {
+        await runWithRetry(async() => {
             const db = await getDb();
             await db.run(
                 `INSERT INTO tb_message_queue (id, queue_name, payload, priority, status)
@@ -118,7 +118,6 @@ export class PersistentQueue<T> {
      * The user of this queue must override this.
      */
     async handle(_payload: T) {
-        // eslint-disable-line no-unused-vars
         throw new Error(`handle() not implemented for queue ${this.queueName}`);
     }
 
@@ -127,7 +126,7 @@ export class PersistentQueue<T> {
      * associated error message in the database.
      */
     async incrementRetry(id: string, error: string) {
-        await runWithRetry(async () => {
+        await runWithRetry(async() => {
             const db = await getDb();
             await db.run(
                 `UPDATE tb_message_queue 
@@ -143,7 +142,7 @@ export class PersistentQueue<T> {
      * Marks a queued item as successfully processed in the local SQLite database.
      */
     async markDone(id: string) {
-        await runWithRetry(async () => {
+        await runWithRetry(async() => {
             const db = await getDb();
             await db.run(`UPDATE tb_message_queue SET status = 1 WHERE id = ?`, [id]);
         });
@@ -165,5 +164,20 @@ export class PersistentQueue<T> {
         `,
             [this.queueName, `-${retentionDays} days`],
         );
+    }
+
+    async drainAndShutdown() {
+        loggerService.info(`[${this.queueName}] Draining queue...`);
+
+        // Stop taking new tasks
+        this.queue.pause();
+
+        // Wait until:
+        //   - no running tasks
+        //   - queue is empty
+        await this.queue.onEmpty();
+        await this.queue.onIdle();
+
+        loggerService.info(`[${this.queueName}] Shutdown complete.`);
     }
 }
