@@ -19,7 +19,7 @@ import { OrthancPayload } from './orthanc-payload.model';
 import { PersistentQueueItem } from './persistent-queue-item.model';
 import { TrasherModel } from './trasher-model';
 import { HL7MetaData } from './hl7-metadata.model';
-import { HL7SenderQueuePayload } from './hl7-queue-payload.model';
+import { HL7DirectSendPayload, HL7ProcessingResult, HL7Target } from './hl7-payload.model';
 
 export {
     AuthResponse,
@@ -32,7 +32,9 @@ export {
     PatientVisitModel,
     WorklistModel,
     HL7MetaData,
-    HL7SenderQueuePayload,
+    HL7Target,
+    HL7DirectSendPayload,
+    HL7ProcessingResult,
     VisitModel,
     StableSeriesData,
     OrthancPayload,

@@ -54,7 +54,7 @@ class HL7MessageQueue extends PersistentQueue<string> {
                     `Worker: Processed HL7 message (${originalSendingApp}/${originalSendingFac}) v${hl7Version}`
                 );
             } else {
-                loggerService.warn(
+                loggerService.info(
                     `Worker: No matching source found for hl7 in CONFIGURATION_SERVICE for ${originalSendingApp}/${originalSendingFac}`
                 );
             }

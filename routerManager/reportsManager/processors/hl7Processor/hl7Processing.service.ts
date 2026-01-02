@@ -1,19 +1,21 @@
 import { handleMDM_T02 } from '../../../hl7Manager/hl72xManager/processor/v2_6/messageBuilders/messageType_MDM/event_MDM_T02/handleMDM_T02';
-import { ConfigurationDestination, ConfigurationSource, HL7Destination } from '../../../modelsManager/configuration-service.model';
+import { sendHL7MessageDirectly } from '../../../hl7Manager/hl72xManager/worker/hl7-message-sender';
+import { HL7ProcessingResult, HL7Target } from '../../../modelsManager';
+import { ConfigurationDestination, ConfigurationSource } from '../../../modelsManager/configuration-service.model';
 import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
 import { loggerService } from '../../../utilities';
-import { hl7SenderQueue } from '../../queues/hl7-sender.queue';
+// import { hl7SenderQueue } from '../../queues/hl7-sender.queue';
 
-export async function processHL7Report(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<void> {
-    const hl7TargetMap = new Map<string, HL7Destination>();
+export async function processHL7Report(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<HL7ProcessingResult | null> {
+    const hl7TargetMap = new Map<string, HL7Target>();
 
     // Source may itself be an HL7 endpoint
     if (source.TYPE === 'HL7' && source.IP && source.PORT) {
         const key = `${source.IP}:${source.PORT}:${source.SENDING_APPLICATION}:${source.SENDING_FACILITY}`;
         hl7TargetMap.set(key, {
+            ID: source.UNIQUE_SOURCE_ID || '',
             IP: source.IP,
             PORT: Number(source.PORT),
-            TYPE: 'HL7',
             RECEIVING_APPLICATION: source.SENDING_APPLICATION,
             RECEIVING_FACILITY: source.SENDING_FACILITY,
         });
@@ -23,16 +25,24 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
     destinations.forEach((d) => {
         if (d.TYPE === 'HL7' && d.IP && d.PORT) {
             const key = `${d.IP}:${d.PORT}:${d.RECEIVING_APPLICATION}:${d.RECEIVING_FACILITY}`;
-            hl7TargetMap.set(key, d);
+            hl7TargetMap.set(key, {
+                ID: d.DEST_ID || '',
+                IP: d.IP,
+                PORT: Number(d.PORT),
+                RECEIVING_APPLICATION: d.RECEIVING_APPLICATION,
+                RECEIVING_FACILITY: d.RECEIVING_FACILITY,
+            });
         }
     });
 
     const hl7Targets = Array.from(hl7TargetMap.values());
 
     if (hl7Targets.length === 0) {
-        loggerService.info(`No HL7 processing needed for report id: ${payload.id}`);
-        return;
+        loggerService.info(`No HL7 processing needed for report id: ${payload.id}.`);
+        return null;
     }
+
+    const sentTo: string[] = [];
 
     for (const target of hl7Targets) {
         try {
@@ -57,7 +67,7 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
             loggerService.warn(`Prepared HL7 MDM_T02 message.`);
 
             if (!hl7Message) {
-                loggerService.error(`Failed to build HL7 MDM_T02 message for report id: ${payload.id} for target ${target.IP}:${target.PORT}`);
+                loggerService.error(`Failed to build HL7 MDM_T02 message for report to target ${target.ID} for target ${target.IP}:${target.PORT}`);
                 continue;
             }
 
@@ -69,16 +79,17 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
                 port: target.PORT,
             };
 
-            const modality = payload?.modality?.toUpperCase() ?? '';
-            const priority = modality.includes('US') ? 2 : 0;
+            await sendHL7MessageDirectly(payloadToSend);
 
-            await hl7SenderQueue.enqueue(payloadToSend, priority);
+            // If no error thrown, ACK handling already succeeded
+            if (target.ID) {
+                sentTo.push(target.ID);
+                loggerService.info(`Report id ${target.ID} sent via HL7 to ${target.IP}:${target.PORT}`);
+            }
 
-            const endpoint = `${target.IP}:${target.PORT}`;
-            loggerService.info(`Report id ${payload.id} queued to HL7 sender queue for ${endpoint}`);
         } catch (error) {
-            loggerService.error(`Failed to queue report id ${payload.id} via HL7 to ${target.IP}:${target.PORT}: ${(error as Error).message}`);
+            loggerService.error(`Failed to send report to target ${target.ID} via HL7 to ${target.IP}:${target.PORT}: ${(error as Error).message}`);
         }
     }
-    return;
+    return { sentTo };
 }
