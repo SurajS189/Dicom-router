@@ -8,6 +8,7 @@ import { findSourceAndDestinationsById } from '../../utilities/find-source-desti
 import { processDCMReport } from '../processors/dcmProcessor/dcmProcessing.service';
 import { processHL7Report } from '../processors/hl7Processor/hl7Processing.service';
 import { processFHIRReport } from '../processors/r4Processor/fhirProcessing.service';
+import { getAllExpectedTargets, getExpectedTargetIds, isFullyDelivered } from '../utils/report-send-checker.util';
 
 export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
     constructor() {
@@ -31,23 +32,32 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
             const { source, destinations } = result;
 
             // Delegate FHIR,Hl7,DCM processing to separate service
-            await processHL7Report(payload, source, destinations);
+            const hl7Result = await processHL7Report(payload, source, destinations);
             const fhirResult = await processFHIRReport(payload, source, destinations);
             const dcmResult = await processDCMReport(payload, source, destinations);
+            loggerService.info(`SendTo results for report id: ${payload.id} - HL7: ${JSON.stringify(hl7Result)}, FHIR: ${JSON.stringify(fhirResult)}, DCM: ${JSON.stringify(dcmResult)}`);
 
-            const anySent = (fhirResult?.sentTo?.length ?? 0) > 0 || (dcmResult?.sentTo?.length ?? 0) > 0;
+            const expectedTargets = getAllExpectedTargets(source, destinations);
+            loggerService.info(`Expected targets for report id: ${payload.id} - ${JSON.stringify(expectedTargets)}`);
 
-            if (anySent) {
-                const worklistUpdatePayload: WorklistModel = {
-                    transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED,
-                };
+            const hl7Delivered = isFullyDelivered(expectedTargets.HL7, hl7Result?.sentTo);
+            const fhirDelivered = isFullyDelivered(expectedTargets.FHIR, fhirResult?.sentTo);
+            const dcmDelivered = isFullyDelivered(
+                expectedTargets.DICOM_NODE,
+                dcmResult?.sentTo?.map((t) => t.ID),
+            );
 
-                if (payload?.id) {
-                    await WorklistClient.updateWorklistById(payload.id, worklistUpdatePayload);
-                    loggerService.info(`Report ${payload.id} successfully delivered to at least one destination`);
-                }
+            loggerService.info(`Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}`);
+            const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered;
+
+            const worklistUpdatePayload: WorklistModel = {
+                transferStatus: fullyDelivered ? CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED : CONSTANT.REPORTS.TRANSFER_STATUS.FAILED,
+            };
+
+            if (payload?.id) {
+                await WorklistClient.updateWorklistById(payload.id, worklistUpdatePayload);
+                loggerService.info(`Updated worklist transfer status for report id: ${payload.id} to ${worklistUpdatePayload.transferStatus}`);
             }
-
             loggerService.warn(`Processed report id: ${payload.id}`);
         } catch (error) {
             loggerService.error(`Error processing report id: ${payload.id}. Error: ${(error as Error).message}`);

@@ -45,6 +45,7 @@ class ReportService {
             // enqueue each report
             if (Array.isArray(convertedReports) && convertedReports.length > 0) {
                 for (const report of convertedReports) {
+                    loggerService.info(`ReportService: ReportId=${report.id}, ` + `FirstVersionUpdatedAt=${report.reports?.[0]?.versions?.[0]?.updatedAt}`);
                     const modality = report.modality?.toUpperCase() ?? '';
                     const priority = modality.includes('US') ? 2 : 0;
 

@@ -4,7 +4,6 @@ import { HL7ProcessingResult, HL7Target } from '../../../modelsManager';
 import { ConfigurationDestination, ConfigurationSource } from '../../../modelsManager/configuration-service.model';
 import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
 import { loggerService } from '../../../utilities';
-// import { hl7SenderQueue } from '../../queues/hl7-sender.queue';
 
 export async function processHL7Report(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<HL7ProcessingResult | null> {
     const hl7TargetMap = new Map<string, HL7Target>();

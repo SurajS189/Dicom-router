@@ -43,7 +43,7 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
     const model: ServiceRequestModel = {
         worklist: {
             patientID: patient?.identifier?.[0]?.value ?? serviceRequest?.subject?.identifier?.value ?? undefined,
-            patientName: patient?.name?.[0] ? `${patient.name[0].given?.join(' ') ?? ''} ${patient.name[0].family ?? ''}`.trim() : (serviceRequest?.subject?.display ?? undefined),
+            patientName: patient?.name?.[0].text ? patient?.name?.[0].text.trim() : (serviceRequest?.subject?.display ?? undefined),
             studyDate: serviceRequest?.occurrenceDateTime ? new Date(serviceRequest.occurrenceDateTime) : null,
             modality: serviceRequest?.code?.coding?.[0]?.display ?? undefined,
             anatomy: serviceRequest?.bodySite?.[0]?.coding?.[0]?.display ?? undefined,
