@@ -9,6 +9,7 @@ import fs from 'fs';
 import os from 'os';
 import { CONSTANT } from '.';
 import { ENVIRONMENT } from '../configurationManager';
+import * as fsp from 'node:fs/promises';
 
 const { CONFIGURATION } = CONSTANT;
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
@@ -68,7 +69,7 @@ export class Logger {
                 handleExceptions: true,
                 format: winston.format.combine(
                     winston.format.colorize({ all: true }),
-                    winston.format.timestamp({ format: CONFIGURATION.LOG_TIME_FORMAT }),
+                    winston.format.timestamp({ format: ENVIRONMENT.LOG_TIME_FORMAT }),
                     winston.format.printf((info) => `${info.timestamp} ${info.level}: ${info.message}`),
                 ),
             }),
@@ -88,8 +89,8 @@ export class Logger {
             const currentDate = new Date().toISOString().split('T')[0];
             const logFilePath = path.join(logDir, `${currentDate}.log`);
             const timestampFormat = winston.format.timestamp({
-                format: CONFIGURATION.LOG_TIME_FORMAT,
-              });
+                format: ENVIRONMENT.LOG_TIME_FORMAT,
+            });
             this.transports.push(
                 new winston.transports.File({
                     filename: logFilePath,
@@ -108,24 +109,55 @@ export class Logger {
      *
      * @param logDirectroy - Directory path containing log files.
      */
-    public cleanupOldLogs(logDirectroy: string = logDir): void {
-        const files = fs.readdirSync(logDirectroy);
-        const now = Date.now();
-        const maxFileAgeDays = ENVIRONMENT.LOG_MAX_FILE_AGE_DAYS ?? CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS;
-        const maxFileAgeMs = maxFileAgeDays * 24 * 60 * 60 * 1000;
+    public async cleanupOldLogs(logDirectory: string = logDir): Promise<void> {
+        try {
+            const files = await fsp.readdir(logDirectory);
+            const maxFileAgeDays = ENVIRONMENT.LOG_MAX_FILE_AGE_DAYS ?? CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS;
 
-        files.forEach((file) => {
-            const filePath = path.join(logDirectroy, file);
-            try {
-                const stats = fs.statSync(filePath);
-                if (now - stats.mtimeMs > maxFileAgeMs) {
-                    fs.unlinkSync(filePath);
-                    console.log(`Deleted old log file: ${file}`);
+            // Identify the current log file (skip it)
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+
+            const currentLogFile = `${yyyy}-${mm}-${dd}.log`;
+
+            const deletionTasks = files.map(async (file) => {
+                const filePath = path.join(logDirectory, file);
+
+                // Skip the current active log file
+                if (file === currentLogFile) {
+                    return;
                 }
-            } catch (err) {
-                console.error(`Error deleting log file ${file}:`, err);
-            }
-        });
+
+                // Extract date from file name (assuming YYYY-MM-DD.log)
+                const baseName = path.basename(file, path.extname(file)); // remove extension
+
+                const match = /^(\d{4}-\d{2}-\d{2})\.log$/.exec(file);
+                if (!match) return;
+                
+                const fileDate = new Date(baseName);
+                if (isNaN(fileDate.getTime())) {
+                    return;
+                }
+
+                const ageMs = today.getTime() - fileDate.getTime();
+                const ageDays = ageMs / (1000 * 60 * 60 * 24);
+
+                if (ageDays > maxFileAgeDays) {
+                    try {
+                        await fsp.unlink(filePath);
+                        console.log(`[clean-up] Deleted old log file: ${file}`);
+                    } catch (err) {
+                        console.error(`Failed to delete log file ${file}:`, err);
+                    }
+                }
+            });
+
+            await Promise.allSettled(deletionTasks);
+        } catch (err) {
+            console.error(`Failed to access log directory ${logDirectory}:`, err);
+        }
     }
 
     /**

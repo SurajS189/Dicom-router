@@ -15,5 +15,6 @@ export type PatientModel = {
   emergencyContact?: string
   aadhaarNo?: string
   innovxcareId?: string
-  age?: string,
+  age?: string
+  hospitalId?: string
 }

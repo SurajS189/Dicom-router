@@ -33,6 +33,7 @@ export type EnvironmentConfig = {
   LOCAL_DB_PATH?: string;
   LOCAL_DB_RETRY_COUNT?: number;
   LOG_MAX_FILE_AGE_DAYS?: number;
+  LOG_TIME_FORMAT: string;
   LOCAL_DB_RETENTION_DAYS?: number;
   QUEUE_RETRY_COUNT?: number;
   QUEUE_RETENTION_DAYS?: number;
