@@ -22,6 +22,17 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
         throw new Error('Invalid FHIR Bundle: missing entries');
     }
 
+    if (!data?.meta?.source) {
+        throw new Error(`Meta source: ${data?.meta?.source} is not valid or not found in the FHIR Bundle meta.source`);
+    }
+
+    const result = findSourceAndDestinations('FHIR', data?.meta?.source || '');
+    const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
+
+    if (!receivingSource) {
+        throw new Error(`Receiving source: ${receivingSource} is not configured in the system for meta source: ${data?.meta?.source}`);
+    }
+
     // Extract resources from the bundle
     const serviceRequest = data.entry.find((e) => e.resource?.resourceType === 'ServiceRequest')?.resource as ServiceRequest | undefined;
 
@@ -36,9 +47,6 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
     const emergencyPhone = patient?.contact
         ?.find((contact) => contact.relationship?.some((rel) => rel.coding?.some((coding) => coding.code == REGISTERATION.EMERGENCY_CONTACT_CODE)))
         ?.telecom?.find((t) => t.system === REGISTERATION.PHONE_SYSTEM)?.value;
-
-    const result = findSourceAndDestinations('FHIR', data?.meta?.source || '');
-    const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
 
     const model: ServiceRequestModel = {
         worklist: {

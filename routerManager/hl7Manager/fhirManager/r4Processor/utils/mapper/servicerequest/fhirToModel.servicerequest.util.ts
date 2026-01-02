@@ -16,8 +16,16 @@ import { findSourceAndDestinations } from '../../../../../../utilities/find-sour
  */
 export function fhirToModelServiceRequestCreation(data: ServiceRequest): ServiceRequestModel {
 
+    if (!data?.meta?.source) {
+        throw new Error(`Meta source: ${data?.meta?.source} is not valid or not found in the FHIR meta.source`);
+    }
+
     const result = findSourceAndDestinations('FHIR', data?.meta?.source || '');
     const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
+
+    if (!receivingSource) {
+        throw new Error(`Receiving source: ${receivingSource} is not configured in the system for meta source: ${data?.meta?.source}`);
+    }
 
     const serviceRequest: ServiceRequestModel = {
         worklist: {

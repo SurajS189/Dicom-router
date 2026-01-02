@@ -7,6 +7,7 @@
 import { Patient } from 'fhir/r4';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../utilities';
 import { PatientModel } from '../../../../../../modelsManager';
+import { findSourceAndDestinations } from '../../../../../../utilities/find-source-destination';
 
 const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
 
@@ -17,6 +18,16 @@ const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
  * @return returns patient details in database format.
  */
 export function fhirToModelPatientCreation(data: Patient): PatientModel {
+    if (!data?.meta?.source) {
+        throw new Error(`Meta source: ${data?.meta?.source} is not valid or not found in the FHIR meta.source`);
+    }
+
+    const result = findSourceAndDestinations('FHIR', data?.meta?.source || '');
+    const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
+
+    if (!receivingSource) {
+        throw new Error(`Receiving source: ${receivingSource} is not configured in the system for meta source: ${data?.meta?.source}`);
+    }
 
     const emergencyPhone = data?.contact?.find(
         contact => contact.relationship?.some(rel => rel.coding?.some(
