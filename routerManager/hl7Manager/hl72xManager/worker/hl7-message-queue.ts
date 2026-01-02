@@ -28,6 +28,7 @@ class HL7MessageQueue extends PersistentQueue<string> {
     async handle(rawMessage: string) {
 
         try {
+            loggerService.info(`Worker: HL7MessageQueue handle() called with rawmessage: ${rawMessage}`);
             const parsedMessage = new Message({ text: rawMessage });
             const hl7Version: string = parsedMessage.get(HEADER.VERSION).toString();
             const hl7processor = getProcessorByVersion(hl7Version);
