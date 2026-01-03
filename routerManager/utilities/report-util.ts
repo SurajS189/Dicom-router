@@ -1,6 +1,10 @@
 import axios from 'axios';
 import { withRetry } from './retry-util';
 
+export function formatForApi(date: string): string {
+    return date.replace('T', ' ').replace('Z', '');
+}
+
 export async function convertAttachmentsToBase64(fileName: string, url: string) {
     const contentType = resolveContentType(fileName);
     const data = await downloadFile(url);
@@ -44,7 +48,7 @@ function resolveContentType(fileName: string): string {
 }
 
 async function downloadFile(url: string): Promise<ArrayBuffer> {
-    return withRetry(async() => {
+    return withRetry(async () => {
         const response = await axios.get(url, {
             responseType: 'arraybuffer',
         });

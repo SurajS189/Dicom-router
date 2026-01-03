@@ -12,6 +12,7 @@ import { reportProcessingQueue } from '../../reportsManager/queues/retrive-repor
 import { ENVIRONMENT } from '../../configurationManager';
 import { ReportsResponsePayload } from '../../modelsManager/report-payload.modal';
 import { WorklistModel } from '../../modelsManager';
+import { formatForApi } from '../../utilities/report-util';
 
 class ReportService {
     async fetchReports(): Promise<void> {
@@ -36,16 +37,20 @@ class ReportService {
                 loggerService.info(`ReportService: Using existing last_fetched_at: ${fromDate}`);
             }
 
-            const toDate = new Date().toISOString();
+            // Current time minus 10 seconds to avoid race conditions
+            const toDate = new Date(Date.now() - 10 * 1000).toISOString();
+
+            const fromDateQuery = formatForApi(fromDate);
+            const toDateQuery = formatForApi(toDate);
 
             // Fetch reports using fromDate/toDate
-            const response = await ReportClient.getReports(fromDate, toDate);
+            const response = await ReportClient.getReports(fromDateQuery, toDateQuery);
             const convertedReports: ReportsResponsePayload = Array.isArray(response) ? response : [];
-            loggerService.warn(`ReportService: Fetched ${convertedReports.length} reports from ${fromDate} to ${toDate}.`);
+            loggerService.warn(`ReportService: Fetched ${convertedReports.length} reports from ${fromDateQuery} to ${toDateQuery}.`);
             // enqueue each report
             if (Array.isArray(convertedReports) && convertedReports.length > 0) {
                 for (const report of convertedReports) {
-                    loggerService.info(`ReportService: ReportId=${report.id}, ` + `FirstVersionUpdatedAt=${report.reports?.[0]?.versions?.[0]?.updatedAt}`);
+                    loggerService.info(`ReportService: ReportId=${report.id}, ` + `VersionUpdatedAt=${report.reports?.[0]?.versions?.[0]?.updatedAt}`);
                     const modality = report.modality?.toUpperCase() ?? '';
                     const priority = modality.includes('US') ? 2 : 0;
 
@@ -61,7 +66,7 @@ class ReportService {
                 loggerService.info(`Queued ${convertedReports.length} reports for processing.`);
             }
 
-            // Update last fetch time to NOW
+            // Update last fetch time to toDate
             await ReportIntervalRepository.updateLastFetchedAt(intervalName, toDate);
 
             return;

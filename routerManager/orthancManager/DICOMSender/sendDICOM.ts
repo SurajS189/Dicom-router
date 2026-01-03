@@ -1,4 +1,4 @@
-import { attachmentsAsBinary } from '../../utilities/download-report';
+import { attachmentsAsBinary } from '../../utilities/report-util';
 import { mapJsonToEncapsulatedHtmlDicom, mapJsonToEncapsulatedPdfDicom } from './utils/mapJsonToDicomJson.util';
 import { generateDicomUid } from './utils/generateDicomUid.util';
 import { ReportClient } from '../../apiManager';
