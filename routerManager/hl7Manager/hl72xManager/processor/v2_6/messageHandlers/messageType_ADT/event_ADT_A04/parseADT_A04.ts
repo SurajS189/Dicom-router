@@ -29,5 +29,6 @@ export function parseADT_A04(message: Message): PatientModel {
         aadhaarNo: getHl7Element(message, PATIENT.AADHAAR),
         age: calculateAgeFromDOB(getHl7Element(message, PATIENT.DOB) ?? ''),
         id: getHl7Element(message, PATIENT.ID),
+        hospitalId: getHl7Element(message, PATIENT.ID),
     };
 }

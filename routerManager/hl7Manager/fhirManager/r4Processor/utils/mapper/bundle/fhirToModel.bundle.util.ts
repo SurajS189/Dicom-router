@@ -80,6 +80,7 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
             emergencyContact: emergencyPhone,
             age: calculateAgeFromDOB(patient?.birthDate ?? ''),
             id: patient?.identifier?.[0]?.value,
+            hospitalId: patient?.identifier?.[0]?.value,
         };
     }
 

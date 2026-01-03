@@ -28,6 +28,7 @@ export function parseORM_O01(message: Message): ServiceRequestModel {
 
     const patient = {
         id: patientId,
+        hospitalId: patientId,
         name: `${getHl7Element(message, PATIENT.FIRST_NAME)} ${getHl7Element(message, PATIENT.MIDDLE_NAME)} ${getHl7Element(message, PATIENT.LAST_NAME)}`.trim(),
         gender: normalizeGender(getHl7Element(message, PATIENT.GENDER)),
         dob: getHl7Element(message, PATIENT.DOB),

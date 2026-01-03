@@ -47,5 +47,6 @@ export function fhirToModelPatientCreation(data: Patient): PatientModel {
         emergencyContact: emergencyPhone,
         age: calculateAgeFromDOB(data?.birthDate ?? ''),
         id: data?.identifier?.[0]?.value,
+        hospitalId: data?.identifier?.[0]?.value,
     };
 }
