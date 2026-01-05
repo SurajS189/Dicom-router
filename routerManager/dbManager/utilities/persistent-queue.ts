@@ -66,7 +66,7 @@ export class PersistentQueue<T> {
         const id = crypto.randomUUID();
 
         // 1. Persist to DB
-        await runWithRetry(async() => {
+        await runWithRetry(async () => {
             const db = await getDb();
             await db.run(
                 `INSERT INTO tb_message_queue (id, queue_name, payload, priority, status)
@@ -118,6 +118,7 @@ export class PersistentQueue<T> {
      * The user of this queue must override this.
      */
     async handle(_payload: T) {
+        // eslint-disable-line no-unused-vars
         throw new Error(`handle() not implemented for queue ${this.queueName}`);
     }
 
@@ -126,7 +127,7 @@ export class PersistentQueue<T> {
      * associated error message in the database.
      */
     async incrementRetry(id: string, error: string) {
-        await runWithRetry(async() => {
+        await runWithRetry(async () => {
             const db = await getDb();
             await db.run(
                 `UPDATE tb_message_queue 
@@ -142,7 +143,7 @@ export class PersistentQueue<T> {
      * Marks a queued item as successfully processed in the local SQLite database.
      */
     async markDone(id: string) {
-        await runWithRetry(async() => {
+        await runWithRetry(async () => {
             const db = await getDb();
             await db.run(`UPDATE tb_message_queue SET status = 1 WHERE id = ?`, [id]);
         });
@@ -155,15 +156,17 @@ export class PersistentQueue<T> {
         loggerService.info(`Starting cleanup of old messages in queue: ${this.queueName}`);
         const retentionDays = ENVIRONMENT.QUEUE_RETENTION_DAYS;
 
-        const db = await getDb();
-        await db.run(
-            `
-            DELETE FROM tb_message_queue 
-            WHERE queue_name = ?
-              AND created_at < datetime('now', ?)
-        `,
-            [this.queueName, `-${retentionDays} days`],
-        );
+        await runWithRetry(async () => {
+            const db = await getDb();
+            await db.run(
+                `
+                DELETE FROM tb_message_queue 
+                WHERE queue_name = ?
+                AND created_at < datetime('now', ?)
+                `,
+                [this.queueName, `-${retentionDays} days`],
+            );
+        });
     }
 
     async drainAndShutdown() {
@@ -180,4 +183,5 @@ export class PersistentQueue<T> {
 
         loggerService.info(`[${this.queueName}] Shutdown complete.`);
     }
+
 }
