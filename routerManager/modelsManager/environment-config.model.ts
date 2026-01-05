@@ -37,6 +37,7 @@ export type EnvironmentConfig = {
     LOCAL_DB_PATH?: string;
     LOCAL_DB_RETRY_COUNT?: number;
     LOG_MAX_FILE_AGE_DAYS?: number;
+    LOG_TIME_FORMAT: string;
     LOCAL_DB_RETENTION_DAYS?: number;
     QUEUE_RETRY_COUNT?: number;
     QUEUE_RETENTION_DAYS?: number;
@@ -45,4 +46,5 @@ export type EnvironmentConfig = {
     TURN_ON_TRASHER?: boolean;
     TRASHER_SHEDULE_INTERVAL_MS: number;
     CREATE_WL_WITH_WORKLIST_ID: boolean;
+    MAX_LOG_FILE_SIZE_MB: number;
 };

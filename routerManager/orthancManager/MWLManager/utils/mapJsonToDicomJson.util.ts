@@ -23,6 +23,7 @@ export const mapJsonToDicomJson = (jsonData: any) => {
         '00080050': { 'vr': 'SH', 'Value': [`SparkID_${jsonData.id}_${jsonData.ascension_number}`] },                                         // Accession Number
         '00080060': { 'vr': 'CS', 'Value': [jsonData.modality] },                                   // Modality (top-level)
         '00081030': { 'vr': 'LO', 'Value': [jsonData.study_description] },                          // Study Description
+        '00321060': { 'vr': 'LO', 'Value': [jsonData.study_description] },
         '00081050': {
             'vr': 'PN', 'Value': [
                 { 'Alphabetic': formatDicomName(jsonData.reporting_doctor) }

@@ -220,6 +220,7 @@ export default {
         LOG_DIRECTORY: 'logs',
         LOG_TIME_FORMAT: 'YYYY-MM-DD HH:mm:ss',
         LOG_MAX_FILE_AGE_DAYS: 7,
+        MAX_LOG_FILE_SIZE_MB: 10,
     },
     LOCAL_DB: {
         DEFAULT_DIR_NAME: 'local-db',
