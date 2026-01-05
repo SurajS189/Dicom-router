@@ -144,6 +144,37 @@ async function ensureStorescuExecutableOnDisk(): Promise<string> {
     return path.resolve(__dirname, '../../assets/bin', platformDir, exeName);
 }
 
+async function ensureDcmencapExecutableOnDisk(): Promise<string> {
+    const isPackaged = !!(process as any).pkg;
+    const platformDir = getPlatformBinDir();
+
+    const exeName =
+        process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS
+            ? 'dcmencap.exe'
+            : 'dcmencap';
+
+    if (isPackaged) {
+        const bundledDir = path.resolve(__dirname, '../assets/bin', platformDir);
+        const tempDir = path.join(os.tmpdir(), `dcmencap-${platformDir}`);
+        const exePath = path.join(tempDir, exeName);
+
+        if (!(await pathExists(exePath))) {
+            await mkdir(tempDir, { recursive: true });
+            const files = await fs.readdir(bundledDir);
+            for (const file of files) {
+                await copyFile(path.join(bundledDir, file), path.join(tempDir, file));
+            }
+            if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
+                await chmod(exePath, 0o755);
+            }
+        }
+        return exePath;
+    }
+
+    return path.resolve(__dirname, '../../assets/bin', platformDir, exeName);
+}
+
+
 async function ensureDicomDictionaryOnDisk(): Promise<string> {
     const isPackaged = !!(process as any).pkg;
     const dictName = 'dicom.dic';
@@ -166,6 +197,7 @@ let _initPromise: Promise<void> | null = null;
 let _dump2dcmPath: string | undefined;
 let _storescuPath: string | undefined;
 let _dicomDictPath: string | undefined;
+let _dcmencapPath: string | undefined;
 
 
 /**
@@ -182,12 +214,14 @@ export function initOrthanc(commandPath: string): Promise<void> {
     _initPromise = (async() => {
         await ensureOrthancAssetsOnDisk(commandPath);
         _dump2dcmPath = await ensureExecutableOnDisk();
+        _dcmencapPath = await ensureDcmencapExecutableOnDisk();
         _storescuPath = await ensureStorescuExecutableOnDisk();
         _dicomDictPath = await ensureDicomDictionaryOnDisk();
     })().catch((err) => {
         // allow retries after a failure
         _initPromise = null;
         _dump2dcmPath = undefined;
+        _dcmencapPath = undefined;
         _storescuPath = undefined;
         _dicomDictPath = undefined;
         throw err;
@@ -216,4 +250,8 @@ export function getStorescuPath(): string {
 
 export function getDicomDictPath(): string {
     return _dicomDictPath!;
+}
+
+export function getDcmencapPath(): string {
+    return _dcmencapPath!;
 }

@@ -1,10 +1,10 @@
 import { attachmentsAsBinary } from '../../utilities/report-util';
-import { mapJsonToEncapsulatedDicom } from './utils/mapJsonToDicomJson.util';
 import { generateDicomUid } from './utils/generateDicomUid.util';
 import { ReportClient } from '../../apiManager';
 import { loggerService } from '../../utilities';
 import { SendDCMArgs, SendDCMResult } from '../../modelsManager/dicom-send.model';
-import { sendDicomJsonViaDump2dcm } from './utils/sendDicomJsonViaDump2dcm';
+import { sendFileViaStorescu } from './send-file-via-storescu';
+import { buildEncapsulatedDocumentKArgs } from './utils/mapToArgs.util';
 export class DICOMSender {
     static async sendDCM(args: SendDCMArgs): Promise<SendDCMResult> {
         const { payload, targetIp, targetPort, targetAETitle } = args;
@@ -51,17 +51,18 @@ export class DICOMSender {
                     const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
 
                     if (pdf.binary) {
-                        const pdfDicomJson = mapJsonToEncapsulatedDicom(
+                        const instanceNumber = version?.versionNumber ?? 1;
+                        const kArgs = buildEncapsulatedDocumentKArgs({
                             payload,
-                            version?.versionNumber ?? 1,
-                            pdf.binary,
-                            'application/pdf',
+                            instanceNumber,
                             studyInstanceUid,
-                            generateDicomUid(), // SOP Instance UID
-                            generateDicomUid(), // Series Instance UID (PDF)
-                        );
+                            seriesInstanceUid: generateDicomUid(),
+                            sopInstanceUid: generateDicomUid(),
+                            documentTitle: 'Report (PDF Report)',
+                            mimeType: 'application/pdf',
+                        });
 
-                        await sendDicomJsonViaDump2dcm(pdfDicomJson, targetIp, targetPort, targetAETitle);
+                        await sendFileViaStorescu(pdf.binary, 'pdf', kArgs, targetIp, targetPort, targetAETitle);
                         result.sent.pdf = true;
                     }
                 } catch (err) {
@@ -75,17 +76,18 @@ export class DICOMSender {
                     const html = await attachmentsAsBinary(urls.htmlLocation, urls.htmlDownloadUrl);
 
                     if (html.text) {
-                        const htmlDicomJson = mapJsonToEncapsulatedDicom(
+                        const instanceNumber = version?.versionNumber ?? 1;
+                        const kArgs = buildEncapsulatedDocumentKArgs({
                             payload,
-                            version?.versionNumber ?? 1,
-                            html.text,
-                            'text/html',
+                            instanceNumber,
                             studyInstanceUid,
-                            generateDicomUid(), // SOP Instance UID
-                            generateDicomUid(), // Series Instance UID (HTML)
-                        );
+                            seriesInstanceUid: generateDicomUid(),
+                            sopInstanceUid: generateDicomUid(),
+                            documentTitle: 'Report (HTML Report as plain text)',
+                            mimeType: 'text/plain',
+                        });
 
-                        await sendDicomJsonViaDump2dcm(htmlDicomJson, targetIp, targetPort, targetAETitle);
+                        await sendFileViaStorescu(html.text, 'txt', kArgs, targetIp, targetPort, targetAETitle);
                         result.sent.html = true;
                     }
                 } catch (err) {
