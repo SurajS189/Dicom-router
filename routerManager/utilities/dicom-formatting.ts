@@ -7,6 +7,10 @@ export function formatDicomName(name: string): string {
     const givenName = parts[0] || '';
     const middleName = parts[1] || '';
     const familyName = parts.slice(2).join(' ') || '';
+    if (parts.length === 1) {
+        // Only given name
+        return parts[0];
+    }
     // Return in DICOM PN format: Family^Given^Middle
     return `${familyName}^${givenName}^${middleName}`;
 }
