@@ -8,7 +8,7 @@ import { findSourceAndDestinationsById } from '../../utilities/find-source-desti
 import { processDCMReport } from '../processors/dcmProcessor/dcmProcessing.service';
 import { processHL7Report } from '../processors/hl7Processor/hl7Processing.service';
 import { processFHIRReport } from '../processors/r4Processor/fhirProcessing.service';
-import { getAllExpectedTargets, getExpectedTargetIds, isFullyDelivered } from '../utils/report-send-checker.util';
+import { getAllExpectedTargets, isFullyDelivered } from '../utils/report-send-checker.util';
 
 export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
     constructor() {
