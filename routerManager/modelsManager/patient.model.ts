@@ -6,7 +6,6 @@
 
 export type PatientModel = {
   id?: string
-  hospitalId?: string
   name?: string
   email?: string
   address?: string

@@ -27,7 +27,6 @@ export function parseADT_A01(message: Message, patient_id: string = ''): Patient
         },
         patient: {
             id: patient_id != '' ? patient_id : getHl7Element(message, PATIENT.ID),
-            hospitalId: patient_id != '' ? patient_id : getHl7Element(message, PATIENT.ID),
             name: `${getHl7Element(message, PATIENT.FIRST_NAME)} ${getHl7Element(message, PATIENT.MIDDLE_NAME)} ${getHl7Element(message, PATIENT.LAST_NAME)}`.trim(),
             email: getHl7Element(message, PATIENT.EMAIL),
             address: getHl7Element(message, PATIENT.ADDRESS),
