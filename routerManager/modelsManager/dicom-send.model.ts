@@ -36,3 +36,10 @@ export interface DCMSentTarget extends DCMTarget {
         html: boolean;
     };
 }
+
+export type DicomJsonElement = {
+    vr: string;
+    Value?: any[];
+};
+
+export type DicomJson = Record<string, DicomJsonElement>;

@@ -1,12 +1,10 @@
 import { attachmentsAsBinary } from '../../utilities/report-util';
-import { mapJsonToEncapsulatedHtmlDicom, mapJsonToEncapsulatedPdfDicom } from './utils/mapJsonToDicomJson.util';
+import { mapJsonToEncapsulatedDicom } from './utils/mapJsonToDicomJson.util';
 import { generateDicomUid } from './utils/generateDicomUid.util';
 import { ReportClient } from '../../apiManager';
 import { loggerService } from '../../utilities';
-import { serializeDicomJson } from './utils/serializeDicomJson.util';
-import { sendDicomBuffer } from './sendDICOMBuffer';
 import { SendDCMArgs, SendDCMResult } from '../../modelsManager/dicom-send.model';
-
+import { sendDicomJsonViaDump2dcm } from './utils/sendDicomJsonViaDump2dcm';
 export class DICOMSender {
     static async sendDCM(args: SendDCMArgs): Promise<SendDCMResult> {
         const { payload, targetIp, targetPort, targetAETitle } = args;
@@ -47,28 +45,23 @@ export class DICOMSender {
             // Fetch download URLs
             const urls = await ReportClient.getDownloadUrlsByVersion(version.id);
 
-            // ---------- PDF ----------
+            // PDF
             if (urls.pdfDownloadUrl) {
                 try {
                     const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
 
                     if (pdf.binary) {
-                        const pdfDicomJson = mapJsonToEncapsulatedPdfDicom(
+                        const pdfDicomJson = mapJsonToEncapsulatedDicom(
                             payload,
-                            version,
+                            version?.versionNumber ?? 1,
                             pdf.binary,
+                            'application/pdf',
                             studyInstanceUid,
                             generateDicomUid(), // SOP Instance UID
                             generateDicomUid(), // Series Instance UID (PDF)
                         );
 
-                        const pdfDcmBuffer = serializeDicomJson(pdfDicomJson);
-
-                        await sendDicomBuffer(pdfDcmBuffer, {
-                            ip: targetIp,
-                            port: targetPort,
-                            aeTitle: targetAETitle,
-                        });
+                        await sendDicomJsonViaDump2dcm(pdfDicomJson, targetIp, targetPort, targetAETitle);
                         result.sent.pdf = true;
                     }
                 } catch (err) {
@@ -76,28 +69,23 @@ export class DICOMSender {
                 }
             }
 
-            // ---------- HTML ----------
+            // HTML
             if (urls.htmlDownloadUrl) {
                 try {
                     const html = await attachmentsAsBinary(urls.htmlLocation, urls.htmlDownloadUrl);
 
                     if (html.text) {
-                        const htmlDicomJson = mapJsonToEncapsulatedHtmlDicom(
+                        const htmlDicomJson = mapJsonToEncapsulatedDicom(
                             payload,
-                            version,
+                            version?.versionNumber ?? 1,
                             html.text,
+                            'text/html',
                             studyInstanceUid,
                             generateDicomUid(), // SOP Instance UID
                             generateDicomUid(), // Series Instance UID (HTML)
                         );
 
-                        const htmlDcmBuffer = serializeDicomJson(htmlDicomJson);
-
-                        await sendDicomBuffer(htmlDcmBuffer, {
-                            ip: targetIp,
-                            port: targetPort,
-                            aeTitle: targetAETitle,
-                        });
+                        await sendDicomJsonViaDump2dcm(htmlDicomJson, targetIp, targetPort, targetAETitle);
                         result.sent.html = true;
                     }
                 } catch (err) {

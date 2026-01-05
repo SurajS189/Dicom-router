@@ -190,6 +190,7 @@ export default {
     },
     REPORTS: {
         REPORT_FETCH_INTERVAL_NAME: 'reports',
+        REPORT_PDF_SIZE_LIMIT_MB: 50,
         REPORTS_RETRIVE_PROCESS_INTERVAL_MS: 60000, // 60 seconds
         TRANSFER_STATUS: {
             PENDING: 'PENDING',

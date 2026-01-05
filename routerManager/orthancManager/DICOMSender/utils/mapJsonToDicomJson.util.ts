@@ -1,85 +1,80 @@
 import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
 import { formatDateToDA, formatDicomName } from '../../../utilities/dicom-formatting';
 
-export const mapJsonToEncapsulatedPdfDicom = (studyJson: ReportResponseItem, version: any, pdfBinary: Uint8Array, studyInstanceUid: string, sopInstanceUid: string, seriesInstanceUid: string) => {
-    return {
-        '00080005': { vr: 'CS', Value: ['ISO_IR 192'] }, // UTF-8
+export const mapJsonToEncapsulatedDicom = (
+    studyJson: ReportResponseItem,
+    versionNumber: number,
+    content: Uint8Array | string,
+    mimeType: 'application/pdf' | 'text/html',
+    studyInstanceUid: string,
+    sopInstanceUid: string,
+    seriesInstanceUid: string,
+) => {
+    let binaryContent: number[];
 
+    // ---------- Encapsulated Content ----------
+    if (mimeType === 'application/pdf') {
+        // Convert to Uint8Array
+        let bytes = content instanceof Uint8Array ? content : new TextEncoder().encode(content);
+
+        // Pad to even length for OW
+        if (bytes.length % 2 !== 0) bytes = Uint8Array.from([...bytes, 0]);
+
+        // Convert to 16-bit words
+        binaryContent = Array.from(new Uint16Array(bytes.buffer));
+    } else {
+        // HTML/Text → OB, 8-bit bytes
+        const bytes = content instanceof Uint8Array ? content : new TextEncoder().encode(content);
+        binaryContent = Array.from(bytes);
+    }
+
+    return {
         // SOP Common
-        '00080016': { vr: 'UI', Value: ['1.2.840.10008.5.1.4.1.1.104.1'] }, // Encapsulated PDF
+        '00080016': {
+            vr: 'UI',
+            Value: [
+                mimeType === 'application/pdf'
+                    ? '1.2.840.10008.5.1.4.1.1.104.1' // Encapsulated PDF
+                    : '1.2.840.10008.5.1.4.1.1.104.2', // Encapsulated CDA/Text
+            ],
+        },
         '00080018': { vr: 'UI', Value: [sopInstanceUid] },
 
         // Study / Series
         '0020000D': { vr: 'UI', Value: [studyInstanceUid] }, // Study Instance UID
         '0020000E': { vr: 'UI', Value: [seriesInstanceUid] }, // Series Instance UID
         '00080060': { vr: 'CS', Value: ['DOC'] }, // Modality
-        '00200011': { vr: 'IS', Value: ['1'] }, // Series Number
-        '00200013': { vr: 'IS', Value: [String(version.versionNumber)] }, // Instance Number
+        '00200011': { vr: 'IS', Value: [mimeType === 'application/pdf' ? '1' : '2'] }, // Series Number
+        '00200013': { vr: 'IS', Value: [String(versionNumber ?? 1)] }, // Instance Number
 
         // Patient
         '00100010': {
             vr: 'PN',
-            Value: [{ Alphabetic: toAscii(formatDicomName(studyJson.patientName ?? 'unnamed')) }],
+            Value: [{ Alphabetic: toAscii(formatDicomName(studyJson.patientName ?? 'Anonymous')) }],
         },
-        '00100020': { vr: 'LO', Value: [toAscii(studyJson.patientId ?? '')] },
+        '00100020': { vr: 'LO', Value: [studyJson.patientId ?? ''] },
 
         // Study
-        '00080020': { vr: 'DA', Value: [toAscii(formatDateToDA(studyJson.studyDate ?? ''))] },
+        '00080020': { vr: 'DA', Value: [formatDateToDA(studyJson.studyDate ?? '')] },
         '00081030': { vr: 'LO', Value: [toAscii(studyJson.studyDescription ?? '')] },
 
         // Encapsulated Document
-        '00420010': { vr: 'ST', Value: ['Report (PDF)'] }, // Document Title
-        '00420012': { vr: 'LO', Value: ['application/pdf'] }, // MIME Type
-        '00420011': { vr: 'OW', Value: [pdfBinary] }, // PDF bytes
-    };
-};
-
-export const mapJsonToEncapsulatedHtmlDicom = (studyJson: ReportResponseItem, version: any, htmlText: string, studyInstanceUid: string, sopInstanceUid: string, seriesInstanceUid: string) => {
-    return {
-        '00080005': { vr: 'CS', Value: ['ISO_IR 192'] }, // UTF-8
-
-        // SOP Common
-        '00080016': { vr: 'UI', Value: ['1.2.840.10008.5.1.4.1.1.104.2'] }, // Encapsulated CDA/Text
-        '00080018': { vr: 'UI', Value: [sopInstanceUid] },
-
-        // Study / Series
-        '0020000D': { vr: 'UI', Value: [studyInstanceUid] },
-        '0020000E': { vr: 'UI', Value: [seriesInstanceUid] },
-        '00080060': { vr: 'CS', Value: ['DOC'] },
-        '00200011': { vr: 'IS', Value: ['2'] },
-        '00200013': { vr: 'IS', Value: [String(version.versionNumber)] },
-
-        // Patient
-        '00100010': {
-            vr: 'PN',
-            Value: [{ Alphabetic: toAscii(formatDicomName(studyJson.patientName ?? 'unnamed')) }],
+        '00420010': {
+            vr: 'ST',
+            Value: [`Report (${mimeType === 'application/pdf' ? 'PDF Report' : 'HTML Report'})`],
         },
-        '00100020': { vr: 'LO', Value: [toAscii(studyJson.patientId ?? '')] },
-
-        // Study
-        '00080020': { vr: 'DA', Value: [toAscii(formatDateToDA(studyJson.studyDate ?? ''))] },
-        '00081030': { vr: 'LO', Value: [toAscii(studyJson.studyDescription ?? '')] },
-        // Encapsulated Document
-        '00420010': { vr: 'ST', Value: ['Report (HTML)'] },
-        '00420012': { vr: 'LO', Value: ['text/xml'] },
+        '00420012': { vr: 'LO', Value: [mimeType] },
         '00420011': {
-            vr: 'OW',
-            Value: [new TextEncoder().encode(htmlText)],
+            vr: mimeType === 'application/pdf' ? 'OW' : 'OB',
+            Value: binaryContent, // number[] for dump2dcm
         },
     };
 };
 
-// To convert string to ASCII by removing non-ASCII characters
-function toAscii(value?: string | undefined): string | undefined {
-    if (!value) return value;
+function toAscii(value?: string): string {
+    if (!value) return '';
     const normalized = value.normalize('NFKD');
-    let result = '';
-
-    for (let i = 0; i < normalized.length; i++) {
-        const code = normalized.charCodeAt(i);
-        if (code <= 0x7f) {
-            result += normalized[i];
-        }
-    }
-    return result;
+    return Array.from(normalized)
+        .filter((ch) => ch.charCodeAt(0) >= 0x20 && ch.charCodeAt(0) <= 0x7e)
+        .join('');
 }
