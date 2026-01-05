@@ -6,10 +6,10 @@
 
 import { ServiceRequest } from 'fhir/r4';
 import { CONSTANT, loggerService } from '../../../../../utilities';
-import { validateServiceRequestResource } from '../../utils/validator/servicerequest/servicerequest.validator';
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
 import { WorklistService } from '../../../../../dbManager/services';
 import { inspect } from 'util';
+import { validateServiceRequestResource } from '../../utils/validator/serviceRequest/serviceRequest.validator';
 
 const { STATUS_CODE } = CONSTANT;
 
