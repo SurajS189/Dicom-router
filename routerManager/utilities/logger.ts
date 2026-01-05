@@ -11,9 +11,13 @@ import { CONSTANT } from '.';
 import { ENVIRONMENT } from '../configurationManager';
 import * as fsp from 'node:fs/promises';
 
+const STARTUP_TIMESTAMP = new Date()
+    .toISOString()
+    .replace(/[:.]/g, '-');
+
 const { CONFIGURATION } = CONSTANT;
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
-const logDir = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
+const BASE_LOG_DIR = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
 
 /**
  * Logger class for handling console and file logging.
@@ -82,25 +86,29 @@ export class Logger {
      */
     private fileTransportSetup(): void {
         try {
-            if (!fs.existsSync(logDir)) {
-                fs.mkdirSync(logDir, { recursive: true });
+            if (!fs.existsSync(BASE_LOG_DIR)) {
+                fs.mkdirSync(BASE_LOG_DIR, { recursive: true });
             }
 
-            const currentDate = new Date().toISOString().split('T')[0];
-            const logFilePath = path.join(logDir, `${currentDate}.log`);
-            const timestampFormat = winston.format.timestamp({
-                format: ENVIRONMENT.LOG_TIME_FORMAT,
-            });
             this.transports.push(
                 new winston.transports.File({
-                    filename: logFilePath,
+                    filename: path.join(
+                        BASE_LOG_DIR,
+                        `${STARTUP_TIMESTAMP}.log`
+                    ),
                     level: this.level,
                     handleExceptions: true,
-                    format: winston.format.combine(timestampFormat, winston.format.json()),
-                }),
+                    maxsize: ENVIRONMENT.MAX_LOG_FILE_SIZE_MB * 1024 * 1024, // 10 MB
+                    format: winston.format.combine(
+                        winston.format.timestamp({
+                            format: ENVIRONMENT.LOG_TIME_FORMAT,
+                        }),
+                        winston.format.json(),
+                    ),
+                })
             );
         } catch (err) {
-            console.error(`Failed to create log directory ${logDir}:`, err);
+            console.error(`Failed to create log directory ${BASE_LOG_DIR}:`, err);
         }
     }
 
@@ -109,40 +117,25 @@ export class Logger {
      *
      * @param logDirectroy - Directory path containing log files.
      */
-    public async cleanupOldLogs(logDirectory: string = logDir): Promise<void> {
+    public async cleanupOldLogs(logDirectory: string = BASE_LOG_DIR): Promise<void> {
         try {
             const files = await fsp.readdir(logDirectory);
             const maxFileAgeDays = ENVIRONMENT.LOG_MAX_FILE_AGE_DAYS ?? CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS;
 
             // Identify the current log file (skip it)
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
-
-            const currentLogFile = `${yyyy}-${mm}-${dd}.log`;
+            const today = new globalThis.Date().getTime();
+            const DATE_PREFIX_REGEX = /^(\d{4}-\d{2}-\d{2})/;
 
             const deletionTasks = files.map(async (file) => {
                 const filePath = path.join(logDirectory, file);
 
-                // Skip the current active log file
-                if (file === currentLogFile) {
-                    return;
-                }
-
-                // Extract date from file name (assuming YYYY-MM-DD.log)
-                const baseName = path.basename(file, path.extname(file)); // remove extension
-
-                const match = /^(\d{4}-\d{2}-\d{2})\.log$/.exec(file);
+                const match = DATE_PREFIX_REGEX.exec(file);
                 if (!match) return;
-                
-                const fileDate = new Date(baseName);
-                if (isNaN(fileDate.getTime())) {
-                    return;
-                }
 
-                const ageMs = today.getTime() - fileDate.getTime();
-                const ageDays = ageMs / (1000 * 60 * 60 * 24);
+                const fileDate = new Date(match[1]);
+                if (isNaN(fileDate.getTime())) return;
+
+                const ageDays = (today - fileDate.getTime()) / (1000 * 60 * 60 * 24);
 
                 if (ageDays > maxFileAgeDays) {
                     try {
