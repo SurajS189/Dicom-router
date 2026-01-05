@@ -48,25 +48,21 @@ class ReportService {
             const convertedReports: ReportsResponsePayload = Array.isArray(response) ? response : [];
             loggerService.warn(`ReportService: Fetched ${convertedReports.length} reports from ${fromDateQuery} to ${toDateQuery}.`);
             // enqueue each report
-            let queuedCount = 0;
             if (Array.isArray(convertedReports) && convertedReports.length > 0) {
                 for (const report of convertedReports) {
                     loggerService.info(`ReportService: ReportId=${report.id}, ` + `VersionUpdatedAt=${report.reports?.[0]?.versions?.[0]?.updatedAt}`);
                     const modality = report.modality?.toUpperCase() ?? '';
                     const priority = modality.includes('US') ? 2 : 0;
-                    if (report.transferStatus == null || report.transferStatus === '' || report.transferStatus === CONSTANT.REPORTS.TRANSFER_STATUS.NA) {
-                        await reportProcessingQueue.enqueue(report, priority);
-                        queuedCount++;
-                        loggerService.info(`Queued ${report.id} for processing with priority ${priority}.`);
+                    await reportProcessingQueue.enqueue(report, priority);
+                    loggerService.info(`Queued ${report.id} for processing with priority ${priority}.`);
 
-                        const worklistUpdatePayload: WorklistModel = {
-                            transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.PENDING,
-                        };
+                    const worklistUpdatePayload: WorklistModel = {
+                        transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.PENDING,
+                    };
 
-                        await WorklistClient.updateWorklistById(report.id ?? '', worklistUpdatePayload);
-                    }
+                    await WorklistClient.updateWorklistById(report.id ?? '', worklistUpdatePayload);
                 }
-                loggerService.info(`Queued ${queuedCount} reports for processing.`);
+                loggerService.info(`Queued ${convertedReports.length} reports for processing.`);
             }
 
             // Update last fetch time to toDate
