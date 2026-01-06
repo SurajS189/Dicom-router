@@ -64,12 +64,12 @@ export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: 
         contained: [
             {
                 resourceType: 'Patient',
-                id: 'patient-1',
+                id: modal?.patientId ?? 'patient-1',
             },
         ],
 
         subject: {
-            reference: '#patient-1',
+            reference: `#${modal?.patientId ?? 'patient-1'}`,
         },
         code: {
             coding: [
@@ -79,7 +79,7 @@ export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: 
                     display: 'Radiology Diagnostic study note',
                 },
             ],
-            text: modal.studyDescription || 'Radiology Report',
+            text: modal.studyDescription || 'Report',
         },
 
         effectiveDateTime: new Date().toISOString(),
