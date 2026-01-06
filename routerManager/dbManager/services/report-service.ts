@@ -53,6 +53,9 @@ class ReportService {
                     loggerService.info(`ReportService: ReportId=${report.id}, ` + `VersionUpdatedAt=${report.reports?.[0]?.versions?.[0]?.updatedAt}`);
                     const modality = report.modality?.toUpperCase() ?? '';
                     const priority = modality.includes('US') ? 2 : 0;
+                    if (typeof report.source !== 'string' || report.source.trim() === '') {
+                        report.source = ENVIRONMENT.REPORT_DEFAULT_SOURCE;
+                    }
                     await reportProcessingQueue.enqueue(report, priority);
                     loggerService.info(`Queued ${report.id} for processing with priority ${priority}.`);
 

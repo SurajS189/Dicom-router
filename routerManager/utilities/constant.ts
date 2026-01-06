@@ -190,6 +190,7 @@ export default {
     },
     REPORTS: {
         REPORT_FETCH_INTERVAL_NAME: 'reports',
+        REPORT_DEFAULT_SOURCE: 'INNOVXCARE-RIS',
         REPORTS_RETRIVE_PROCESS_INTERVAL_MS: 60000, // 60 seconds
         TRANSFER_STATUS: {
             PENDING: 'PENDING',
