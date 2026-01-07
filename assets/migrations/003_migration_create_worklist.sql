@@ -24,15 +24,19 @@ CREATE TABLE IF NOT EXISTS tb_worklist (
   anatomy                   TEXT CHECK (length(anatomy) <= 250),
   reporting_doctor          TEXT CHECK (length(reporting_doctor) <= 100),
   institution_name          TEXT CHECK (length(institution_name) <= 100),
-  is_deleted                BOOLEAN NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
-  created_at                TEXT DEFAULT (datetime('now')),
-  updated_at                TEXT DEFAULT (datetime('now')),
   pacs_sync_status          TEXT CHECK (length(pacs_sync_status) <= 10),
   study_uuid                TEXT CHECK (length(study_uuid) <= 150),
   visit_id                  TEXT,
   router_id                 TEXT,
   innovxcare_id             TEXT,
-  external_id               TEXT
+  external_id               TEXT,
+  mwl_created               BOOLEAN NOT NULL DEFAULT 0,
+  mwl_created_at            TEXT CHECK (mwl_created_at IS NULL OR mwl_created_at LIKE '____-__-__ __:__:__'),
+  retry_count               INTEGER NOT NULL DEFAULT 0,
+  last_error                TEXT,
+  is_deleted                BOOLEAN NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+  created_at                TEXT NOT NULL DEFAULT (datetime('now')) CHECK (created_at LIKE '____-__-__ __:__:__'),
+  updated_at                TEXT NOT NULL DEFAULT (datetime('now')) CHECK (updated_at LIKE '____-__-__ __:__:__')
 );
 
 
@@ -48,6 +52,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_worklist_unique_external_id
 ON tb_worklist(external_id)
 WHERE external_id IS NOT NULL;
 
+CREATE INDEX IF NOT EXISTS idx_tb_worklist_created_at ON tb_worklist(created_at);
+
 -- keep updated_at fresh if caller forgets to set it
 DROP TRIGGER IF EXISTS trg_tb_worklist_touch_updated_at;
 CREATE TRIGGER trg_tb_worklist_touch_updated_at
@@ -58,16 +64,4 @@ BEGIN
   UPDATE tb_worklist SET updated_at = datetime('now') WHERE id = OLD.id;
 END;
 
--- local MWL status table (separate from worklist)
-CREATE TABLE IF NOT EXISTS tb_mwl_status (
-  id             TEXT PRIMARY KEY,          -- corresponds to tb_worklist.id
-  mwl_created    BOOLEAN NOT NULL DEFAULT 0,
-  mwl_created_at TEXT DEFAULT (datetime('now')),
-  retry_count    BOOLEAN NOT NULL DEFAULT 0,
-  last_error     TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_mwl_created ON tb_mwl_status(mwl_created);
-
 RELEASE migrate;
-PRAGMA foreign_keys=ON;
