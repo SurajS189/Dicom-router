@@ -7,6 +7,7 @@
 import { DiagnosticReport } from 'fhir/r4';
 import { DiagnosticReportModel } from '../../../../../../modelsManager';
 import { ReportResponseItem } from '../../../../../../modelsManager/report-payload.modal';
+import crypto from 'crypto';
 
 /**
  * @function - Receives diagnostic report and
@@ -47,6 +48,11 @@ export function modelToFhirGetDiagnosticReport(data: DiagnosticReportModel): Dia
  * Builds a DiagnosticReport FHIR R4 resource.
  */
 export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: Array<{ contentType: string; title: string; base64data: string }>): DiagnosticReport {
+    // We hash the patientid inorder to avoid validation error due to slash in patientId.
+    // We use Identifier value to store actual patientId.
+    const patientIdSource = modal?.patientId ?? 'unknown-patient';
+    const patientHash = crypto.createHash('sha256').update(patientIdSource).digest('hex').slice(0, 24);
+
     return {
         resourceType: 'DiagnosticReport',
         id: modal.id,
@@ -64,12 +70,20 @@ export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: 
         contained: [
             {
                 resourceType: 'Patient',
-                id: modal?.patientId ?? 'patient-1',
+                id: `patient-${patientHash}`, // using hashed patientId to avoid special character issues & using Identifier to store actual patientId
+                identifier: modal?.patientId
+                    ? [
+                        {
+                            system: 'urn:innovxcare:patientId',
+                            value: modal.patientId,
+                        },
+                    ]
+                    : undefined,
             },
         ],
 
         subject: {
-            reference: `#${modal?.patientId ?? 'patient-1'}`,
+            reference: `#${`patient-${patientHash}`}`,
         },
         code: {
             coding: [
