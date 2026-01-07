@@ -131,7 +131,7 @@ class WorklistRepository {
 
                 if (status === CONSTANT.PACS_SYNC_STATUS.STARTED) {
                     const stmt = await db.prepare(`
-                    INSERT INTO tb_mwl_status (id, mwl_created, mwl_created_at, retry_count, last_error)
+                    INSERT INTO tb_worklist (id, mwl_created, mwl_created_at, retry_count, last_error)
                     VALUES (?, 1, datetime('now'), 0, NULL)
                     ON CONFLICT(id) DO UPDATE SET
                         mwl_created    = 1,
@@ -144,11 +144,11 @@ class WorklistRepository {
                     await stmt.finalize();
                 } else {
                     const stmt = await db.prepare(`
-                    INSERT INTO tb_mwl_status (id, mwl_created, retry_count, last_error)
+                    INSERT INTO tb_worklist (id, mwl_created, retry_count, last_error)
                     VALUES (?, 0, 1, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         mwl_created = 0,
-                        retry_count = tb_mwl_status.retry_count + 1,
+                        retry_count = tb_worklist.retry_count + 1,
                         last_error  = ?
                     `);
 
