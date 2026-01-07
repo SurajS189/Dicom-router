@@ -28,14 +28,12 @@ class WorklistService {
                     id: undefined,
                     name: orderData?.patient?.name ?? orderData?.worklist?.patientName,
                     gender: formatGenderForAPI(orderData?.patient?.gender ?? orderData?.worklist?.patientSex) ?? undefined,
-                    hospitalId: patientId,
                 };
             } else {
                 patientPayload = {
                     ...orderData?.patient,
                     gender: formatGenderForAPI(orderData?.patient?.gender ?? existingPatient?.gender) ?? undefined,
                     id: existingPatient?.innovxcare_id,
-                    hospitalId: patientId,
                 };
             }
 
