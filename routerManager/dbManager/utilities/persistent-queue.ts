@@ -171,17 +171,17 @@ export class PersistentQueue<T> {
 
     async drainAndShutdown() {
         loggerService.info(`[${this.queueName}] Draining queue...`);
-
+    
         // Stop taking new tasks
         this.queue.pause();
-
+    
         // Wait until:
         //   - no running tasks
         //   - queue is empty
         await this.queue.onEmpty();
         await this.queue.onIdle();
-
+    
         loggerService.info(`[${this.queueName}] Shutdown complete.`);
     }
-
+    
 }
