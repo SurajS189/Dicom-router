@@ -5,14 +5,16 @@
  */
 
 import { OrthancPayload } from '../../../modelsManager';
-import stableSeriesQueue from '../../../S3Manager/queue/stableSeries.queue';
+import { OrthancStableSeriesQueue } from '../../S3Manager/workers/stable-series.queue';
+import { loggerService } from '../../../utilities';
 
 /**
- * Receives data containing a series ID and enqueues it into the stableSeriesQueue.
+ * Receives data containing a series ID and enqueues it into the OrthancStableSeriesQueue.
  *
  * @param {StableSeriesData} data - The data object containing the seriesId to enqueue.
  * @returns {Promise<void>} A promise that resolves when the data is successfully enqueued.
  */
 export async function stableSeriesReceiveData(data: OrthancPayload): Promise<void> {
-    stableSeriesQueue.enqueue(data);
+    loggerService.info(`Priority: ${data?.stableSeries?.priority ?? 0}`);
+    await OrthancStableSeriesQueue.enqueue(data, data?.stableSeries?.priority ?? 0);
 }

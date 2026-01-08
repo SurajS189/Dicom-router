@@ -7,7 +7,6 @@
 import { AuthResponse } from './auth-response.model';
 import { DiagnosticReportModel } from './diagnostic-report.model';
 import { EnvironmentConfig } from './environment-config.model';
-import { MessageQueueItem } from './message-queue.model';
 import { PatientModel } from './patient.model';
 import { SenderConfig } from './sender-config.model';
 import { ServiceRequestModel } from './service-request.model';
@@ -17,12 +16,13 @@ import { WorklistModel } from './worklist.model';
 import { VisitModel } from './visit.model';
 import { StableSeriesData } from './stable-series.model';
 import { OrthancPayload } from './orthanc-payload.model';
+import { PersistentQueueItem } from './persistent-queue-item.model';
+import { TrasherModel } from './trasher-model';
 
 export {
     AuthResponse,
     DiagnosticReportModel,
     EnvironmentConfig,
-    MessageQueueItem,
     PatientModel,
     SenderConfig,
     ServiceRequestModel,
@@ -32,4 +32,6 @@ export {
     VisitModel,
     StableSeriesData,
     OrthancPayload,
+    PersistentQueueItem,
+    TrasherModel
 };

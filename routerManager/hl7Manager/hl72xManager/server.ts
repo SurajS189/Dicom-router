@@ -5,12 +5,11 @@
  */
 
 import { Server, InboundRequest } from 'node-hl7-server';
-import HL7MessageQueue from './queue/hl7_message_queue';
-import './worker/message_processor_worker';
 import { getProcessorByVersion } from './utils/getProcessorByVersion';
 import { CONSTANT, loggerService } from '../../utilities';
 import { ENVIRONMENT } from '../../configurationManager';
 import { inspect } from 'util';
+import HL7MessageQueue from './worker/hl7-message-queue';
 
 export async function startHL7Server(): Promise<void> {
     try {
@@ -18,28 +17,26 @@ export async function startHL7Server(): Promise<void> {
 
         const server = new Server();
 
-        const inboundListener = server.createInbound(
-            { port: PORT },
-            async(req: InboundRequest, res: any) => {
-                loggerService.info(`Message Recieved in HL7 server.`);
-                const parsedMessage = req.getMessage();
+        const inboundListener = server.createInbound({ port: PORT }, async(req: InboundRequest, res: any) => {
+            loggerService.info(`Message Recieved in HL7 server.`);
+            const parsedMessage = req.getMessage();
 
-                try {
-                    const hl7Version: string = parsedMessage.get(CONSTANT.HL7.MESSAGE_HEADER.VERSION).toString();
-                    const hl7processor = getProcessorByVersion(hl7Version);
+            try {
+                const hl7Version: string = parsedMessage.get(CONSTANT.HL7.MESSAGE_HEADER.VERSION).toString();
+                const hl7processor = getProcessorByVersion(hl7Version);
 
-                    if (!hl7processor.validateMessage(parsedMessage)) {
-                        loggerService.info('Basic MSH validation failed. Please check required fields.');
-                        await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
-                    } else {
-                        HL7MessageQueue.enqueue({ message: parsedMessage, response_events: res });
-                    }
-                } catch (error: any) {
-                    loggerService.error(`Internal processing failed: ${String(error.message).substring(0, 100)}...`);
-                    await res.sendResponse('AE');
+                if (!hl7processor.validateMessage(parsedMessage)) {
+                    loggerService.info('Basic MSH validation failed. Please check required fields.');
+                    await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
+                } else {
+                    await HL7MessageQueue.enqueue(parsedMessage.toString());
+                    await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ACCEPT);
                 }
+            } catch (error: any) {
+                loggerService.error(`Internal processing failed: ${String(error.message).substring(0, 100)}...`);
+                await res.sendResponse('AE');
             }
-        );
+        });
 
         inboundListener.on('listen', () => {
             loggerService.info(`HL7 Router Server listening on port ${PORT}`);
@@ -56,6 +53,7 @@ export async function startHL7Server(): Promise<void> {
         process.on('SIGINT', async() => {
             loggerService.info('SIGINT received, closing HL7 server...');
             await inboundListener.close();
+            await HL7MessageQueue.drainAndShutdown();
             process.exit(CONSTANT.HL7.EXIT_CODE);
         });
         process.on('uncaughtException', (error) => {
@@ -67,5 +65,4 @@ export async function startHL7Server(): Promise<void> {
     } catch (error) {
         loggerService.error(`Fatal error: ${inspect(error)}`);
     }
-
 }

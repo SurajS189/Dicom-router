@@ -1,6 +1,6 @@
 /**
- * @file  [dbUtil.ts]
- * @description Utility functions in DB
+ * @file  [run-with-retry.ts]
+ * @description Utility functions run with retry for DB operations.
  * @author Quest-Global
  */
 
@@ -19,7 +19,7 @@ export async function runWithRetry<T>(
     fn: () => Promise<T>,
     opts: { retries?: number; baseDelayMs?: number } = {}
 ): Promise<T> {
-    const retries = opts.retries ?? typeof LOCAL_DB.RETRY_COUNT === 'string' ? Number(LOCAL_DB.RETRY_COUNT) : LOCAL_DB.RETRY_COUNT;
+    const retries = opts.retries ?? LOCAL_DB.RETRY_COUNT;
     const base = opts.baseDelayMs ?? LOCAL_DB.DELAY;
 
     for (let attempt = 0; ; attempt++) {

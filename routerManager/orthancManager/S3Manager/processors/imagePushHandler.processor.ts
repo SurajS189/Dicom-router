@@ -6,11 +6,11 @@
 
 import path from 'path';
 import fsPromises from 'fs/promises';
-import retryS3UploadQueue from '../queue/retryS3Upload.queue';
-import { CONSTANT, loggerService } from '../../utilities';
-import { S3Client, WorklistClient } from '../../apiManager';
-import { StableSeriesData, UploadSeriesInfo } from '../../modelsManager';
+import { CONSTANT, loggerService } from '../../../utilities';
+import { S3Client, WorklistClient } from '../../../apiManager';
+import { StableSeriesData, UploadSeriesInfo } from '../../../modelsManager';
 import { inspect } from 'util';
+import { deleteCompletedWorklists } from '../../MWLManager/controllers/mwl.controller';
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.
@@ -37,11 +37,10 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
  * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
  *
  * @param {StableSeriesData} data - Object containing series information (`seriesId`, `exportFolder`, `seriesFolder`).
- * @param {number} retries - Number of retries remaining in case of upload failure.
  * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
  *
  */
-export async function imagePushHandler(data: StableSeriesData, retries: number): Promise<void> {
+export async function imagePushHandler(data: StableSeriesData): Promise<void> {
     const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
     if (!seriesId || !studyId || !exportFolder) {
@@ -102,6 +101,7 @@ export async function imagePushHandler(data: StableSeriesData, retries: number):
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
         await WorklistClient.updateStatusById(studyId, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
+        await deleteCompletedWorklists(studyId);
 
         // Delete entire folder including all ZIPs
         try {
@@ -112,11 +112,6 @@ export async function imagePushHandler(data: StableSeriesData, retries: number):
         }
 
     } catch (error) {
-        const remainingRetries = retries ?? 0;
-        loggerService.warn(`remaining retry upload: ${inspect(remainingRetries)}`);
-        if (remainingRetries > 0) {
-            retryS3UploadQueue.enqueue({ ...data, retries: remainingRetries });
-        }
         loggerService.error(`Error uploading ZIP file for seriesId ${data?.seriesId}: ${inspect((error as Error))}`);
         throw error;
     }

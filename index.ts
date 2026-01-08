@@ -11,11 +11,19 @@ import { migrate } from './routerManager/dbManager/dbInfra/migrate';
 import { dbPath } from './routerManager/dbManager/dbInfra/connection';
 import { inspect } from 'util';
 import { loggerService } from './routerManager/utilities';
+import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
+import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
+import { startTrasherSystem } from './routerManager/utilities/trasher';
 
-function InitializingDB() {
+async function InitializingDB() {
     try {
-        migrate();
+        await migrate();
         loggerService.info(`Initializing DB ready at: ${inspect(dbPath)}`);
+
+        // Restore and initialize queues
+        await HL7MessageQueue.initialize();
+        await OrthancStableSeriesQueue.initialize();
+        startTrasherSystem();
     } catch (error) {
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
     }
