@@ -12,6 +12,7 @@ export function startTrasherSystem() {
     loggerService.info('Running Trasher System...');
     scheduler.loadDbJobs();
     scheduler.loadFileJobs();
+    scheduler.loadOrthancJobs();
 
     scheduler.start();
 }
