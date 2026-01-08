@@ -29,8 +29,6 @@ CREATE TABLE IF NOT EXISTS tb_worklist (
   visit_id                  TEXT,
   router_id                 TEXT,
   innovxcare_id             TEXT,
-  source                    TEXT CHECK (length(source) <= 100),
-  transfer_status           TEXT CHECK (length(transfer_status) <= 100),
   external_id               TEXT,
   mwl_created               BOOLEAN NOT NULL DEFAULT 0,
   mwl_created_at            TEXT CHECK (mwl_created_at IS NULL OR mwl_created_at LIKE '____-__-__ __:__:__'),
