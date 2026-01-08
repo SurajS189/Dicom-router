@@ -76,17 +76,9 @@ async function ensureExecutableOnDisk(): Promise<string> {
         process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS
             ? 'dump2dcm.exe'
             : 'dump2dcm';
-    const platformDir = getPlatformBinDir();
-    const exeName =
-        process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS
-            ? 'dump2dcm.exe'
-            : 'dump2dcm';
 
     if (isPackaged) {
         // Read from snapshot; write to real FS (tmp)
-        const bundledDir = path.resolve(__dirname, '../assets/bin', platformDir);
-        const tempDir = path.join(os.tmpdir(), `dump2dcm-${platformDir}`);
-        const exePath = path.join(tempDir, exeName);
         const bundledDir = path.resolve(__dirname, '../assets/bin', platformDir);
         const tempDir = path.join(os.tmpdir(), `dump2dcm-${platformDir}`);
         const exePath = path.join(tempDir, exeName);
@@ -103,23 +95,10 @@ async function ensureExecutableOnDisk(): Promise<string> {
                 );
             }
 
-        if (!(await pathExists(exePath))) {
-            await mkdir(tempDir, { recursive: true });
-
-            const files = await fs.readdir(bundledDir);
-            for (const file of files) {
-                await copyFile(
-                    path.join(bundledDir, file),
-                    path.join(tempDir, file)
-                );
-            }
-
             if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
-                await chmod(exePath, 0o755);
                 await chmod(exePath, 0o755);
             }
         }
-        return exePath;
         return exePath;
     }
 
