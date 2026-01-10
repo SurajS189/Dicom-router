@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from "../../../configurationManager";
+import { ENVIRONMENT } from '../../../configurationManager';
 
 // Formats a full name string into DICOM Person Name (PN) format: Family^Given^Middle.
 function formatDicomName(name: string): string {

@@ -126,7 +126,7 @@ export class Logger {
             const today = new globalThis.Date().getTime();
             const DATE_PREFIX_REGEX = /^(\d{4}-\d{2}-\d{2})/;
 
-            const deletionTasks = files.map(async (file) => {
+            const deletionTasks = files.map(async(file) => {
                 const filePath = path.join(logDirectory, file);
 
                 const match = DATE_PREFIX_REGEX.exec(file);

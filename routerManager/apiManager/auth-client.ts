@@ -14,7 +14,7 @@ const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
 let cachedToken: string | undefined = undefined;
 let tokenExpiry: number | undefined = undefined;
-const tokenRetryCount: number = parseInt(ENVIRONMENT.TOKEN_RETRY_COUNT || '', 10) || parseInt(CONSTANT.TOKEN_RETRY_COUNT, 10);
+const tokenRetryCount: number = ENVIRONMENT.TOKEN_RETRY_COUNT || CONSTANT.TOKEN_RETRY_COUNT;
 
 export class AuthClient {
     /**

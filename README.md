@@ -29,7 +29,8 @@
 - Persistent storage of message data for audit and processing
 - Orthanc integration for DICOM modality push events
 - Console logging with formatting in local development
-- Environment-based configuration
+- File logging for production
+- config file based configuration
 
 ## Architecture Overview
 
@@ -131,7 +132,23 @@ Update below values in ~/.spark-dicom-router/config.json for local development
   "SERVER_API_PASSWORD": "",
   "ORTHANC_STATUS_URL": "http://127.0.0.1:8042",
   "ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN": "true",
-  "ORTHANC_START_COMMAND_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command"
+  "ORTHANC_START_COMMAND_PATH": "",
+  "ORTHANC_DATA_RETENTION_DAYS": 14,
+  "TOKEN_RETRY_COUNT": 3,
+  "HTTP_PROXY": "",
+  "HTTPS_PROXY": "",
+  "LOCAL_DB_PATH": "",
+  "LOCAL_DB_RETRY_COUNT": 1,
+  "LOCAL_DB_RETENTION_DAYS": 14,
+  "LOG_MAX_FILE_AGE_DAYS": 7,
+  "LOG_TIME_FORMAT": "YYYY-MM-DD HH:mm:ss",
+  "QUEUE_RETRY_COUNT": 3,
+  "QUEUE_RETENTION_DAYS": 14,
+  "QUEUE_CONCURRENCY": 1,
+  "TURN_ON_TRASHER": true,
+  "TRASHER_SHEDULE_INTERVAL_MS": 86400000,
+  "CREATE_WL_WITH_WORKLIST_ID": true,
+  "MAX_LOG_FILE_SIZE_MB": 10
 }
 
 ```
@@ -248,152 +265,7 @@ Both these schemas are making use of json-schema-draft-06 which can be download 
 
 #### Configuration of Orthanc
 
-For the time being, we need to configure orthanc separately from router.
-
-#### Orthanc config json (configMacOS.json):
-
-- Need to add the lua script file path in LuaScripts.
-- Need to add the path for Worklist folder
-- Need to add the path for worklist plugin
-```
-{
-  "Name": "MyOrthanc",
-  "Verbose": true,
-  "RemoteAccessAllowed": true,
-  "AuthenticationEnabled" : false,
-  "RegisteredUsers" : {
-    "orthanc" : "orthanc"
-  },
-
-  "Plugins": [
-      "./libModalityWorklists.dylib"
-  ],
-
-
-  // Number of seconds without receiving any instance before a
-  // patient, a study or a series is considered as stable.
-  "StableAge" : 10, 
-  "LuaScripts": [
-    "./lua/OnStableSeriesExport.lua"
-  ],
-
-  "ExecuteLuaEnabled": true,
-
-  "Worklists": {
-    "Enable": true,
-    "Database": "./Worklists",
-    "EnableComputedFields": true
-  },
-
-  "DicomModalities": {
-    "findscu": [ "FINDSCU", "127.0.0.1", 4242 ],
-    "ixcrouter": [ "IXCROUTER", "127.0.0.1", 4242 ],
-    "orthanc": ["ORTHANC", "127.0.0.1", 4242 ]
-  },
-
-  "DicomModalitiesAETitle": ["IXCROUTER", "FINDSCU", "ORTHANC"], 
-  
-  "DicomAet": "ORTHANC",
-  "DicomPort": 4242,
-  "DicomScp": true,
-  "DicomServerEnabled": true,
-
-  "OrthancExplorer2": {
-    "Enable": true,
-    "IsDefaultOrthancUI": false
-  },
-  
-  "LuaScriptsVariables": {
-    "RouterStableSeriesURL": "http://localhost:3500/orthanc-handler/stableseries",
-    "OrthancSeriesExportFolder": "/Path/to/folder/OrthancSeriesExports"
-  }
-}
-
-```
-
-##### Lua Script for Orthanc:
-
-- Need to specify the api endpoint of the router where we will send the stableSeries data.
-- Need to specify the Series export folder where zip files will be stored.
-
-```
--- OnStableSeriesExport.lua
-
--- To get the export path and webhookurl from Orthanc config file
-local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
-local exportFolder = luaConfig["OrthancSeriesExportFolder"]
-local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
-
-if exportFolder ~= nil then
-  os.execute("mkdir -p " .. exportFolder)
-else
-  error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
-end
-
-
--- Generic notifier using HttpPost for external URLs
-local function notifyWebhook(eventName, payloadTable)
-  local jsonPayload = DumpJson(payloadTable)
-  local ok, err = HttpPost(
-    WEBHOOK_URL,
-    jsonPayload,
-    { ["Content-Type"] = "application/json" }
-  )
-  if ok then
-    print(eventName .. ": Notification sent successfully.")
-  else
-    print(eventName .. ": Failed to send notification: " .. tostring(err))
-  end
-end
-
--- Get current timestamp
-local function GetTimestamp()
-  return os.date("%Y%m%d_%H%M%S")
-end
-
--- Triggered when a new DICOM instance is stored
-function OnStoredInstance(instanceId, tags, metadata, origin)
-  local iid = tostring(instanceId or "<nil>")
-  print("OnStoredInstance triggered for InstanceID: " .. iid)
-end
-
--- Called when a DICOM series becomes stable
-function OnStableSeries(seriesId, tags)
-  local seriesInstanceUID = tags["SeriesInstanceUID"]
-  local timestamp = GetTimestamp()
-  local filename = seriesInstanceUID .. "_" .. timestamp .. ".zip"
-  local seriesFolder = exportFolder .. "/" .. seriesInstanceUID
-  os.execute("mkdir -p " .. seriesFolder)
-  local filePath = seriesFolder .. "/" .. filename
-
-  -- Download ZIP archive of the series
-  local zipData = RestApiGet("/series/" .. seriesId .. "/archive")
-
-  -- Write to disk
-  local f = assert(io.open(filePath, "wb"))
-  f:write(zipData)
-  f:close()
-
-  print("Exported series to: " .. filePath)
-
-  local study = ParseJson(RestApiGet("/series/" .. seriesId .. "/study"))
-
-  local studyUUID = study["ID"]
-
-  local payload = {
-    event = "OnStableSeries",
-    seriesId = seriesInstanceUID,
-    studyId= studyUUID,
-    timestamp = timestamp,
-    filePath = filePath,
-    seriesFolder = seriesFolder,
-    exportFolder = exportFolder,
-    
-  }
-  notifyWebhook("OnStableSeries", payload)
-end
-
-```
+For the time being, we need to configure orthanc separately from router. The Orthanc configuration file(orthanc.json) and lua script will be auto generated by the application when you run it for the first time.
 
 ## Troubleshooting
 

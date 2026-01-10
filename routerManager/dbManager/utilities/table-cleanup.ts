@@ -9,7 +9,7 @@ import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from './run-with-retry';
 
 export async function tableCleanup(item: any) {
-    await runWithRetry(async () => {
+    await runWithRetry(async() => {
         const db = await getDb();
         const query = `
             DELETE FROM ${item.table}

@@ -20,7 +20,7 @@ export type EnvironmentConfig = {
   SERVER_API_USERNAME?: string;
   SERVER_API_PASSWORD?: string;
   S3_UPLOAD_RETRY_COUNT?: number;
-  TOKEN_RETRY_COUNT?: string;
+  TOKEN_RETRY_COUNT: number;
   WORKLIST_FOLDER_NAME?: string;
   ORTHANC_START_STOP_PROCESS_INTERVAL_MS?: number;
   MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS?: number;

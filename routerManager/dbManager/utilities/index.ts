@@ -8,8 +8,8 @@ import { PersistentQueue } from './persistent-queue';
 import { runWithRetry } from './run-with-retry';
 import { tableCleanup } from './table-cleanup';
 
-export { 
+export {
     PersistentQueue,
     runWithRetry,
     tableCleanup,
- };
+};
