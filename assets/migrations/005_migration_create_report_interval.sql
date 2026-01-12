@@ -1,7 +1,7 @@
 /**
- * @file  [003_migration_create_report_interval.sql]
+ * @file  [005_migration_create_report_interval.sql]
  * @description table to store last report fetch timestamp
- * @author
+ * @author Quest Global
  */
 
 PRAGMA foreign_keys = OFF;

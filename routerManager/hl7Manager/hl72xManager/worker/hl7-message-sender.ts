@@ -1,3 +1,10 @@
+/**
+ * @file hl7-message-sender.ts
+ * @description HL7 MessageSender to send HL7 messages directly to specified IP and port.
+ * @author Quest-Global
+ */
+
+import { ENVIRONMENT } from '../../../configurationManager';
 import { HL7DirectSendPayload } from '../../../modelsManager';
 import { loggerService } from '../../../utilities';
 import { Client, Message } from 'node-hl7-client';
@@ -17,7 +24,7 @@ export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<v
                 connection?.destroy?.();
                 reject(new Error(`HL7 ACK timeout for ${payload.ip}:${payload.port}`));
             }
-        }, 10000); // 10 seconds timeout
+        }, ENVIRONMENT.HL7_SENDING_TIMEOUT_MS);
 
         try {
             connection = client.createConnection({ port: payload.port }, (res) => {
@@ -55,6 +62,7 @@ export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<v
                 if (!settled) {
                     settled = true;
                     clearTimeout(timeout);
+                    connection?.destroy?.();
                     reject(err);
                 }
             });
@@ -62,6 +70,7 @@ export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<v
             if (!settled) {
                 settled = true;
                 clearTimeout(timeout);
+                connection?.destroy?.();
                 reject(error);
             }
         }

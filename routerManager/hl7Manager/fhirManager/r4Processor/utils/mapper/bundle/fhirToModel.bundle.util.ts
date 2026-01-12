@@ -26,7 +26,7 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
         throw new Error(`Meta source: ${data?.meta?.source} is not valid or not found in the FHIR Bundle meta.source`);
     }
 
-    const result = findSourceAndDestinations('FHIR', data?.meta?.source || '');
+    const result = findSourceAndDestinations(data?.meta?.source || '');
     const receivingSource = result?.source?.UNIQUE_SOURCE_ID ?? '';
 
     if (!receivingSource) {

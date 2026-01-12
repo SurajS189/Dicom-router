@@ -1,3 +1,9 @@
+/**
+ * @file sendDICOM.ts
+ * @description DICOM sender class to send DICOM files using storescu.
+ * @author Quest-Global
+ */
+
 import { attachmentsAsBinary } from '../../utilities/report-util';
 import { generateDicomUid } from './utils/generateDicomUid.util';
 import { ReportClient } from '../../apiManager';

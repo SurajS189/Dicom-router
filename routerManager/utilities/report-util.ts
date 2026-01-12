@@ -1,3 +1,9 @@
+/**
+ * @file  report-util.ts
+ * @description Utility functions for report handling.
+ * @author Quest-Global
+ */
+
 import axios from 'axios';
 import { withRetry } from './retry-util';
 

@@ -1,4 +1,9 @@
-// file: sendDicomJsonViaDump2dcm.ts
+/**
+ * @file send-file-via-storescu.ts
+ * @description DICOM file sender using storescu.
+ * @author Quest-Global
+ */
+
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -15,7 +20,7 @@ export async function sendFileViaStorescu(content: Uint8Array | string, fileExte
         if (typeof content === 'string') {
             fs.writeFileSync(inputPath, content, 'utf8');
         } else {
-            fs.writeFileSync(inputPath, Buffer.from(content));
+            fs.writeFileSync(inputPath, content);
         }
 
         const env = {

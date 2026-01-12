@@ -1,3 +1,9 @@
+/**
+ * @file  send.diagnosticreport.controller.ts
+ * @description The controller file for sending a diagnostic report.
+ * @author Quest-Global
+ */
+
 import { DownloadUrlResponse, ReportResponseItem } from '../../../../../modelsManager/report-payload.modal';
 import { loggerService } from '../../../../../utilities';
 import { inspect } from 'util';

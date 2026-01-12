@@ -49,6 +49,7 @@ export default {
     HL7: {
         PORT: '2575',
         PROCESS_INTERVAL_MS: 1000,
+        SENDING_TIMEOUT_MS: 10000,
         EXIT_CODE: 0,
         MESSAGE_SEGMENT: 'MSA',
         MESSAGE_ACK: 'QAK',
