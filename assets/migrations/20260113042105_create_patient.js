@@ -1,0 +1,82 @@
+/**
+ * @file  [20260113042105_create_patient.sql]
+ * @description Table for patient
+ * @author Quest-Global
+ */
+
+/**
+ * @param {import('knex').Knex} knex
+ */
+exports.up = async function (knex) {
+    await knex.schema.createTable('tb_patient', (table) => {
+        table.text('id').primary();
+
+        table.text('name');
+        table.text('email');
+        table.text('address');
+        table.text('phone');
+        table.text('gender');
+        table.text('dob');
+        table.text('emergency_contact');
+        table.text('aadhaar_no');
+        table.text('innovxcare_id');
+        table.text('external_id');
+
+        table.boolean('is_active').notNullable().defaultTo(true);
+
+        table.timestamp('created_at').defaultTo(knex.fn.now());
+        table.timestamp('updated_at').defaultTo(knex.fn.now());
+
+        // CHECK constraints
+        table.check('length(name) <= 100');
+        table.check('length(email) <= 254');
+        table.check('length(address) <= 200');
+        table.check('length(phone) <= 15');
+        table.check('length(gender) <= 5');
+        table.check('length(emergency_contact) <= 15');
+        table.check('aadhaar_no IS NULL OR length(aadhaar_no) = 12');
+    });
+
+    // Indexes
+    await knex.raw(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_patient_innovxcare_id
+    ON tb_patient(innovxcare_id)
+    WHERE innovxcare_id IS NOT NULL
+  `);
+
+    await knex.raw(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_tb_patient_unique_external_id
+    ON tb_patient(external_id)
+    WHERE external_id IS NOT NULL
+  `);
+
+    await knex.schema.raw(`
+    CREATE INDEX IF NOT EXISTS idx_tb_patient_created_at
+    ON tb_patient(created_at)
+  `);
+
+    // Trigger to auto-update updated_at
+    await knex.raw(`
+    DROP TRIGGER IF EXISTS trg_tb_patient_touch_updated_at
+  `);
+
+    await knex.raw(`
+    CREATE TRIGGER trg_tb_patient_touch_updated_at
+    AFTER UPDATE ON tb_patient
+    FOR EACH ROW
+    WHEN NEW.updated_at = OLD.updated_at
+    BEGIN
+      UPDATE tb_patient
+      SET updated_at = CURRENT_TIMESTAMP
+      WHERE id = OLD.id;
+    END
+  `);
+};
+
+/**
+ * @param {import('knex').Knex} knex
+ */
+exports.down = async function (knex) {
+    await knex.raw(`DROP TRIGGER IF EXISTS trg_tb_patient_touch_updated_at`);
+    await knex.schema.dropTableIfExists('tb_patient');
+};

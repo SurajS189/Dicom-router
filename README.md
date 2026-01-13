@@ -117,7 +117,7 @@ Before you begin, ensure you have met the following requirements:
    ```
    for installation of dependencies
 
-## Configuration (.env)
+## Configuration
 
 Update below values in ~/.spark-dicom-router/config.json for local development
 
@@ -151,6 +151,21 @@ Update below values in ~/.spark-dicom-router/config.json for local development
   "MAX_LOG_FILE_SIZE_MB": 10
 }
 
+```
+
+### Create a new Migration Script
+```
+npm run create:migration -- <name_of_migration>
+```
+
+### Migrate to latest version
+```
+npm run migrate
+```
+
+### Rollback the last run
+```
+npm run rollback
 ```
 
 ## Usage

@@ -69,7 +69,7 @@ class WorklistService {
                     innovxcareId: patient?.id,
                     id: patientId,
                 };
-                localPatientId = await PatientRepository.insert(patientToSave);
+                localPatientId = await PatientRepository.create(patientToSave);
             }
 
             if (!existingVisit) {
@@ -83,10 +83,10 @@ class WorklistService {
                         id: existingPatient ? existingPatient.id : localPatientId,
                     },
                 };
-                await VisitRepository.insert(visitToSave);
+                await VisitRepository.create(visitToSave);
             }
             if (study) {
-                await WorklistRepository.insert({
+                await WorklistRepository.create({
                     worklist: {
                         ...study,
                         studyDate: orderData?.worklist?.studyDate ?? null,
