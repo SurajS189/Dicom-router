@@ -15,17 +15,17 @@ const DB_PATH = path.join(DB_DIR, `${CONSTANT.LOCAL_DB.NAME}.sqlite`);
 const MIGRATIONS_DIR = path.join(__dirname, CONSTANT.LOCAL_DB.MIGRATION_DIR_NAME);
 
 const config = {
-  development: {
-    client: 'sqlite3',
-    connection: {
-      filename: DB_PATH,
+    development: {
+        client: 'sqlite3',
+        connection: {
+            filename: DB_PATH,
+        },
+        useNullAsDefault: true,
+        migrations: {
+            directory: MIGRATIONS_DIR,
+            extension: 'js',
+        },
     },
-    useNullAsDefault: true,
-    migrations: {
-      directory: MIGRATIONS_DIR,
-      extension: 'js',
-    },
-  },
 };
 
 export default config;

@@ -12,53 +12,53 @@ import knex from '../knex';
 import { RepositoryBase } from './repository-base';
 
 class PatientRepository extends RepositoryBase {
-  constructor() {
-    super(knex, 'tb_patient');
-  }
+    constructor() {
+        super(knex, 'tb_patient');
+    }
     /**
      * Inserts a new patient record into the local SQLite database.
      */
     async create(patient: PatientModel): Promise<string> {
-      loggerService.info('PatientRepository.create called.');
-      try {
-        const id = crypto.randomUUID();
-  
-        await this.insert({
-            id,
-            name: patient.name,
-            email: patient.email,
-            address: patient.address,
-            phone: patient.phone,
-            gender: patient.gender,
-            dob: patient.dob,
-            emergency_contact: patient.emergencyContact,
-            aadhaar_no: patient.aadhaarNo,
-            innovxcare_id: patient.innovxcareId,
-            external_id: patient.id,
-          })
-  
-        return id;
-      } catch (error) {
-        loggerService.error(`PatientRepository: create error: ${inspect(error)}`);
-        throw error;
-      }
+        loggerService.info('PatientRepository.create called.');
+        try {
+            const id = crypto.randomUUID();
+
+            await this.insert({
+                id,
+                name: patient.name,
+                email: patient.email,
+                address: patient.address,
+                phone: patient.phone,
+                gender: patient.gender,
+                dob: patient.dob,
+                emergency_contact: patient.emergencyContact,
+                aadhaar_no: patient.aadhaarNo,
+                innovxcare_id: patient.innovxcareId,
+                external_id: patient.id,
+            });
+
+            return id;
+        } catch (error) {
+            loggerService.error(`PatientRepository: create error: ${inspect(error)}`);
+            throw error;
+        }
     }
-  
+
     /**
      * Retrieves the local patient ID using the external innovxcare_id.
      */
     async getByInnovxcareId(innovxcareId: string): Promise<any> {
-      loggerService.info('PatientRepository: getByInnovxcareId called.');
-      return this.getFrist({ innovxcare_id: innovxcareId });
+        loggerService.info('PatientRepository: getByInnovxcareId called.');
+        return this.getFrist({ innovxcare_id: innovxcareId });
     }
-  
+
     /**
      * Retrieves the local patient record using external_id.
      */
     async getByExternalId(externalId: string): Promise<any> {
-      loggerService.info('PatientRepository: getByExternalId called.');
-      return this.getFrist({ external_id: externalId });
+        loggerService.info('PatientRepository: getByExternalId called.');
+        return this.getFrist({ external_id: externalId });
     }
-  }
-  
-  export default new PatientRepository();
+}
+
+export default new PatientRepository();

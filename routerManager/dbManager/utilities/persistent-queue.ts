@@ -71,7 +71,7 @@ export class PersistentQueue<T> {
 
         try {
             // 1. Persist to DB
-            await runWithRetry(async () => {
+            await runWithRetry(async() => {
                 await knex('tb_message_queue').insert({
                     id,
                     queue_name: this.queueName,
@@ -138,7 +138,7 @@ export class PersistentQueue<T> {
      * associated error message in the database.
      */
     async incrementRetry(id: string, error: string) {
-        await runWithRetry(async () => {
+        await runWithRetry(async() => {
             await knex('tb_message_queue')
                 .where({ id })
                 .update({
@@ -152,7 +152,7 @@ export class PersistentQueue<T> {
      * Marks a queued item as successfully processed in the local SQLite database.
      */
     async markDone(id: string) {
-        await runWithRetry(async () => {
+        await runWithRetry(async() => {
             await knex('tb_message_queue').where({ id }).update({ status: 1 });
         });
     }
@@ -164,7 +164,7 @@ export class PersistentQueue<T> {
         loggerService.info(`Starting cleanup of old messages in queue: ${this.queueName}`);
         const retentionDays = ENVIRONMENT.QUEUE_RETENTION_DAYS;
 
-        await runWithRetry(async () => {
+        await runWithRetry(async() => {
             await knex('tb_message_queue')
                 .where('queue_name', this.queueName)
                 .andWhere('created_at', '<', knex.raw(`datetime('now', ? )`, [`-${retentionDays} days`]))

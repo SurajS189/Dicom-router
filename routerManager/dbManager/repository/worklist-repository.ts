@@ -12,39 +12,39 @@ import { RepositoryBase } from './repository-base';
 
 class WorklistRepository  extends RepositoryBase {
     constructor() {
-      super(knex, 'tb_worklist');
+        super(knex, 'tb_worklist');
     }
     /**
      * Insert a single worklist record.
      */
     async create(serviceRequest: ServiceRequestModel): Promise<void> {
         loggerService.info('WorklistRepository.create called.');
-    
+
         const record = {
-          id: crypto.randomUUID(),
-          study_date: serviceRequest?.worklist?.studyDate,
-          modality: serviceRequest?.worklist?.modality,
-          anatomy: serviceRequest?.worklist?.anatomy,
-          study_description: serviceRequest?.worklist?.studyDescription,
-          reporting_doctor: serviceRequest?.worklist?.reportingDoctor,
-          institution_name: serviceRequest?.worklist?.institutionName,
-          patient_name: serviceRequest?.worklist?.patientName,
-          patient_id: serviceRequest?.worklist?.patientID,
-          patient_sex: serviceRequest?.worklist?.patientSex,
-          patient_age: serviceRequest?.worklist?.patientAge,
-          study_number: serviceRequest?.worklist?.studyNumber,
-          study_uuid: serviceRequest?.worklist?.studyUUID,
-          pacs_sync_status: serviceRequest?.worklist?.pacsSyncStatus,
-          router_id: serviceRequest?.worklist?.routerId,
-          is_deleted: serviceRequest?.worklist?.isDeleted ? 1 : 0,
-          innovxcare_id: serviceRequest?.worklist?.innovxcareId,
-          visit_id: serviceRequest?.visit?.id,
-          external_id: serviceRequest?.worklist?.id,
+            id: crypto.randomUUID(),
+            study_date: serviceRequest?.worklist?.studyDate,
+            modality: serviceRequest?.worklist?.modality,
+            anatomy: serviceRequest?.worklist?.anatomy,
+            study_description: serviceRequest?.worklist?.studyDescription,
+            reporting_doctor: serviceRequest?.worklist?.reportingDoctor,
+            institution_name: serviceRequest?.worklist?.institutionName,
+            patient_name: serviceRequest?.worklist?.patientName,
+            patient_id: serviceRequest?.worklist?.patientID,
+            patient_sex: serviceRequest?.worklist?.patientSex,
+            patient_age: serviceRequest?.worklist?.patientAge,
+            study_number: serviceRequest?.worklist?.studyNumber,
+            study_uuid: serviceRequest?.worklist?.studyUUID,
+            pacs_sync_status: serviceRequest?.worklist?.pacsSyncStatus,
+            router_id: serviceRequest?.worklist?.routerId,
+            is_deleted: serviceRequest?.worklist?.isDeleted ? 1 : 0,
+            innovxcare_id: serviceRequest?.worklist?.innovxcareId,
+            visit_id: serviceRequest?.visit?.id,
+            external_id: serviceRequest?.worklist?.id,
         };
-    
+
         await this.insert(record);
         loggerService.info(`Worklist inserted: ${record.external_id}`);
-      }
+    }
 
     /**
      * Bulk insert worklists

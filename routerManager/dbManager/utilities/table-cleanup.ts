@@ -9,7 +9,7 @@ import knex from '../knex';
 import { runWithRetry } from './run-with-retry';
 
 export async function tableCleanup(item: { table: string; column: string; days: number; where?: string }) {
-    await runWithRetry(async () => {
+    await runWithRetry(async() => {
         const queryBuilder = knex(item.table).where(item.column, '<', knex.raw(`datetime('now', ?)`, [`-${item.days} days`])) as any;
 
         if (item.where) {
