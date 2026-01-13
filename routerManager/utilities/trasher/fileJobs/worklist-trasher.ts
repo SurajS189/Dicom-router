@@ -10,7 +10,7 @@ import { cleanupOldWorklistFiles } from '../../../orthancManager/MWLManager/work
 
 export const OldWorklistFilesTrasherJob: TrasherModel = {
     name: 'old_worklist_file_cleanup',
-    schedule: ENVIRONMENT.TRASHER_SHEDULE_INTERVAL_MS,
+    schedule: ENVIRONMENT.TRASHER_CRON_SCHEDULE,
 
     async run() {
         await cleanupOldWorklistFiles();

@@ -11,7 +11,7 @@ import { TrasherModel } from '../../../modelsManager';
 
 export const OrthancStudyTrasherJob: TrasherModel = {
     name: 'orthanc_cleanup',
-    schedule: ENVIRONMENT.TRASHER_SHEDULE_INTERVAL_MS,
+    schedule: ENVIRONMENT.TRASHER_CRON_SCHEDULE,
     async run() {
         try {
             const studyIds = await OrthancClient.fetchStudies();

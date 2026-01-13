@@ -104,17 +104,22 @@ class WorklistService {
         }
     }
 
-    async fetchPendingWorklists(): Promise<void> {
+    async fetchPendingWorklists(): Promise<any[]> {
         try {
             loggerService.info('WorklistService.fetchPendingWorklists called.');
             // 1. Fetch from cloud
             const response = await WorklistClient.getByStatus(CONSTANT.PACS_SYNC_STATUS.SCHEDULED);
-            const convertedWorklists = convertKeysToSnakeCase(response?.data);
+
+            const raw = response?.data ?? [];
+            const convertedWorklists = Array.isArray(raw)
+                ? convertKeysToSnakeCase(raw)
+                : [];
 
             // 2. Save each worklist locally
-            if (Array.isArray(convertedWorklists) && convertedWorklists.length > 0) {
+            if (convertedWorklists.length > 0) {
                 await WorklistRepository.bulkInsert(convertedWorklists);
             }
+
             return convertedWorklists;
         } catch (error) {
             loggerService.error(`WorklistService.fetchPendingWorklists, Error: ${inspect(error)}`);

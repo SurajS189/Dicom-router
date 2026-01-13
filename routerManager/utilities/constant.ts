@@ -231,6 +231,6 @@ export default {
     },
     TRASHER: {
         TURN_ON_TRASHER: true,
-        SHEDULE_INTERVAL_MS: 86400000, // run every 24 hours
+        TRASHER_CRON_SCHEDULE: '0 0 * * *', // run every day
     }
 };

@@ -41,6 +41,7 @@
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "knex": "^3.1.0",
+    "node-cron": "^4.2.1",
     "node-hl7-server": "^3.3.0",
     "p-queue": "^6.6.2",
     "p-retry": "^7.0.0",

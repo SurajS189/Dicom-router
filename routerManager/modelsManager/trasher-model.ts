@@ -6,6 +6,6 @@
 
 export interface TrasherModel {
     name: string;
-    schedule: number;   // run every X ms
+    schedule: string;   // expression for cron schedule
     run: () => Promise<void>;
 }

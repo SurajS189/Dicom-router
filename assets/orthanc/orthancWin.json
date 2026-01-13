@@ -127,7 +127,8 @@
 
   // The list of the known DICOM modalities
   "DicomModalities" : {
-    "dvtk" : [ "DVTK", "192.168.29.161", 104 ]
+    // Replace IP-ADDRESS as string and PORT as number format
+    "dvtk" : [ "DVTK", "IP-ADDRESS", 104 ]
     /**
      * Uncommenting the following line would enable Orthanc to
      * connect to an instance of the "storescp" open-source DICOM
