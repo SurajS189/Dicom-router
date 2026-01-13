@@ -10,7 +10,7 @@ import loggerService from '../../logger';
 
 export const LogsTrasherJob: TrasherModel = {
     name: 'logs_cleanup',
-    schedule: ENVIRONMENT.TRASHER_SHEDULE_INTERVAL_MS,
+    schedule: ENVIRONMENT.TRASHER_CRON_SCHEDULE,
 
     async run() {
         loggerService.cleanupOldLogs();

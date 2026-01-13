@@ -11,6 +11,7 @@ import { LogsTrasherJob } from './fileJobs/log-trasher';
 import { OldWorklistFilesTrasherJob } from './fileJobs/worklist-trasher';
 import { OrthancStudyTrasherJob } from './orthancJobs/studies-trasher';
 import { trasherQueue } from './trasher-queue';
+import cron from 'node-cron';
 
 export class TrasherScheduler {
     private jobs: TrasherModel[] = [];
@@ -62,14 +63,20 @@ export class TrasherScheduler {
                     console.error(`Immediate run failed for job ${job.name}:`, err);
                 });
 
-            // Schedule future runs
-            setInterval(() => {
+            // Cron scheduled run
+            if (!cron.validate(job.schedule)) {
+                console.error(`Invalid cron schedule for job ${job.name}: ${job.schedule}`);
+                continue;
+            }
+
+            cron.schedule(job.schedule, () => {
                 trasherQueue
                     .add(() => job.run())
-                    .catch((err) => {
+                    .catch(err => {
                         console.error(`Scheduled run failed for job ${job.name}:`, err);
                     });
-            }, job.schedule);
+            });
+
         }
     }
 }

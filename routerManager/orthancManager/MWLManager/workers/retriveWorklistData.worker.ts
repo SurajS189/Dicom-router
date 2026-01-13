@@ -28,10 +28,8 @@ async function retriveWorklistData() {
     try {
         const pendingWorklists = await worklistService.fetchPendingWorklists();
 
-        if (Array.isArray(pendingWorklists)) {
-            for (const item of pendingWorklists) {
-                convertJsonToDicomJson(item, item?.id);
-            }
+        for (const item of pendingWorklists) {
+            convertJsonToDicomJson(item, item?.id);
         }
     } catch (error) {
         loggerService.error(`Error on retriveWorklistData: ${inspect(error)}`);
