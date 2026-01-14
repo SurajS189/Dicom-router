@@ -33,6 +33,7 @@
     "@types/fhir": "^0.0.41",
     "ajv": "^8.17.1",
     "axios": "^1.10.0",
+    "comment-json": "^4.5.1",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "node-cron": "^4.2.1",
