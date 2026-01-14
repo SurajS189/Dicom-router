@@ -4,10 +4,10 @@
  * @author Quest-Global
  */
 export interface HL7DirectSendPayload {
-    id?: string;
-    message: string;
-    ip: string;
-    port: number;
+    ID?: string;
+    MESSAGE: string;
+    IP: string;
+    PORT: number;
 }
 
 export interface HL7ProcessingResult {

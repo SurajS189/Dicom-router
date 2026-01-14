@@ -12,7 +12,7 @@ import { Client, Message } from 'node-hl7-client';
 export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<void> {
     return new Promise<void>((resolve, reject) => {
         const client = new Client({
-            host: payload.ip,
+            host: payload.IP,
         });
 
         let settled = false;
@@ -22,12 +22,12 @@ export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<v
             if (!settled) {
                 settled = true;
                 connection?.destroy?.();
-                reject(new Error(`HL7 ACK timeout for ${payload.ip}:${payload.port}`));
+                reject(new Error(`HL7 ACK timeout for ${payload.IP}:${payload.PORT}`));
             }
         }, ENVIRONMENT.HL7_SENDING_TIMEOUT_MS);
 
         try {
-            connection = client.createConnection({ port: payload.port }, (res) => {
+            connection = client.createConnection({ port: payload.PORT }, (res) => {
                 (async() => {
                     try {
                         const ack = res.getMessage();
@@ -36,7 +36,7 @@ export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<v
                         loggerService.info(`HL7 ACK received: ${ackText}`);
 
                         if (!ackText.includes('|AA|')) {
-                            throw new Error(`HL7 negative ACK from ${payload.ip}:${payload.port}. ACK: ${ackText}`);
+                            throw new Error(`HL7 negative ACK from ${payload.IP}:${payload.PORT}. ACK: ${ackText}`);
                         }
 
                         if (!settled) {
@@ -56,7 +56,7 @@ export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<v
                 })().catch(() => {});
             });
 
-            const parsedMessage = new Message({ text: payload.message });
+            const parsedMessage = new Message({ text: payload.MESSAGE });
 
             connection.sendMessage(parsedMessage).catch((err: Error) => {
                 if (!settled) {

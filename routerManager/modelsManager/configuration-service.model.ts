@@ -5,8 +5,8 @@
  */
 
 export type HL7Source = {
-    UNIQUE_SOURCE_ID?: string;
-    TYPE?: 'HL7';
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'HL7';
     IP?: string;
     PORT?: string;
     SENDING_APPLICATION?: string;
@@ -15,16 +15,16 @@ export type HL7Source = {
 };
 
 export type FHIRSource = {
-    UNIQUE_SOURCE_ID?: string;
-    TYPE?: 'FHIR';
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'FHIR';
     API_URL?: string;
     META_SOURCE_DETAIL?: string;
     FORWARD_IDS?: string[];
 };
 
 export type DICOMSource = {
-    UNIQUE_SOURCE_ID?: string;
-    TYPE?: 'DICOM_NODE';
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'DICOM_NODE';
     IP?: string;
     PORT?: number;
     AE_TITLE?: string;
@@ -34,8 +34,8 @@ export type DICOMSource = {
 export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource;
 
 export type HL7Destination = {
-    DEST_ID?: string;
-    TYPE?: 'HL7';
+    DEST_ID: string;
+    TYPE: 'HL7';
     IP?: string;
     PORT?: number;
     RECEIVING_APPLICATION?: string;
@@ -43,14 +43,14 @@ export type HL7Destination = {
 };
 
 export type FHIRDestination = {
-    DEST_ID?: string;
-    TYPE?: 'FHIR';
+    DEST_ID: string;
+    TYPE: 'FHIR';
     API_URL?: string;
 };
 
 export type DICOMDestination = {
-    DEST_ID?: string;
-    TYPE?: 'DICOM_NODE';
+    DEST_ID: string;
+    TYPE: 'DICOM_NODE';
     IP?: string;
     PORT?: number;
     AE_TITLE?: string;

@@ -72,10 +72,10 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
 
             // Enqueue the HL7 message for sending
             const payloadToSend = {
-                id: payload.id,
-                message: hl7Message.toString(),
-                ip: target.IP,
-                port: target.PORT,
+                ID: payload.id,
+                MESSAGE: hl7Message.toString(),
+                IP: target.IP,
+                PORT: target.PORT,
             };
 
             await sendHL7MessageDirectly(payloadToSend);

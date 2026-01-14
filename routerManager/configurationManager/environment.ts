@@ -50,6 +50,7 @@ function loadConfigFile(): Partial<EnvironmentConfig> {
                 TRASHER_CRON_SCHEDULE: CONSTANT.TRASHER.TRASHER_CRON_SCHEDULE,
                 CREATE_WL_WITH_WORKLIST_ID: CONSTANT.CREATE_WL_WITH_WORKLIST_ID,
                 MAX_LOG_FILE_SIZE_MB: CONSTANT.CONFIGURATION.MAX_LOG_FILE_SIZE_MB,
+                CONFIGURATION_SERVICE: CONSTANT.CONFIGURATION_SERVICE as CONFIGURATION_SERVICE,
             };
 
             fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');

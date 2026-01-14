@@ -243,8 +243,59 @@ export default {
         RETENTION_DAYS: 14,
         CONCURRENCY: 1,
     },
+    CONFIGURATION_SERVICE: {
+        SOURCES: [
+            {
+                UNIQUE_SOURCE_ID: 'hl7_source_1',
+                TYPE: 'HL7',
+                IP: 'IP-ADDRESS-1',
+                PORT: 58822,
+                SENDING_APPLICATION: 'SENDER_QUERY_APP',
+                SENDING_FACILITY: 'SENDER_QUERY_FACILITY',
+                FORWARD_IDS: ['destid-2', 'destid-3'],
+            },
+            {
+                UNIQUE_SOURCE_ID: 'fhir_source_1',
+                TYPE: 'FHIR',
+                API_URL: 'https://example.com/fhir-api-endpoint',
+                META_SOURCE_DETAIL: 'fhir-source-meta-sample',
+                FORWARD_IDS: ['destid-1', 'destid-3'],
+            },
+            {
+                UNIQUE_SOURCE_ID: 'INNOVXCARE-RIS',
+                TYPE: 'HL7',
+                IP: 'IP-ADDRESS-2',
+                PORT: 64578,
+                SENDING_APPLICATION: 'SENDER_QUERY_APP',
+                SENDING_FACILITY: 'SENDER_QUERY_FACILITY',
+                FORWARD_IDS: ['destid-3', 'destid-2'],
+            },
+        ],
+        DESTINATIONS: [
+            {
+                DEST_ID: 'destid-1',
+                TYPE: 'HL7',
+                IP: 'IP-ADDRESS-3',
+                PORT: 64578,
+                RECEIVING_APPLICATION: 'RECEIVER_APP',
+                RECEIVING_FACILITY: 'RECEIVER_FACILITY',
+            },
+            {
+                DEST_ID: 'destid-2',
+                TYPE: 'FHIR',
+                API_URL: 'https://example.com/fhir-api-endpoint',
+            },
+            {
+                DEST_ID: 'destid-3',
+                TYPE: 'DICOM_NODE',
+                IP: 'IP-ADDRESS-3',
+                PORT: 4242,
+                AE_TITLE: 'ORTHANC',
+            },
+        ],
+    },
     TRASHER: {
         TURN_ON_TRASHER: true,
         TRASHER_CRON_SCHEDULE: '0 0 * * *', // run every day
-    }
+    },
 };
