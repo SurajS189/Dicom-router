@@ -9,4 +9,4 @@ import bundleRouter from './bundle.route';
 
 const router = express.Router();
 export default router
-    .post('/', bundleRouter);
+    .use('/', bundleRouter);

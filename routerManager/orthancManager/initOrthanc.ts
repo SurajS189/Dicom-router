@@ -22,7 +22,7 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
 
     const isPackaged = !!(process as any).pkg;
     if (!isPackaged) {
-        loggerService.info('Development mode detected; copying Orthanc assets to disk.');
+        loggerService.info('Development mode detected. Skipping Orthanc asset extraction.');
         return;
     }
 
@@ -83,21 +83,16 @@ async function ensureExecutableOnDisk(): Promise<string> {
         const tempDir = path.join(os.tmpdir(), `dump2dcm-${platformDir}`);
         const exePath = path.join(tempDir, exeName);
 
-        // Only copy if missing
-        if (!(await pathExists(exePath))) {
-            await mkdir(tempDir, { recursive: true });
+        // Always refresh binaries from packaged assets
+        await mkdir(tempDir, { recursive: true });
 
-            const files = await fs.readdir(bundledDir);
-            for (const file of files) {
-                await copyFile(
-                    path.join(bundledDir, file),
-                    path.join(tempDir, file)
-                );
-            }
+        const files = await fs.readdir(bundledDir);
+        for (const file of files) {
+            await copyFile(path.join(bundledDir, file), path.join(tempDir, file));
+        }
 
-            if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
-                await chmod(exePath, 0o755);
-            }
+        if (process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
+            await chmod(exePath, 0o755);
         }
         return exePath;
     }

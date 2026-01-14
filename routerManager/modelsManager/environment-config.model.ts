@@ -46,7 +46,7 @@ export type EnvironmentConfig = {
     QUEUE_CONCURRENCY?: number;
     CONFIGURATION_SERVICE?: CONFIGURATION_SERVICE;
     TURN_ON_TRASHER?: boolean;
-    TRASHER_SHEDULE_INTERVAL_MS: number;
+    TRASHER_CRON_SCHEDULE: string;
     CREATE_WL_WITH_WORKLIST_ID: boolean;
     MAX_LOG_FILE_SIZE_MB: number;
 };
