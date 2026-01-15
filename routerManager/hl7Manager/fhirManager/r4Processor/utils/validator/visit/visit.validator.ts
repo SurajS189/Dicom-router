@@ -27,10 +27,10 @@ export function validateVisitResource(visit: any): {
   isValid: boolean;
   message: string;
 } {
-    if (visit?.resourceType !== CONSTANT.FHIR.VISIT_RESOURCE_TYPE) {
+    if (visit?.resourceType !== CONSTANT.FHIR.RESOURCE_TYPE.ENCOUNTER) {
         return {
             isValid: false,
-            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.VISIT_RESOURCE_TYPE}.`
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.ENCOUNTER}.`
         };
     }
 

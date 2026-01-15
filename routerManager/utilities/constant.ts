@@ -156,9 +156,6 @@ export default {
     },
     FHIR: {
         PORT: '3000',
-        VISIT_RESOURCE_TYPE: 'Encounter',
-        SERVICE_REQUEST_RESOURCE_TYPE: 'ServiceRequest',
-        BUNDLE_RESOURCE_TYPE: 'Bundle',
         STATUS: 'active',
         PATIENT_REGISTERATION: {
             RESOURCE_TYPE: 'Patient',
@@ -167,8 +164,15 @@ export default {
             AADHAAR_SYSTEM: 'https://uidai.gov.in',
             EMERGENCY_CONTACT_CODE: 'C',
         },
-        DIAGNOSTIC_REPORT: {
-            RESOURCE_TYPE: 'DiagnosticReport',
+        RESOURCE_TYPE: {
+            PATIENT: 'Patient',
+            ENCOUNTER: 'Encounter',
+            DIAGNOSTIC_REPORT: 'DiagnosticReport',
+            SERVICE_REQUEST: 'ServiceRequest',
+            BUNDLE: 'Bundle',
+        },
+        VERSIONS: {
+            R4: 'R4',
         },
     },
     ORTHANC: {

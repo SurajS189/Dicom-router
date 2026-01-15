@@ -10,6 +10,8 @@ import { Bundle } from 'fhir/r4';
 import { validateBundleRequestResource } from '../../utils/validator/bundle/bundle.validator';
 import { fhirToModelBundleCreation } from '../../utils/mapper/bundle/fhirToModel.bundle.util';
 import { inspect } from 'util';
+import FHIRMessageQueue from '../../../worker/fhir-message-queue';
+import { FHIRQueuePayload } from '../../../../../modelsManager/fhir-queue.model';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -20,21 +22,35 @@ const { STATUS_CODE } = CONSTANT;
  * @returns  - Add data to worklist DB and returns status.
  */
 export async function createBundle(data: Bundle) {
-
     try {
         loggerService.info('FHIR R4: createBundle called');
-        const validationResult = validateBundleRequestResource(data);
-        if (!validationResult.isValid) {
-            loggerService.error(`FHIR bundle request validation failed: ${inspect(validationResult.message)}`);
-            return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
-        }
+        const payload: FHIRQueuePayload = {
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE,
+            resourceData: data,
+            timestamp: new Date().toISOString(),
+            version: CONSTANT.FHIR.VERSIONS.R4,
+        };
 
-        const response = fhirToModelBundleCreation(data);
-        const serviceRequest = await WorklistService.createAndStoreServiceRequest(response);
-        return { statusCode: STATUS_CODE.SUCCESS, data: serviceRequest };
+        await FHIRMessageQueue.enqueue(JSON.stringify(payload));
+        return { statusCode: STATUS_CODE.ACCEPT, data: null };
     } catch (error) {
         loggerService.error(`FHIR R4: createBundle error: ${inspect(error)}`);
         throw error;
     }
+}
 
+export async function processBundle(data: Bundle) {
+    try {
+        const validationResult = validateBundleRequestResource(data);
+        if (!validationResult.isValid) {
+            loggerService.error(`FHIR Bundle R4 request validation failed: ${inspect(validationResult.message)}`);
+            return { result: validationResult };
+        }
+        const response = fhirToModelBundleCreation(data);
+        const serviceRequest = await WorklistService.createAndStoreServiceRequest(response);
+        return serviceRequest;
+    } catch (error) {
+        loggerService.error(`FHIR R4: processBundle error: ${inspect(error)}`);
+        throw error;
+    }
 }

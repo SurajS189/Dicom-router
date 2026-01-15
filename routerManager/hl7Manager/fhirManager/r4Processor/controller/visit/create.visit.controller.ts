@@ -10,6 +10,8 @@ import { validateVisitResource } from '../../utils/validator/visit/visit.validat
 import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhirToModel.visit.util';
 import { VisitService } from '../../../../../dbManager/services';
 import { inspect } from 'util';
+import { FHIRQueuePayload } from '../../../../../modelsManager/fhir-queue.model';
+import FHIRMessageQueue from '../../../worker/fhir-message-queue';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -23,19 +25,35 @@ export async function createVisit(data: Encounter) {
 
     try {
         loggerService.info('FHIR R4: createVisit called');
-        const validationResult = validateVisitResource(data);
-        if (!validationResult.isValid) {
-            loggerService.error(`FHIR visit validation failed: ${inspect(validationResult.message)}`);
-            return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
-        }
+        const payload: FHIRQueuePayload = {
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.ENCOUNTER,
+            resourceData: data,
+            timestamp: new Date().toISOString(),
+            version: CONSTANT.FHIR.VERSIONS.R4,
+        };
 
-        const response = fhirToModelVisitCreation(data);
-
-        const visit = await VisitService.createAndStoreVisit(response);
-        return { statusCode: STATUS_CODE.SUCCESS, data: visit };
+        await FHIRMessageQueue.enqueue(JSON.stringify(payload));
+        return { statusCode: STATUS_CODE.ACCEPT, data: null };
     } catch (error) {
         loggerService.error(`FHIR R4: createVisit error: ${inspect(error)}`);
         throw error;
     }
 
+}
+
+export async function processVisit(data: Encounter) {
+    try {
+        loggerService.info('FHIR R4: processVisit worker started');
+        const validationResult = validateVisitResource(data);
+        if (!validationResult.isValid) {
+            loggerService.error(`FHIR Visit R4 validation failed: ${inspect(validationResult.message)}`);
+            return { result: validationResult };
+        }
+        const response = fhirToModelVisitCreation(data);
+        const visit = await VisitService.createAndStoreVisit(response);
+        return visit;
+    } catch (error) {
+        loggerService.error(`FHIR R4: processVisit error: ${inspect(error)}`);
+        throw error;
+    }
 }

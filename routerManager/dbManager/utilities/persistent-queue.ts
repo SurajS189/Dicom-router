@@ -62,7 +62,7 @@ export class PersistentQueue<T> {
      * into the local SQLite database for crash-recovery durability.
      */
     async enqueue(item: T, priority?: number) {
-        loggerService.info(`${this.queueName}: Enqueued.`);
+        loggerService.info(`${this.queueName}: Enqueued with priority ${priority ?? 0}`);
         const id = crypto.randomUUID();
 
         // 1. Persist to DB

@@ -26,10 +26,10 @@ export function validateBundleRequestResource(bundleRequest: any): {
   isValid: boolean;
   message: string;
 } {
-    if (bundleRequest?.resourceType !== CONSTANT.FHIR.BUNDLE_RESOURCE_TYPE) {
+    if (bundleRequest?.resourceType !== CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE) {
         return {
             isValid: false,
-            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.BUNDLE_RESOURCE_TYPE}.`
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE}.`
         };
     }
 
