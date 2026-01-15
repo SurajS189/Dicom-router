@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS tb_worklist (
   institution_name          TEXT CHECK (length(institution_name) <= 100),
   pacs_sync_status          TEXT CHECK (length(pacs_sync_status) <= 10),
   study_uuid                TEXT CHECK (length(study_uuid) <= 150),
+  source                    TEXT CHECK (length(source) <= 100),
+  transfer_status           TEXT CHECK (length(transfer_status) <= 20),
   visit_id                  TEXT,
   router_id                 TEXT,
   innovxcare_id             TEXT,
