@@ -27,10 +27,10 @@ export function validateServiceRequestResource(serviceRequest: any): {
   isValid: boolean;
   message: string;
 } {
-    if (serviceRequest?.resourceType !== CONSTANT.FHIR.SERVICE_REQUEST_RESOURCE_TYPE) {
+    if (serviceRequest?.resourceType !== CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST) {
         return {
             isValid: false,
-            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.SERVICE_REQUEST_RESOURCE_TYPE}.`
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST}.`
         };
     }
 

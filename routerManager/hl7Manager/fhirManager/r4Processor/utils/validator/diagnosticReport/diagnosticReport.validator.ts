@@ -27,10 +27,10 @@ export function validateDiagnosticReportResource(diagnosticReport: any): {
   isValid: boolean;
   message: string;
 } {
-    if (diagnosticReport?.resourceType !== CONSTANT.FHIR.DIAGNOSTIC_REPORT_RESOURCE_TYPE) {
+    if (diagnosticReport?.resourceType !== CONSTANT.FHIR.RESOURCE_TYPE.DIAGNOSTIC_REPORT) {
         return {
             isValid: false,
-            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.DIAGNOSTIC_REPORT_RESOURCE_TYPE}.`
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.DIAGNOSTIC_REPORT}.`
         };
     }
 

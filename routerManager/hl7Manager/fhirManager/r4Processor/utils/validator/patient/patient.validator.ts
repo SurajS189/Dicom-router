@@ -26,10 +26,10 @@ export function validatePatientResource(patient: any): {
   isValid: boolean;
   message: string;
 } {
-    if (patient?.resourceType !== CONSTANT.FHIR.PATIENT_REGISTERATION.RESOURCE_TYPE) {
+    if (patient?.resourceType !== CONSTANT.FHIR.RESOURCE_TYPE.PATIENT) {
         return {
             isValid: false,
-            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.PATIENT_REGISTERATION.RESOURCE_TYPE}.`
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.PATIENT}.`
         };
     }
 

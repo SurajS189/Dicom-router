@@ -158,10 +158,6 @@ export default {
     },
     FHIR: {
         PORT: '3000',
-        VISIT_RESOURCE_TYPE: 'Encounter',
-        SERVICE_REQUEST_RESOURCE_TYPE: 'ServiceRequest',
-        DIAGNOSTIC_REPORT_RESOURCE_TYPE: 'DiagnosticReport',
-        BUNDLE_RESOURCE_TYPE: 'Bundle',
         STATUS: 'active',
         PATIENT_REGISTERATION: {
             RESOURCE_TYPE: 'Patient',
@@ -170,8 +166,15 @@ export default {
             AADHAAR_SYSTEM: 'https://uidai.gov.in',
             EMERGENCY_CONTACT_CODE: 'C',
         },
-        DIAGNOSTIC_REPORT: {
-            RESOURCE_TYPE: 'DiagnosticReport',
+        RESOURCE_TYPE: {
+            PATIENT: 'Patient',
+            ENCOUNTER: 'Encounter',
+            DIAGNOSTIC_REPORT: 'DiagnosticReport',
+            SERVICE_REQUEST: 'ServiceRequest',
+            BUNDLE: 'Bundle',
+        },
+        VERSIONS: {
+            R4: 'R4',
         },
     },
     ORTHANC: {
@@ -179,7 +182,7 @@ export default {
         DEVICE: 'ORTHANC',
         TYPE: 'AUTO',
         WORKLIST_FOLDER_NAME: 'Worklists',
-        EXPORT_FOLDER: 'OrthancSeriesExports',
+        EXPORT_FOLDER_PATH: 'OrthancSeriesExports',
         STATUS: 'notStarted',
         STATUS_URL: 'http://127.0.0.1:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
@@ -188,6 +191,13 @@ export default {
         MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
         DATA_RETENTION_DAYS: 14,
+        REPLACE_ORTHANC_CONFIG_JSON: false,
+        REPLACE_ORTHANC_LUA_SCRIPT: false,
+        REPLACE_ORTHANC_RUN_SCRIPT: false,
+        STABLE_SERIES_ENDPOINT: '/orthanc-handler/stableseries',
+        DICOM_MODALITIES: {
+            'dvtk': [ 'DVTK', 'IP-ADDRESS', 104 ] as [string, string, number],
+        },
     },
     REPORTS: {
         REPORT_FETCH_INTERVAL_NAME: 'reports',
@@ -297,5 +307,5 @@ export default {
     TRASHER: {
         TURN_ON_TRASHER: true,
         TRASHER_CRON_SCHEDULE: '0 0 * * *', // run every day
-    },
+    }
 };
