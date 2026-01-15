@@ -2,6 +2,8 @@ import path from 'path';
 import os from 'os';
 import { promises as fs } from 'fs';
 import { CONSTANT, loggerService } from '../utilities';
+import { ENVIRONMENT } from '../configurationManager';
+import { updateOrthancJson } from './utils/update-orthanc-json.util';
 
 const { copyFile, chmod, mkdir, stat } = fs;
 
@@ -14,6 +16,21 @@ async function pathExists(p: string): Promise<boolean> {
         throw e;
     }
 }
+
+async function copyIfNeeded(src: string, dest: string, replaceFlag?: boolean): Promise<void> {
+    try {
+        await fs.access(dest);
+        if (replaceFlag !== true) {
+            loggerService.info(`Skipping existing file: ${dest}`);
+            return;
+        }
+    } catch {
+        loggerService.info(`Destination file does not exist, will copy: ${dest}`);
+    }
+    loggerService.info(`Copying Orthanc asset: ${src} -> ${dest}`);
+    await fs.copyFile(src, dest);
+}
+
 
 export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<void> {
     if (!commandPath) {
@@ -49,19 +66,17 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
     const configRealName = 'orthanc.json';
     const jsonsrcPath = path.join(bundledAssetsDir, configName);
     const jsondestPath = path.join(destRoot, configRealName);
-    if (!(await pathExists(jsondestPath)))
-        await copyFile(jsonsrcPath, jsondestPath);
+    await copyIfNeeded(jsonsrcPath, jsondestPath, ENVIRONMENT.REPLACE_ORTHANC_CONFIG_JSON);
+    await updateOrthancJson(jsondestPath);
 
     const luaFile = 'orthanc.lua';
     const luasrcPath = path.join(bundledAssetsDir, luaFile);
     const luadestPath = path.join(destRoot, luaFile);
-    if (!(await pathExists(luadestPath)))
-        await copyFile(luasrcPath, luadestPath);
+    await copyIfNeeded(luasrcPath, luadestPath, ENVIRONMENT.REPLACE_ORTHANC_LUA_SCRIPT);
 
     const runsrcPath = path.join(bundledAssetsDir, runScript);
     const rundestPath = path.join(destRoot, runScript);
-    if (!(await pathExists(rundestPath)))
-        await copyFile(runsrcPath, rundestPath);
+    await copyIfNeeded(runsrcPath, rundestPath, ENVIRONMENT.REPLACE_ORTHANC_RUN_SCRIPT);
 }
 
 /**

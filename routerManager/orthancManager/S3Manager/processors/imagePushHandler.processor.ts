@@ -79,13 +79,6 @@ export async function imagePushHandler(data: StableSeriesData): Promise<void> {
         const latestZip = matchingZips[0];
         const latestZipPath = path.join(seriesFolderPath, latestZip.name);
 
-        const marker = CONSTANT.ORTHANC.EXPORT_FOLDER + path.sep;
-        const index = seriesFolderPath.indexOf(marker);
-
-        if (index === -1) {
-            throw new Error(`Path marker "${marker}" not found in: ${seriesFolderPath}`);
-        }
-
         const fileBuffer = await fsPromises.readFile(latestZipPath);
 
         const uploadInfo = await S3Client.getUploadUrls(studyId, [seriesId]);

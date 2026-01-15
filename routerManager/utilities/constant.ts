@@ -176,7 +176,7 @@ export default {
         DEVICE: 'ORTHANC',
         TYPE: 'AUTO',
         WORKLIST_FOLDER_NAME: 'Worklists',
-        EXPORT_FOLDER: 'OrthancSeriesExports',
+        EXPORT_FOLDER_PATH: 'OrthancSeriesExports',
         STATUS: 'notStarted',
         STATUS_URL: 'http://127.0.0.1:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
@@ -185,6 +185,13 @@ export default {
         MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
         DATA_RETENTION_DAYS: 14,
+        REPLACE_ORTHANC_CONFIG_JSON: false,
+        REPLACE_ORTHANC_LUA_SCRIPT: false,
+        REPLACE_ORTHANC_RUN_SCRIPT: false,
+        STABLE_SERIES_ENDPOINT: '/orthanc-handler/stableseries',
+        DICOM_MODALITIES: {
+            'dvtk': [ 'DVTK', 'IP-ADDRESS', 104 ] as [string, string, number],
+        },
     },
     S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,

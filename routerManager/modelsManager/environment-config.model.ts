@@ -12,6 +12,7 @@ export type EnvironmentConfig = {
   ORTHANC_STATUS_URL?: string;
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: string;
   ORTHANC_START_COMMAND_PATH?: string;
+  ORTHANC_EXPORT_FOLDER_PATH?: string;
   ORTHANC_DATA_RETENTION_DAYS?: number;
   ENVIRONMENT_RESOURCE_PATH?: string;
   ENVIRONMENT_LABEL?: string;
@@ -39,7 +40,11 @@ export type EnvironmentConfig = {
   QUEUE_RETENTION_DAYS?: number;
   QUEUE_CONCURRENCY?: number;
   TURN_ON_TRASHER?: boolean;
+  REPLACE_ORTHANC_CONFIG_JSON?: boolean;
+  REPLACE_ORTHANC_LUA_SCRIPT?: boolean;
+  REPLACE_ORTHANC_RUN_SCRIPT?: boolean;
   TRASHER_CRON_SCHEDULE: string;
   CREATE_WL_WITH_WORKLIST_ID: boolean;
   MAX_LOG_FILE_SIZE_MB: number;
+  DICOM_MODALITIES?: Record<string, [string, string, number]>;
 }
