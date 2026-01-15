@@ -15,8 +15,8 @@ exports.up = async function (knex) {
         table.text('innovxcare_id');
         table.text('external_id');
         table.boolean('is_active').notNullable().defaultTo(true);
-        table.timestamp('created_at').defaultTo(knex.fn.now());
-        table.timestamp('updated_at').defaultTo(knex.fn.now());
+        table.timestamp('created_at').notNullable().defaultTo(knex.fn.now());
+        table.timestamp('updated_at').notNullable().defaultTo(knex.fn.now());
 
         // CHECK constraints
         table.check('length(status) <= 10');

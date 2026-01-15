@@ -15,7 +15,7 @@ const isPackaged = typeof (process as any).pkg !== 'undefined';
 const BASE_DIR = isPackaged
     ? path.resolve(__dirname, '..') // when packaged with `pkg`
     : path.resolve(__dirname, '../..');
-const MIGRATIONS_DIR = isPackaged ? path.join(BASE_DIR, CONSTANT.LOCAL_DB.MIGRATION_DIR_NAME) : path.join(BASE_DIR, CONSTANT.LOCAL_DB.MIGRATION_DIR_NAME);
+const MIGRATIONS_DIR = path.join(BASE_DIR, CONSTANT.LOCAL_DB.MIGRATION_DIR_NAME);
 
 const DB_DIR = getDataDir(CONSTANT.LOCAL_DB.DEFAULT_DIR_NAME);
 const DB_PATH = path.join(DB_DIR, `${CONSTANT.LOCAL_DB.NAME}.sqlite`);
