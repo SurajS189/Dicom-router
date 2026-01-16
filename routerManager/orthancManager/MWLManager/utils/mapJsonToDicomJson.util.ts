@@ -20,7 +20,7 @@ export const mapJsonToDicomJson = (jsonData: any) => {
     const dicomJson: any = {
         '00080005': { 'vr': 'CS', 'Value': ['ISO_IR 100'] },                                        // Character Set
         '00080020': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.study_date)] },                 // Study Date
-        '00080050': { 'vr': 'SH', 'Value': [`SparkID_${jsonData.id}_${jsonData.ascension_number}`] },                                         // Accession Number
+        '00080050': { 'vr': 'SH', 'Value': [jsonData.ascension_number] },                                         // Accession Number
         '00080060': { 'vr': 'CS', 'Value': [jsonData.modality] },                                   // Modality (top-level)
         '00081030': { 'vr': 'LO', 'Value': [jsonData.study_description] },                          // Study Description
         '00321060': { 'vr': 'LO', 'Value': [jsonData.study_description] },
@@ -39,7 +39,8 @@ export const mapJsonToDicomJson = (jsonData: any) => {
         '00100040': { 'vr': 'CS', 'Value': [jsonData.patient_sex] },                                // Patient Sex
         '00101010': { 'vr': 'AS', 'Value': [formatAge(jsonData.patient_age)] },                     // Patient Age
         '00200010': { 'vr': 'SH', 'Value': [jsonData.study_number] },                               // Study ID
-        '00080090': { 'vr': 'LO', 'Value': [jsonData.referring_physician] },                        // Referring Physician
+        '00080090': { 'vr': 'LO', 'Value': [jsonData.referring_physician] },
+        '00402016': { 'vr': 'LO', 'Value': [`SparkID_${jsonData.id}`] },                            // Placer Order Number
         '00400100': {
             'vr': 'SQ',
             'Value': [

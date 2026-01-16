@@ -236,6 +236,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         ascensionNumber = itags.AccessionNumber or "",
         institutionName = itags.InstitutionName or "",
         institutionAddress = "",
+        id = itags.PlacerOrderNumberImagingServiceRequest or "",
       }
     }
 
@@ -485,6 +486,7 @@ function OnStableSeries(seriesId, tags)
   worklist.ascensionNumber = accession
   worklist.institutionName = shared.InstitutionName or studyTags.InstitutionName or ""
   worklist.institutionAddress = ""
+  worklist.id = studyTags.PlacerOrderNumberImagingServiceRequest or ""
 
   -- Combined payload: { stableSeries: ..., worklist: ... }
   local payload = {
