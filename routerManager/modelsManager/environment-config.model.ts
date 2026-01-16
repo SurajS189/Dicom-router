@@ -12,7 +12,7 @@ export type EnvironmentConfig = {
     ORTHANC_MANAGER_PORT?: string;
     DATABASE_SCHEMA?: string;
     ORTHANC_STATUS_URL?: string;
-    ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: string;
+    ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: boolean;
     ORTHANC_START_COMMAND_PATH?: string;
     ORTHANC_EXPORT_FOLDER_PATH?: string;
     ORTHANC_DATA_RETENTION_DAYS?: number;

@@ -143,7 +143,7 @@ setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_IN
 const shutdownSignals: any = ['SIGINT', 'SIGTERM'];
 shutdownSignals.forEach((signal: string) => {
     process.on(signal, async() => {
-        const shutdownOrthanc = ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?.toLowerCase() === 'true' ? true : false;
+        const shutdownOrthanc = ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN ? true : false;
         if (shutdownOrthanc) {
             await gracefulShutdownOrthanc(signal);
             await OrthancStableSeriesQueue.drainAndShutdown();
