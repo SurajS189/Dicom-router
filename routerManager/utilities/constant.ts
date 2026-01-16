@@ -21,7 +21,7 @@ export default {
     TOKEN_RETRY_COUNT: '3',
     RETRY_DELAY_MS: 1000,
     ENOENT: 'ENOENT',
-    DEFAULT_VISIT_STATUS: 'Registered',
+    DEFAULT_VISIT_STATUS: 'registered',
     OK_STATUS: 'OK',
     UNKNOWN_ERROR: 'Unknown Error',
     DEFAULT_PATIENT_NAME: 'ANONYMOUS',

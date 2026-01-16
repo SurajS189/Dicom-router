@@ -22,7 +22,7 @@ class VisitService {
                     ...visitData.patient,
                     gender: formatGenderForAPI(visitData?.patient?.gender) ?? undefined,
                     id: undefined,
-                    hospitalId: visitData?.patient?.id,
+                    hospitalPatientId: visitData?.patient?.id,
                 };
                 const response = await PatientClient.registerPatient(apiPatientData);
                 patient.innovxcare_id = response?.data?.[0]?.id;
