@@ -43,7 +43,7 @@ export function findSourceAndDestinations(value: string): { source: Configuratio
         };
     }
 
-    const destinations: ConfigurationDestination[] = source.FORWARD_IDS.map((destId: string) => DESTINATIONS.find((d: any) => d.DEST_ID === destId)).filter(
+    const destinations: ConfigurationDestination[] = source.FORWARD_IDS.map((destId: string) => DESTINATIONS.find((d) => d.DEST_ID === destId)).filter(
         (d): d is ConfigurationDestination => d !== undefined,
     );
 

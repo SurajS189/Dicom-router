@@ -1,3 +1,9 @@
+/**
+ * @file  dicom-formatting.ts
+ * @description Utility function to format DICOM values.
+ * @author Quest-Global
+ */
+
 // Formats a full name string into DICOM Person Name (PN) format: Family^Given^Middle.
 export function formatDicomName(name: string): string {
     if (!name || typeof name !== 'string') {
