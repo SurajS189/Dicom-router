@@ -10,6 +10,7 @@ import { CONSTANT, loggerService } from '../../../utilities';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import { inspect } from 'util';
 import { WorklistService } from '../../../dbManager/services';
+import { normalizePatientAge } from '../../../utilities/normalize-age';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel
@@ -19,7 +20,7 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
         id: worklist?.patientID ? String(worklist?.patientID) : undefined,
         name: worklist?.patientName ? String(worklist?.patientName) : CONSTANT.DEFAULT_PATIENT_NAME,
         gender: worklist?.patientSex ? String(worklist?.patientSex) : undefined,
-        age: worklist?.patientAge ? String(worklist?.patientAge) : undefined,
+        age: normalizePatientAge(worklist?.patientAge),
     };
     const visit = {
         id: worklist?.patientID ? String(worklist?.patientID) : undefined,
