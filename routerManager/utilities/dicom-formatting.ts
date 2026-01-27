@@ -41,3 +41,15 @@ export function formatAge(ageStr: string): string {
     const age = parseInt(ageStr, 10);
     return `${String(age).padStart(3, '0')}Y`;
 }
+
+export function formatPatientSex(sex?: string | null): 'M' | 'F' | 'O' | null {
+    if (!sex) return null; // empty value in DICOM
+
+    const sexValue = String(sex).trim().toUpperCase();
+
+    if (sexValue === 'FEMALE' || sexValue === 'F') return 'F';
+    if (sexValue === 'MALE' || sexValue === 'M') return 'M';
+    if (sexValue === 'OTHER' || sexValue === 'O') return 'O';
+
+    return null;
+}

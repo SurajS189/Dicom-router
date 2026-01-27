@@ -5,7 +5,8 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
-import { formatAge, formatDateToDA, formatDicomName, formatTimeToTM } from '../../../utilities/dicom-formatting';
+import { formatAge, formatDateToDA, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
+import { generateDicomUid } from '../../utils/generateDicomUid.util';
 
 /**
  * Maps raw JSON data into a DICOM JSON dataset, following appropriate VRs (Value Representations)
@@ -16,6 +17,8 @@ import { formatAge, formatDateToDA, formatDicomName, formatTimeToTM } from '../.
  *
  */
 export const mapJsonToDicomJson = (jsonData: any) => {
+
+    const formattedSex = formatPatientSex(jsonData.patient_sex);
 
     const dicomJson: any = {
         '00080005': { 'vr': 'CS', 'Value': ['ISO_IR 100'] },                                        // Character Set
@@ -36,7 +39,7 @@ export const mapJsonToDicomJson = (jsonData: any) => {
             ]
         },                                                                                          // Patient Name
         '00100020': { 'vr': 'LO', 'Value': [jsonData.patient_id] },                                 // Patient ID
-        '00100040': { 'vr': 'CS', 'Value': [jsonData.patient_sex] },                                // Patient Sex
+        '00100040': { 'vr': 'CS', 'Value': formattedSex ? [formattedSex] : [] },                    // Patient Sex
         '00101010': { 'vr': 'AS', 'Value': [formatAge(jsonData.patient_age)] },                     // Patient Age
         '00200010': { 'vr': 'SH', 'Value': [jsonData.study_number] },                               // Study ID
         '00080090': { 'vr': 'LO', 'Value': [jsonData.referring_physician] },                        // Referring Physician
@@ -55,6 +58,8 @@ export const mapJsonToDicomJson = (jsonData: any) => {
     // Conditionally attach Study Instance UID
     if (ENVIRONMENT.CREATE_WL_WITH_WORKLIST_ID) {
         dicomJson['0020000D'] = {vr: 'UI',Value: [jsonData.id] };                                   // Study Instance UID
+    } else {
+        dicomJson['0020000D'] = {vr: 'UI',Value: [generateDicomUid()] };
     }
     return dicomJson;
 };
