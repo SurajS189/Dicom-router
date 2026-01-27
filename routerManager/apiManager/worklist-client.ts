@@ -8,6 +8,7 @@ import { inspect } from 'util';
 import { ENVIRONMENT } from '../configurationManager';
 import { ServiceRequestModel, WorklistModel } from '../modelsManager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
+import { WorklistUpdateModel } from '../modelsManager/worklist.model';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -87,7 +88,7 @@ export class WorklistClient {
      * @param payload - The worklist model containing updated worklist details
      * @returns The API response data confirming the update
      */
-    static async updateWorklistById(id: string, payload: WorklistModel) {
+    static async updateWorklistById(id: string, payload: WorklistUpdateModel) {
         loggerService.info('WorklistClient: updateWorklistById called.');
         try {
             return await withRetry(async() => {

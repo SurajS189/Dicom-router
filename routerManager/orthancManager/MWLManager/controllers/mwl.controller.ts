@@ -16,6 +16,7 @@ import { CONSTANT, loggerService } from '../../../utilities';
 import { WorklistService } from '../../../dbManager/services';
 import { getDump2dcmPath } from '../../initOrthanc';
 import { inspect } from 'util';
+import { WorklistUpdateModel } from '../../../modelsManager/worklist.model';
 
 const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
 const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER_NAME || 'Worklists');
@@ -147,7 +148,10 @@ export async function convertAndSaveDicomToTxt(dataset: DicomJsonDataset, filena
         await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
         loggerService.info(`File saved to: ${fullPath}`);
         WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.STARTED, 'Created Successfully');
-        await WorklistClient.updateStatusById(filename, CONSTANT.PACS_SYNC_STATUS.STARTED);
+        const worklistUpdatePayload: WorklistUpdateModel = {
+            pacsSyncStatus: CONSTANT.PACS_SYNC_STATUS.STARTED,
+        };
+        await WorklistClient.updateWorklistById(filename, worklistUpdatePayload);
     } catch (error) {
         loggerService.error(`Error writing file via execSaveFile: ${inspect(error)}`);
         WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.SCHEDULED, 'Error writing file via execSaveFile:');

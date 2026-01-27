@@ -11,6 +11,7 @@ import { S3Client, WorklistClient } from '../../../apiManager';
 import { StableSeriesData, UploadSeriesInfo } from '../../../modelsManager';
 import { inspect } from 'util';
 import { deleteCompletedWorklists } from '../../MWLManager/controllers/mwl.controller';
+import { WorklistUpdateModel } from '../../../modelsManager/worklist.model';
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.
@@ -33,6 +34,19 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
     return isNaN(parsed.getTime()) ? 0 : parsed.getTime();
 }
 
+function mapStableSeriesDataToWorklistPayload(data: any): WorklistUpdateModel {
+    return {
+        pacsSyncStatus: CONSTANT.PACS_SYNC_STATUS.COMPLETED,
+        studyDateVal: data?.studyDateVal ? data?.studyDateVal : undefined,
+        studyDate: data?.studyDate ? data?.studyDate : undefined,
+        studyNumber: data?.studyNumber ? data?.studyNumber : undefined,
+        studyDescription: data?.studyDescription ? data?.studyDescription : undefined,
+        numberOfSeries: data?.numberOfSeries ? data?.numberOfSeries : undefined,
+        numberOfImages: data?.numberOfImages ? data?.numberOfImages : undefined,
+        studyUuid: data?.studyUUID ? data?.studyUUID : undefined,
+    };
+}
+
 /**
  * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
  *
@@ -40,7 +54,7 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
  * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
  *
  */
-export async function imagePushHandler(data: StableSeriesData): Promise<void> {
+export async function imagePushHandler(data: StableSeriesData, worklist: any): Promise<void> {
     const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
     if (!seriesId || !studyId || !exportFolder) {
@@ -93,7 +107,10 @@ export async function imagePushHandler(data: StableSeriesData): Promise<void> {
         if (!success) {
             throw new Error(`Upload failed for seriesId: ${seriesId}`);
         }
-        await WorklistClient.updateStatusById(studyId, CONSTANT.PACS_SYNC_STATUS.COMPLETED);
+
+        const worklistUpdatePayload = mapStableSeriesDataToWorklistPayload(worklist);
+        loggerService.info(`worklist update data:: ${JSON.stringify(worklistUpdatePayload)}`);
+        await WorklistClient.updateWorklistById(studyId, worklistUpdatePayload);
         await deleteCompletedWorklists(studyId);
 
         // Delete entire folder including all ZIPs

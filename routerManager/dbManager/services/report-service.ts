@@ -11,8 +11,8 @@ import { ReportIntervalRepository } from '../repository';
 import { reportProcessingQueue } from '../../reportsManager/queues/retrive-reports.queue';
 import { ENVIRONMENT } from '../../configurationManager';
 import { ReportsResponsePayload } from '../../modelsManager/report-payload.modal';
-import { WorklistModel } from '../../modelsManager';
 import { formatForApi } from '../../utilities/report-util';
+import { WorklistUpdateModel } from '../../modelsManager/worklist.model';
 
 class ReportService {
     async fetchReports(): Promise<void> {
@@ -59,7 +59,7 @@ class ReportService {
                     await reportProcessingQueue.enqueue(report, priority);
                     loggerService.info(`Queued ${report.id} for processing with priority ${priority}.`);
 
-                    const worklistUpdatePayload: WorklistModel = {
+                    const worklistUpdatePayload: WorklistUpdateModel = {
                         transferStatus: CONSTANT.REPORTS.TRANSFER_STATUS.PENDING,
                     };
 

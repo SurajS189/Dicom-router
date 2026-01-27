@@ -30,3 +30,16 @@ export type WorklistModel = {
     source?: string,
     transferStatus?: string,
 }
+
+
+export type WorklistUpdateModel = {
+    transferStatus?: string | undefined,
+    pacsSyncStatus?: string,
+    studyDate?: Date | null,
+    studyNumber?: string,
+    studyDescription?: string,
+    studyDateVal?: string,
+    studyUuid?: string,
+    numberOfSeries?: string,
+    numberOfImages?: string,
+}

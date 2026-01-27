@@ -6,7 +6,7 @@
 
 import { OrthancPayload, ServiceRequestModel } from '../../../modelsManager';
 import { PersistentQueue } from '../../../dbManager/utilities';
-import { CONSTANT, loggerService } from '../../../utilities';
+import { CONSTANT, loggerService, parseDate } from '../../../utilities';
 import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import { inspect } from 'util';
 import { WorklistService } from '../../../dbManager/services';
@@ -27,7 +27,8 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
         visitStatus: CONSTANT.DEFAULT_VISIT_STATUS,
     };
 
-    worklist.studyDate = worklist?.studyDate ? new Date(worklist?.studyDate) : null;
+    worklist.studyDateVal = worklist?.studyDate ? String(worklist?.studyDate) : null;
+    worklist.studyDate = worklist?.studyDate ? parseDate(String(worklist?.studyDate)) : null;
     worklist.ascensionNumber = worklist?.ascensionNumber ? String(worklist?.ascensionNumber) : undefined;
     worklist.numberOfImages = worklist?.numberOfImages ? String(worklist?.numberOfImages) : undefined;
     worklist.numberOfSeries = worklist?.numberOfSeries ? String(worklist?.numberOfSeries) : undefined;
@@ -69,7 +70,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             let innovxcareId: string | undefined;
 
             if (accession.startsWith('SparkID_')) {
-                let data = accession.split('_');
+                const data = accession.split('_');
                 if (data.length >= 2) {
                     innovxcareId = data[1];
                 }
@@ -93,7 +94,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             }
 
             // Push images
-            await imagePushHandler(stableSeries);
+            await imagePushHandler(stableSeries, worklist);
 
             loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully.`);
         } catch (error) {

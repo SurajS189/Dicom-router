@@ -1,8 +1,8 @@
 // file: retrive-report.queue.ts
 import { WorklistClient } from '../../apiManager';
 import { PersistentQueue } from '../../dbManager/utilities';
-import { WorklistModel } from '../../modelsManager';
 import { ReportResponseItem } from '../../modelsManager/report-payload.modal';
+import { WorklistUpdateModel } from '../../modelsManager/worklist.model';
 import { CONSTANT, loggerService } from '../../utilities';
 import { findSourceAndDestinationsById } from '../../utilities/find-source-destination';
 import { processDCMReport } from '../processors/dcmProcessor/dcmProcessing.service';
@@ -50,7 +50,7 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
             loggerService.info(`Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}`);
             const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered;
 
-            const worklistUpdatePayload: WorklistModel = {
+            const worklistUpdatePayload: WorklistUpdateModel = {
                 transferStatus: fullyDelivered ? CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED : CONSTANT.REPORTS.TRANSFER_STATUS.FAILED,
             };
 
