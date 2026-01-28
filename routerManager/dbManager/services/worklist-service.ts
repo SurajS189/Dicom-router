@@ -15,7 +15,7 @@ class WorklistService {
         let response;
         let patientPayload, visitPayload, localPatientId;
         try {
-            const patientId = orderData?.worklist?.patientID || orderData?.patient?.id;
+            const patientId = orderData?.worklist?.patientID != null ? String(orderData.worklist.patientID) : orderData?.patient?.id != null ? String(orderData.patient.id) : undefined;
             const visitId = orderData?.visit?.id;
             const worklistData = orderData?.worklist;
 
@@ -28,14 +28,14 @@ class WorklistService {
                     id: undefined,
                     name: orderData?.patient?.name ?? orderData?.worklist?.patientName,
                     gender: formatGenderForAPI(orderData?.patient?.gender ?? orderData?.worklist?.patientSex) ?? undefined,
-                    hospitalPatientId: patientId,
+                    hospitalPatientId: String(patientId),
                 };
             } else {
                 patientPayload = {
                     ...orderData?.patient,
                     gender: formatGenderForAPI(orderData?.patient?.gender ?? existingPatient?.gender) ?? undefined,
                     id: existingPatient?.innovxcare_id,
-                    hospitalPatientId: patientId,
+                    hospitalPatientId: String(patientId),
                 };
             }
 

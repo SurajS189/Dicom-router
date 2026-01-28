@@ -27,6 +27,7 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
         visitStatus: CONSTANT.DEFAULT_VISIT_STATUS,
     };
 
+    worklist.patientID = worklist?.patientID ? String(worklist?.patientID) : undefined;
     worklist.studyDateVal = worklist?.studyDate ? String(worklist?.studyDate) : null;
     worklist.studyDate = worklist?.studyDate ? parseDate(String(worklist?.studyDate)) : null;
     worklist.ascensionNumber = worklist?.ascensionNumber ? String(worklist?.ascensionNumber) : undefined;

@@ -109,7 +109,7 @@ export async function imagePushHandler(data: StableSeriesData, worklist: any): P
         }
 
         const worklistUpdatePayload = mapStableSeriesDataToWorklistPayload(worklist);
-        loggerService.info(`worklist update data:: ${JSON.stringify(worklistUpdatePayload)}`);
+        loggerService.info(`Worklist update data for ${studyId} :: ${JSON.stringify(worklistUpdatePayload)}`);
         await WorklistClient.updateWorklistById(studyId, worklistUpdatePayload);
         await deleteCompletedWorklists(studyId);
 
