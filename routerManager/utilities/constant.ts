@@ -177,6 +177,9 @@ export default {
             R4: 'R4',
         },
     },
+    DICOM_TAGS: {
+        STUDY_INSTANCE_UID: '0020000D',
+    },
     ORTHANC: {
         PORT: '3500',
         DEVICE: 'ORTHANC',

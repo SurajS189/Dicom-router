@@ -11,6 +11,7 @@ import { imagePushHandler } from '../processors/imagePushHandler.processor';
 import { inspect } from 'util';
 import { WorklistService } from '../../../dbManager/services';
 import { normalizePatientAge } from '../../../utilities/normalize-age';
+import { worklistMapRepository } from '../../../dbManager/repository';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel
@@ -66,19 +67,13 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             // Normalize worklist
             const worklistData = mapToServiceRequestModel(worklist);
             const accession = String(worklist?.ascensionNumber || '');
+            loggerService.info(`Received stable series with accession=${accession} and studyInstaNceUID=${worklist?.studyUUID}`);
 
             // Create Worklist entry if needed
-            let innovxcareId: string | undefined;
+            let innovxcareId = await worklistMapRepository.getByStudyInstanceId(worklist?.studyUUID as string);
 
-            if (accession.startsWith('SparkID_')) {
-                const data = accession.split('_');
-                if (data.length >= 2) {
-                    innovxcareId = data[1];
-                }
-                if (innovxcareId && stableSeries) {
-                    stableSeries.studyId = innovxcareId;
-                }
-                loggerService.info(`Accession '${accession}' recognized as Spark-origin. Skipping worklist creation.`);
+            if (innovxcareId) {
+                stableSeries.studyId = innovxcareId;
                 loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);
             } else {
                 loggerService.info('Creating worklist entry via WorklistClient.create()');

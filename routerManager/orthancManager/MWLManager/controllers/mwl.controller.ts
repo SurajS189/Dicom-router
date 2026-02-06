@@ -17,6 +17,7 @@ import { WorklistService } from '../../../dbManager/services';
 import { getDump2dcmPath } from '../../initOrthanc';
 import { inspect } from 'util';
 import { WorklistUpdateModel } from '../../../modelsManager/worklist.model';
+import { worklistMapRepository } from '../../../dbManager/repository';
 
 const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
 const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER_NAME || 'Worklists');
@@ -148,6 +149,12 @@ export async function convertAndSaveDicomToTxt(dataset: DicomJsonDataset, filena
         await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
         loggerService.info(`File saved to: ${fullPath}`);
         WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.STARTED, 'Created Successfully');
+        const studyInstanceUID = dataset[CONSTANT.DICOM_TAGS.STUDY_INSTANCE_UID]?.Value?.[0];
+        if (!studyInstanceUID) {
+            loggerService.warn(`studyInstanceUID is missing in DICOM dataset for worklist: ${filename}`);
+        } else {
+            await worklistMapRepository.insertOrUpdate(filename, studyInstanceUID as string);
+        }
         const worklistUpdatePayload: WorklistUpdateModel = {
             pacsSyncStatus: CONSTANT.PACS_SYNC_STATUS.STARTED,
         };
