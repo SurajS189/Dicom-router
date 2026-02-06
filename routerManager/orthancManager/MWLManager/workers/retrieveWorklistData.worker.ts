@@ -1,6 +1,6 @@
 /**
- * @file  [retriveWorklistData.worker.ts]
- * @description To retrive data from db to create worklist files.
+ * @file  [retrieveWorklistData.worker.ts]
+ * @description To retrieve data from db to create worklist files.
  * @author Quest-Global
  */
 
@@ -20,7 +20,7 @@ const MWL_FILE_AGE_THRESHOLD_DAYS = ENVIRONMENT.MWL_FILE_AGE_THRESHOLD_DAYS ?? 1
 let isProcessing = false;
 
 //Periodically fetches worklist entries from the database that have not started.
-async function retriveWorklistData() {
+async function retrieveWorklistData() {
     if (isProcessing) return;
     isProcessing = true;
 
@@ -31,7 +31,7 @@ async function retriveWorklistData() {
             convertJsonToDicomJson(item, item?.id);
         }
     } catch (error) {
-        loggerService.error(`Error on retriveWorklistData: ${inspect(error)}`);
+        loggerService.error(`Error on retrieveWorklistData: ${inspect(error)}`);
     } finally {
         isProcessing = false;
     }
@@ -94,5 +94,5 @@ export async function cleanupOldWorklistFiles() {
 }
 
 // We are starting the process and is used in server.ts
-setInterval(retriveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS);
+setInterval(retrieveWorklistData, ENVIRONMENT.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS);
 

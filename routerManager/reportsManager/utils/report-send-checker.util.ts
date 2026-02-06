@@ -1,3 +1,9 @@
+/**
+ * @file  [report-send-checker.util.ts]
+ * @description To check if all expected targets are sent for a report.
+ * @author Quest-Global
+ */
+
 import { ConfigurationDestination, ConfigurationSource } from '../../modelsManager/configuration-service.model';
 
 type ExpectedTargets = {

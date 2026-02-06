@@ -1,6 +1,6 @@
 /**
- * @file  [retriveWorklistData.worker.ts]
- * @description To retrive data from db to create worklist files.
+ * @file  [retrieve-reports.worker.ts]
+ * @description To retrieve reports data from database and queue them for processing.
  * @author Quest-Global
  */
 

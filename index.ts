@@ -14,7 +14,7 @@ import { loggerService } from './routerManager/utilities';
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
-import { reportProcessingQueue } from './routerManager/reportsManager/queues/retrive-reports.queue';
+import { reportProcessingQueue } from './routerManager/reportsManager/queues/retrieve-reports.queue';
 
 async function InitializingDB() {
     try {

@@ -1,4 +1,8 @@
-// file: retrive-report.queue.ts
+/**
+ * @file  [retrieve-reports.queue.ts]
+ * @description To retrieve data from db queue and process reports.
+ * @author Quest-Global
+ */
 import { WorklistClient } from '../../apiManager';
 import { PersistentQueue } from '../../dbManager/utilities';
 import { ReportResponseItem } from '../../modelsManager/report-payload.modal';
