@@ -178,8 +178,10 @@ export default {
     ORTHANC: {
         PORT: '3500',
         DEVICE: 'ORTHANC',
+        DICOM_AETITLE: 'INNOVXCARE',
+        DICOM_PORT: 4242,
         TYPE: 'AUTO',
-        WORKLIST_FOLDER_NAME: 'Worklists',
+        WORKLIST_FOLDER_PATH: 'Worklists',
         EXPORT_FOLDER_PATH: 'OrthancSeriesExports',
         STATUS: 'notStarted',
         STATUS_URL: 'http://127.0.0.1:8042',

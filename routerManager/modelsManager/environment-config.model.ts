@@ -8,6 +8,8 @@ export type EnvironmentConfig = {
   HL7_PORT?: string;
   FHIR_PORT?: string;
   ORTHANC_MANAGER_PORT?: string;
+  DICOM_AETITLE?: string;
+  DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;
   ORTHANC_STATUS_URL?: string;
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN?: string;
@@ -22,7 +24,7 @@ export type EnvironmentConfig = {
   SERVER_API_PASSWORD?: string;
   S3_UPLOAD_RETRY_COUNT?: number;
   TOKEN_RETRY_COUNT?: string;
-  WORKLIST_FOLDER_NAME?: string;
+  ORTHANC_WORKLIST_FOLDER_PATH: string;
   ORTHANC_START_STOP_PROCESS_INTERVAL_MS?: number;
   MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS?: number;
   MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS?: number;

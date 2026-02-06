@@ -66,8 +66,15 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
     const configRealName = 'orthanc.json';
     const jsonsrcPath = path.join(bundledAssetsDir, configName);
     const jsondestPath = path.join(destRoot, configRealName);
-    await copyIfNeeded(jsonsrcPath, jsondestPath, ENVIRONMENT.REPLACE_ORTHANC_CONFIG_JSON);
-    await updateOrthancJson(jsondestPath);
+    let jsonSource: string;
+
+    if (ENVIRONMENT.REPLACE_ORTHANC_CONFIG_JSON || !(await pathExists(jsondestPath))) {
+        jsonSource = jsonsrcPath;
+    } else {
+        jsonSource = jsondestPath;
+    }
+    await updateOrthancJson(jsonSource, jsondestPath);
+
 
     const luaFile = 'orthanc.lua';
     const luasrcPath = path.join(bundledAssetsDir, luaFile);

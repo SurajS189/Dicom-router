@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS tb_worklist (
   patient_name              TEXT CHECK (length(patient_name) <= 100),
   patient_id                TEXT,
   patient_age               TEXT,
-  patient_sex               TEXT CHECK (patient_sex IN ('M', 'F', 'O')),
+  patient_sex               TEXT,
   study_date                TEXT,
   study_number              TEXT CHECK (length(study_number) <= 255),
   study_description         TEXT CHECK (length(study_description) <= 1024),
