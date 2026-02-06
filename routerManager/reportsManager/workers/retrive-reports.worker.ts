@@ -12,18 +12,18 @@ import { inspect } from 'util';
 let isProcessing = false;
 
 //Periodically fetches reports entries from the database that have not started.
-async function retriveReportsData() {
+async function retrieveReportsData() {
     if (isProcessing) return;
     isProcessing = true;
 
     try {
         await ReportService.fetchReports();
     } catch (error) {
-        loggerService.error(`Error on retriveReportsData: ${inspect(error)}`);
+        loggerService.error(`Error on retrieveReportsData: ${inspect(error)}`);
     } finally {
         isProcessing = false;
     }
 }
 
 // We are starting the process and is used in server.ts
-setInterval(retriveReportsData, ENVIRONMENT.REPORTS_RETRIVE_PROCESS_INTERVAL_MS);
+setInterval(retrieveReportsData, ENVIRONMENT.REPORTS_RETRIVE_PROCESS_INTERVAL_MS);
