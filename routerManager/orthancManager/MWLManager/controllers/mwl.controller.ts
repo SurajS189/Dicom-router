@@ -19,8 +19,7 @@ import { inspect } from 'util';
 import { WorklistUpdateModel } from '../../../modelsManager/worklist.model';
 import { worklistMapRepository } from '../../../dbManager/repository';
 
-const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
-const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER_NAME || 'Worklists');
+const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;
 
 /**
  * Formats a DICOM tag string by adding parentheses and separating group and element.

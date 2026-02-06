@@ -5,49 +5,49 @@
  */
 
 import { promises as fs } from 'fs';
-import * as path from 'path';
 import { parse, stringify } from 'comment-json';
 import { CONSTANT, loggerService } from '../../utilities';
 import { ENVIRONMENT } from '../../configurationManager';
 
+
 /**
  * Updates the Orthanc JSON configuration file with the updated settings.
- *
- * @param jsonPath - Path to orthanc.json
+ * @param srcPath
+ * @param destPath
  */
-export async function updateOrthancJson(jsonPath: string): Promise<void> {
-    // Read the file as UTF-8 text
-    const raw = await fs.readFile(jsonPath, 'utf8');
+export async function updateOrthancJson(srcPath: string, destPath: string): Promise<void> {
+    const raw = await fs.readFile(srcPath, 'utf8');
 
     let parsed: any;
-
     try {
-        // Parse with comment preservation (false = preserve comments)
         parsed = parse(raw, undefined, false);
     } catch (err) {
-        throw new Error(`Invalid JSON in orthanc.json at ${jsonPath}: ${err}`);
+        throw new Error(`Invalid JSON in orthanc.json at ${srcPath}: ${err}`);
     }
 
-    // Ensure LuaScriptsVariables exists
     if (!parsed.LuaScriptsVariables) parsed.LuaScriptsVariables = {};
 
-    // Get the Orthanc manager port from environment
     const port = ENVIRONMENT.ORTHANC_MANAGER_PORT;
     if (!port) throw new Error('Missing ENVIRONMENT.ORTHANC_MANAGER_PORT');
 
-    // Update LuaScriptsVariables
     parsed.LuaScriptsVariables.RouterStableSeriesURL = `http://localhost:${port}${CONSTANT.ORTHANC.STABLE_SERIES_ENDPOINT}`;
     parsed.LuaScriptsVariables.OrthancSeriesExportFolder = ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH;
+
+    parsed.DicomAet = ENVIRONMENT.DICOM_AETITLE;
+    parsed.DicomPort = ENVIRONMENT.DICOM_PORT;
+
+    if (!parsed.Worklists) parsed.Worklists = {};
+
+    parsed.Worklists.Enable = true;
+    parsed.Worklists.Database = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;
 
     const dicomModalities = ENVIRONMENT.DICOM_MODALITIES;
     if (!dicomModalities || typeof dicomModalities !== 'object') {
         throw new Error('Missing or invalid DICOM_MODALITIES in configuration file.');
     }
 
-    // Replace or create DicomModalities while preserving the rest of the JSON
     parsed.DicomModalities = {};
     for (const [key, value] of Object.entries(dicomModalities)) {
-        // Ensure each value is a tuple [string, string, number]
         if (Array.isArray(value) && value.length === 3 && typeof value[0] === 'string' && typeof value[1] === 'string' && typeof value[2] === 'number') {
             parsed.DicomModalities[key] = value;
         } else {
@@ -55,26 +55,6 @@ export async function updateOrthancJson(jsonPath: string): Promise<void> {
         }
     }
 
-    // Write using an atomic, crash-safe file replacement while preserving comments and formatting
-    await atomicWriteFile(jsonPath, stringify(parsed, null, 2));
-
-    loggerService.info(`Orthanc config updated: ${jsonPath}`);
-}
-
-async function atomicWriteFile(filePath: string, data: string): Promise<void> {
-    const dir = path.dirname(filePath);
-    const base = path.basename(filePath);
-    const tempPath = path.join(dir, `.${base}.tmp`);
-
-    // Write temp file
-    const handle = await fs.open(tempPath, 'w');
-    try {
-        await handle.writeFile(data, 'utf8');
-        await handle.sync(); // flush to disk
-    } finally {
-        await handle.close();
-    }
-
-    // Atomically replace original
-    await fs.rename(tempPath, filePath);
+    await fs.writeFile(destPath, stringify(parsed, null, 2), 'utf8');
+    loggerService.info(`Orthanc config prepared: ${srcPath} -> ${destPath}`);
 }

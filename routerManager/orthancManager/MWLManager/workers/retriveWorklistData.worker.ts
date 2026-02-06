@@ -13,8 +13,7 @@ import path from 'path';
 import * as fsp from 'node:fs/promises';
 import { constants } from 'node:fs';
 
-const getOrthancDir = path.dirname(ENVIRONMENT.ORTHANC_START_COMMAND_PATH || '');
-const WORKLIST_FOLDER_PATH = path.join(getOrthancDir, ENVIRONMENT.WORKLIST_FOLDER_NAME || 'Worklists');
+const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;
 
 // Threshold is got from environment or defaults to two weeks.
 const MWL_FILE_AGE_THRESHOLD_DAYS = ENVIRONMENT.MWL_FILE_AGE_THRESHOLD_DAYS ?? 14;
