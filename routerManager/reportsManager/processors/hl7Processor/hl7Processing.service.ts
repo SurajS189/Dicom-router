@@ -1,3 +1,4 @@
+import { ENVIRONMENT } from '../../../configurationManager';
 import { handleMDM_T02 } from '../../../hl7Manager/hl72xManager/processor/v2_6/messageBuilders/messageType_MDM/event_MDM_T02/handleMDM_T02';
 import { sendHL7MessageDirectly } from '../../../hl7Manager/hl72xManager/worker/hl7-message-sender';
 import { HL7ProcessingResult, HL7Target } from '../../../modelsManager';
@@ -53,8 +54,8 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
             }
 
             // Resolve sender metadata (source may not be HL7)
-            const sendingApplication = 'IXC_ROUTER_APP';
-            const sendingFacility = 'IXC_ROUTER_FACILITY';
+            const sendingApplication = ENVIRONMENT.REPORT_SENDING_APPLICATION;
+            const sendingFacility = ENVIRONMENT.REPORT_SENDING_FACILITY;
 
             const hl7Message = await handleMDM_T02(payload, {
                 sendingApplication,
