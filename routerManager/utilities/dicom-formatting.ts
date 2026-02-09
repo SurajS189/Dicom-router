@@ -4,21 +4,35 @@
  * @author Quest-Global
  */
 
-// Formats a full name string into DICOM Person Name (PN) format: Family^Given^Middle.
+// Formats a full name string into DICOM Person Name (PN) format:
+// Family^Given^Middle^Prefix^Suffix
 export function formatDicomName(name: string): string {
-    if (!name || typeof name !== 'string') {
+    if (typeof name !== 'string' || !name.trim()) {
         return '';
     }
+
     const parts = name.trim().split(/\s+/);
-    const givenName = parts[0] || '';
-    const middleName = parts[1] || '';
-    const familyName = parts.slice(2).join(' ') || '';
+
+    let familyName = '';
+    let givenName = '';
+    let middleName = '';
+
     if (parts.length === 1) {
-        // Only given name
-        return parts[0];
+        // Single name → treat as family name
+        familyName = parts[0];
+    } else if (parts.length === 2) {
+        // Given Family
+        givenName = parts[0];
+        familyName = parts[1];
+    } else {
+        // Given Middle... Family
+        givenName = parts[0];
+        familyName = parts[parts.length - 1];
+        middleName = parts.slice(1, -1).join(' ');
     }
-    // Return in DICOM PN format: Family^Given^Middle
-    return `${familyName}^${givenName}^${middleName}`;
+
+    // Prefix and Suffix intentionally left empty since they cannot be inferred reliably from a plain name string
+    return `${familyName}^${givenName}^${middleName}^^`;
 }
 
 // To convert the date present in db to the VR (value representation) of DA (Date format: YYYYMMDD)
@@ -34,11 +48,21 @@ export function formatDateToDA(dateString: string): string {
 // To convert the date present in db to the VR (value representation) of TM (Time format: HHMMSS)
 export function formatTimeToTM(dateString: string): string {
     const date = new Date(dateString);
+    if (isNaN(date.getTime())) {
+        return '';
+    }
     return `${String(date.getHours()).padStart(2, '0')}${String(date.getMinutes()).padStart(2, '0')}${String(date.getSeconds()).padStart(2, '0')}`;
 }
 
 export function formatAge(ageStr: string): string {
-    const age = parseInt(ageStr, 10);
+    const raw = Number(ageStr);
+    if (Number.isNaN(raw)) {
+        return '';
+    }
+    const age = Math.round(raw);
+    if (age < 0) {
+        return '';
+    }
     return `${String(age).padStart(3, '0')}Y`;
 }
 
