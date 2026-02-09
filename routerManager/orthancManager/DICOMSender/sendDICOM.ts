@@ -92,8 +92,8 @@ export class DICOMSender {
                             studyInstanceUid,
                             seriesInstanceUid: generateDicomUid(),
                             sopInstanceUid: generateDicomUid(),
-                            documentTitle: 'Report (HTML Report as plain text)',
-                            mimeType: 'text/plain',
+                            documentTitle: 'Report (HTML Report as html text)',
+                            mimeType: 'text/html',
                         });
 
                         await sendFileViaStorescu(html.text, 'txt', kArgs, targetIp, targetPort, targetAETitle);
