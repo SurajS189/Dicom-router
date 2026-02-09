@@ -32,7 +32,10 @@ export class DICOMSender {
         }
 
         // One StudyInstanceUID shared by all report instances
-        const studyInstanceUid = payload.studyUUID || generateDicomUid();
+        if (!payload.studyUUID) {
+            payload.studyUUID = generateDicomUid();
+        }
+        const studyInstanceUid = payload.studyUUID;
 
         for (const report of payload.reports) {
             if (!report.versions || report.versions.length === 0) {
