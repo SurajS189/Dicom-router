@@ -51,7 +51,7 @@ export function formatTimeToTM(dateString: string): string {
     if (isNaN(date.getTime())) {
         return '';
     }
-    return `${String(date.getHours()).padStart(2, '0')}${String(date.getMinutes()).padStart(2, '0')}${String(date.getSeconds()).padStart(2, '0')}`;
+    return `${String(date.getUTCHours()).padStart(2, '0')}${String(date.getUTCMinutes()).padStart(2, '0')}${String(date.getUTCSeconds()).padStart(2, '0')}`;
 }
 
 export function formatAge(ageStr: string): string {
