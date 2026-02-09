@@ -24,43 +24,35 @@ export function buildEncapsulatedDocumentKArgs(input: EncapsulatedKArgsInput): s
         modality = 'DOC',
     } = input;
 
+    const args: string[] = [];
+
     const patientName = formatDicomName(payload.patientName ?? 'Anonymous');
+    const studyDate = formatDateToDA(payload.studyDate ?? '');
 
-    return [
-        // Patient
-        '-k',
-        `PatientName=${patientName}`,
-        '-k',
-        `PatientID=${payload.patientId ?? ''}`,
+    // Patient
+    pushK(args, 'PatientName', patientName);
+    pushK(args, 'PatientID', payload.patientId ?? '');
 
-        // Study
-        '-k',
-        `StudyInstanceUID=${studyInstanceUid}`,
-        '-k',
-        `StudyDate=${formatDateToDA(payload.studyDate ?? '')}`,
-        '-k',
-        `StudyDescription=${toAscii(payload.studyDescription ?? '')}`,
+    // Study
+    pushK(args, 'StudyInstanceUID', studyInstanceUid);
+    if (studyDate) pushK(args, 'StudyDate', studyDate);
+    pushK(args, 'StudyDescription', toAscii(payload.studyDescription ?? ''));
 
-        // Series
-        '-k',
-        `SeriesInstanceUID=${seriesInstanceUid}`,
-        '-k',
-        `SeriesNumber=1`,
+    // Series
+    pushK(args, 'SeriesInstanceUID', seriesInstanceUid);
+    pushK(args, 'SeriesNumber', '1');
 
-        // Instance
-        '-k',
-        `SOPInstanceUID=${sopInstanceUid}`,
-        '-k',
-        `InstanceNumber=${instanceNumber}`,
+    // Instance
+    pushK(args, 'SOPClassUID', '1.2.840.10008.5.1.4.1.1.104.1');
+    pushK(args, 'SOPInstanceUID', sopInstanceUid);
+    pushK(args, 'InstanceNumber', String(instanceNumber));
 
-        // Document
-        '-k',
-        `Modality=${modality}`,
-        '-k',
-        `DocumentTitle=${documentTitle}`,
-        '-k',
-        `MIMETypeOfEncapsulatedDocument=${mimeType}`,
-    ];
+    // Document
+    pushK(args, 'Modality', modality);
+    pushK(args, 'DocumentTitle', toAscii(documentTitle).slice(0, 64));
+    pushK(args, 'MIMETypeOfEncapsulatedDocument', mimeType);
+
+    return args;
 }
 
 export function toAscii(value?: string): string {
@@ -69,4 +61,8 @@ export function toAscii(value?: string): string {
     return Array.from(normalized)
         .filter((ch) => ch.charCodeAt(0) >= 0x20 && ch.charCodeAt(0) <= 0x7e)
         .join('');
+}
+
+function pushK(args: string[], tag: string, value: string) {
+    args.push('-k', `${tag}=${value}`);
 }
