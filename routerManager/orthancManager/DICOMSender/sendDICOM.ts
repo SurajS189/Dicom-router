@@ -37,6 +37,9 @@ export class DICOMSender {
         }
         const studyInstanceUid = payload.studyUUID;
 
+        // Ensure InstanceNumber uniqueness within a series
+        let instanceCounter = 1;
+
         for (const report of payload.reports) {
             if (!report.versions || report.versions.length === 0) {
                 loggerService.warn(`DicomSender: Report ${report.id} has no versions.`);
@@ -60,10 +63,9 @@ export class DICOMSender {
                     const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
 
                     if (pdf.binary) {
-                        const instanceNumber = version?.versionNumber ?? 1;
                         const kArgs = buildEncapsulatedDocumentKArgs({
                             payload,
-                            instanceNumber,
+                            instanceNumber: instanceCounter++,
                             studyInstanceUid,
                             seriesInstanceUid: generateDicomUid(),
                             sopInstanceUid: generateDicomUid(),
@@ -85,10 +87,9 @@ export class DICOMSender {
                     const html = await attachmentsAsBinary(urls.htmlLocation, urls.htmlDownloadUrl);
 
                     if (html.text) {
-                        const instanceNumber = version?.versionNumber ?? 1;
                         const kArgs = buildEncapsulatedDocumentKArgs({
                             payload,
-                            instanceNumber,
+                            instanceNumber: instanceCounter++,
                             studyInstanceUid,
                             seriesInstanceUid: generateDicomUid(),
                             sopInstanceUid: generateDicomUid(),
