@@ -37,9 +37,6 @@ export class DICOMSender {
         }
         const studyInstanceUid = payload.studyUUID;
 
-        // Ensure InstanceNumber uniqueness within a series
-        let instanceCounter = 1;
-
         for (const report of payload.reports) {
             if (!report.versions || report.versions.length === 0) {
                 loggerService.warn(`DicomSender: Report ${report.id} has no versions.`);
@@ -57,6 +54,16 @@ export class DICOMSender {
             // Fetch download URLs
             const urls = await ReportClient.getDownloadUrlsByVersion(version.id);
 
+            // Ensure InstanceNumber uniqueness within a series
+            let instanceCounter = 1;
+
+            // 🔹 One Series per report
+            const seriesInstanceUid = generateDicomUid();
+
+            // 🔹 One SOP per representation
+            const pdfSopInstanceUid = generateDicomUid();
+            const htmlSopInstanceUid = generateDicomUid();
+
             // PDF
             if (urls.pdfDownloadUrl) {
                 try {
@@ -67,8 +74,8 @@ export class DICOMSender {
                             payload,
                             instanceNumber: instanceCounter++,
                             studyInstanceUid,
-                            seriesInstanceUid: generateDicomUid(),
-                            sopInstanceUid: generateDicomUid(),
+                            seriesInstanceUid,
+                            sopInstanceUid: pdfSopInstanceUid,
                             documentTitle: 'Report (PDF Report)',
                             mimeType: 'application/pdf',
                         });
@@ -91,8 +98,8 @@ export class DICOMSender {
                             payload,
                             instanceNumber: instanceCounter++,
                             studyInstanceUid,
-                            seriesInstanceUid: generateDicomUid(),
-                            sopInstanceUid: generateDicomUid(),
+                            seriesInstanceUid,
+                            sopInstanceUid: htmlSopInstanceUid,
                             documentTitle: 'Report (HTML Report as html text)',
                             mimeType: 'text/html',
                         });
