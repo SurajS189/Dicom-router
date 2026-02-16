@@ -1,0 +1,34 @@
+/**
+ * @file  [worklist-data.queue.ts]
+ * @description Worklist message queue for queuing.
+ * @author Quest-Global
+ */
+
+import { OrthancPayload } from '../../../modelsManager';
+import { PersistentQueue } from '../../../dbManager/utilities';
+import { loggerService } from '../../../utilities';
+import { inspect } from 'util';
+import { convertJsonToDicomJson } from '../controllers/mwl.controller';
+
+export class WorklistDataQueueClass extends PersistentQueue<OrthancPayload> {
+    constructor() {
+        super('Worklist-DataQueue');
+    }
+
+    /**
+     * Handles the processing of worklist data messages.
+     * @param payload - The worklist data payload to process.
+     */
+    async handle(payload: any) {
+        try {
+            await convertJsonToDicomJson(payload, payload?.id);
+            loggerService.info(`Processed worklist data successfully.`);
+        } catch (error) {
+            loggerService.error(`Failed processing worklist data: ${inspect(error)}`);
+            throw error; // VERY IMPORTANT — lets parent increment retry
+        }
+    }
+}
+
+// Export the instance
+export const WorklistDataQueue = new WorklistDataQueueClass();

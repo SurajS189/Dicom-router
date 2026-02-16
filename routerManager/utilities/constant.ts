@@ -223,6 +223,12 @@ export default {
         S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: 1000,
         CONTENT_TYPE_ZIP: 'application/zip',
     },
+    WORKLISTS: {
+        DEBUG_WORKLISTS_FETCH: false,
+        DEBUG_WORKLISTS_FETCH_FROM: '',
+        DEBUG_WORKLISTS_FETCH_TO: '',
+        WORKLISTS_FETCH_INTERVAL_NAME: 'worklists',
+    },
     PACKAGE: {
         PLATFORM: {
             WINDOWS: 'win32',

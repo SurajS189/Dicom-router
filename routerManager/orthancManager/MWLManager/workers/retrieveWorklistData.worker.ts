@@ -5,7 +5,6 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
-import { convertJsonToDicomJson } from '../controllers/mwl.controller';
 import worklistService from '../../../dbManager/services/worklist-service';
 import { inspect } from 'util';
 import { loggerService } from '../../../utilities';
@@ -25,11 +24,7 @@ async function retrieveWorklistData() {
     isProcessing = true;
 
     try {
-        const pendingWorklists = await worklistService.fetchPendingWorklists();
-
-        for (const item of pendingWorklists) {
-            convertJsonToDicomJson(item, item?.id);
-        }
+        await worklistService.fetchWorklists();
     } catch (error) {
         loggerService.error(`Error on retrieveWorklistData: ${inspect(error)}`);
     } finally {

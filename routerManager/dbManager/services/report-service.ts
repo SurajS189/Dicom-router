@@ -11,7 +11,6 @@ import { ReportIntervalRepository } from '../repository';
 import { reportProcessingQueue } from '../../reportsManager/queues/retrieve-reports.queue';
 import { ENVIRONMENT } from '../../configurationManager';
 import { ReportsResponsePayload } from '../../modelsManager/report-payload.modal';
-import { formatForApi } from '../../utilities/report-util';
 import { WorklistUpdateModel } from '../../modelsManager/worklist.model';
 
 class ReportService {
@@ -23,30 +22,38 @@ class ReportService {
             const intervalRow = await ReportIntervalRepository.getByIntervalName(intervalName);
 
             let fromDate: string;
+            const now = new Date();
+            const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+            const tenDaysAgo = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
 
             if (!intervalRow) {
                 // No row found → create one with lastFetched = 1 day old
-                const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
                 fromDate = oneDayAgo.toISOString();
 
                 await ReportIntervalRepository.insertOrUpdateInterval(intervalName, fromDate);
                 loggerService.info(`ReportService: No interval row found, created new with last_fetched_at = ${fromDate}`);
             } else {
                 // Use existing last_fetched_at
-                fromDate = new Date(intervalRow.last_fetched_at).toISOString();
-                loggerService.info(`ReportService: Using existing last_fetched_at: ${fromDate}`);
+                const lastFetched = new Date(intervalRow.last_fetched_at);
+                if (isNaN(lastFetched.getTime())) {
+                    // Fallback safety if DB contains invalid timestamp
+                    fromDate = oneDayAgo.toISOString();
+                    loggerService.warn(`ReportService: Invalid last_fetched_at in DB (${intervalRow.last_fetched_at}), defaulting to ${fromDate}`);
+                }else{
+                    // Clamp between [tenDaysAgo, now]
+                    const effectiveDate = lastFetched < tenDaysAgo ? tenDaysAgo : lastFetched > now ? now : lastFetched;
+                    fromDate = effectiveDate.toISOString();
+                    loggerService.info(`ReportService: Using existing last_fetched_at from DB: ${intervalRow.last_fetched_at}, effective fromDate: ${fromDate}`);
+                }
             }
 
             // Current time minus 10 seconds to avoid race conditions
-            const toDate = new Date(Date.now() - 10 * 1000).toISOString();
-
-            const fromDateQuery = formatForApi(fromDate);
-            const toDateQuery = formatForApi(toDate);
+            const toDate = new Date(now.getTime() - 10 * 1000).toISOString();
 
             // Fetch reports using fromDate/toDate
-            const response = await ReportClient.getReports(fromDateQuery, toDateQuery);
+            const response = await ReportClient.getReports(fromDate, toDate);
             const convertedReports: ReportsResponsePayload = Array.isArray(response) ? response : [];
-            loggerService.warn(`ReportService: Fetched ${convertedReports.length} reports from ${fromDateQuery} to ${toDateQuery}.`);
+            loggerService.warn(`ReportService: Fetched ${convertedReports.length} reports from ${fromDate} to ${toDate}.`);
             // enqueue each report
             if (Array.isArray(convertedReports) && convertedReports.length > 0) {
                 for (const report of convertedReports) {

@@ -7,7 +7,9 @@ import { inspect } from 'util';
 import { WorklistClient } from '../../apiManager';
 import { PatientVisitModel, ServiceRequestModel } from '../../modelsManager';
 import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } from '../../utilities';
-import { PatientRepository, VisitRepository, WorklistRepository } from '../repository';
+import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
+import { ENVIRONMENT } from '../../configurationManager';
+import { WorklistDataQueue } from '../../orthancManager/MWLManager/queues/worklist-data.queue';
 
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {
@@ -123,6 +125,125 @@ class WorklistService {
             return convertedWorklists;
         } catch (error) {
             loggerService.error(`WorklistService.fetchPendingWorklists, Error: ${inspect(error)}`);
+            throw error;
+        }
+    }
+
+    async fetchWorklists(): Promise<void> {
+        try {
+            loggerService.info('WorklistService.fetchWorklists called.');
+
+
+            const intervalName = ENVIRONMENT.WORKLISTS_FETCH_INTERVAL_NAME ?? 'worklists';
+            const intervalRow = await WorklistsIntervalRepository.getByIntervalName(intervalName);
+
+            const now = new Date();
+            const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+            const tenDaysAgo = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+
+            let fromDate: string;
+            let toDate: string;
+
+            // Debug mode - allows overriding the from/to dates via environment variables for testing purposes
+            if (ENVIRONMENT.DEBUG_WORKLISTS_FETCH) {
+                loggerService.warn('WorklistService: DEBUG_WORKLISTS_FETCH enabled.');
+
+                const debugFrom = ENVIRONMENT.DEBUG_WORKLISTS_FETCH_FROM;
+                const debugTo = ENVIRONMENT.DEBUG_WORKLISTS_FETCH_TO;
+
+                const defaultFrom = tenDaysAgo;
+                const defaultTo = new Date(now.getTime() - 2 * 1000);
+
+                let parsedFrom: Date | null = null;
+                let parsedTo: Date | null = null;
+
+                if (debugFrom) {
+                    const temp = new Date(debugFrom);
+                    if (!isNaN(temp.getTime())) {
+                        parsedFrom = temp;
+                    } else {
+                        loggerService.warn(`Invalid DEBUG_WORKLISTS_FETCH_FROM: ${debugFrom}`);
+                    }
+                }
+
+                if (debugTo) {
+                    const temp = new Date(debugTo);
+                    if (!isNaN(temp.getTime())) {
+                        parsedTo = temp;
+                    } else {
+                        loggerService.warn(`Invalid DEBUG_WORKLISTS_FETCH_TO: ${debugTo}`);
+                    }
+                }
+
+                // Apply partial override logic
+                fromDate = (parsedFrom ?? defaultFrom).toISOString();
+                toDate = (parsedTo ?? defaultTo).toISOString();
+
+                // Safety guard: prevent inverted range
+                if (new Date(fromDate) > new Date(toDate)) {
+                    loggerService.warn('DEBUG range invalid (from > to). Falling back to default window.');
+                    fromDate = defaultFrom.toISOString();
+                    toDate = defaultTo.toISOString();
+                }
+
+                loggerService.warn(`WorklistService DEBUG range → from: ${fromDate}, to: ${toDate}`);
+            }
+
+            // Normal mode - use DB interval tracking to determine from/to dates
+            else {
+
+                if (!intervalRow) {
+                    fromDate = oneDayAgo.toISOString();
+
+                    await WorklistsIntervalRepository.insertOrUpdateInterval(intervalName, fromDate);
+                    loggerService.info(
+                        `WorklistService: No interval row found, created new with last_fetched_at = ${fromDate}`
+                    );
+                } else {
+                    const lastFetched = new Date(intervalRow.last_fetched_at);
+
+                    if (isNaN(lastFetched.getTime())) {
+                        fromDate = oneDayAgo.toISOString();
+                        loggerService.warn(`WorklistService: Invalid last_fetched_at in DB (${intervalRow.last_fetched_at}), defaulting to ${fromDate}`);
+                    } else {
+                        const effectiveDate = lastFetched < tenDaysAgo ? tenDaysAgo : lastFetched > now ? now : lastFetched;
+                        fromDate = effectiveDate.toISOString();
+
+                        loggerService.info(`WorklistService: Using existing last_fetched_at from DB: ${intervalRow.last_fetched_at}, effective fromDate: ${fromDate}`);
+                    }
+                }
+
+                // minus 2 seconds safety window
+                toDate = new Date(now.getTime() - 2 * 1000).toISOString();
+            }
+
+            // Fetch worklists using fromDate/toDate
+            const response = await WorklistClient.getWorklists(fromDate, toDate);
+
+            const raw = response?.data ?? [];
+            const convertedWorklists = Array.isArray(raw)
+                ? convertKeysToSnakeCase(raw)
+                : [];
+
+            loggerService.warn(`WorklistService: Fetched ${convertedWorklists.length} worklists from ${fromDate} to ${toDate}.`);
+            loggerService.warn(`convertedWorklists: ${JSON.stringify(convertedWorklists)}`);
+
+            // 2. Save each worklist locally
+            if (convertedWorklists.length > 0) {
+                await WorklistRepository.bulkInsert(convertedWorklists);
+                for (const item of convertedWorklists) {
+                    await WorklistDataQueue.enqueue(item);
+                }
+            }
+
+            // Update last fetch time to toDate only on normal mode.
+            if (!ENVIRONMENT.DEBUG_WORKLISTS_FETCH) {
+                await WorklistsIntervalRepository.updateLastFetchedAt(intervalName, toDate);
+            }
+
+            return;
+        } catch (error) {
+            loggerService.error(`WorklistService.fetchWorklists Error: ${inspect(error)}`);
             throw error;
         }
     }
