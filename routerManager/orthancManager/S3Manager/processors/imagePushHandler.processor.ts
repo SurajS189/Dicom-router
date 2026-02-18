@@ -36,7 +36,7 @@ function extractTimestampFromFilename(filename: string, seriesId: string): numbe
 
 function mapStableSeriesDataToWorklistPayload(data: any): WorklistUpdateModel {
     return {
-        pacsSyncStatus: CONSTANT.PACS_SYNC_STATUS.COMPLETED,
+        pacsSyncStatus: CONSTANT.PACS_SYNC_STATUS.SCANNED,
         studyDateVal: data?.studyDateVal ? data?.studyDateVal : undefined,
         studyDate: data?.studyDate ? data?.studyDate : undefined,
         studyNumber: data?.studyNumber ? data?.studyNumber : undefined,

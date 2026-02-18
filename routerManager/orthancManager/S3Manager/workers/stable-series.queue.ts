@@ -35,7 +35,7 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
     worklist.numberOfImages = worklist?.numberOfImages ? String(worklist?.numberOfImages) : undefined;
     worklist.numberOfSeries = worklist?.numberOfSeries ? String(worklist?.numberOfSeries) : undefined;
     worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
-    worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.STARTED;
+    worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.NOT_STARTED;
 
     const fullPayload: ServiceRequestModel = {
         patient,

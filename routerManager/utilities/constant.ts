@@ -27,9 +27,8 @@ export default {
     DEFAULT_PATIENT_NAME: 'ANONYMOUS',
     CREATE_WL_WITH_WORKLIST_ID: false,
     PACS_SYNC_STATUS: {
-        SCHEDULED: 'SCHEDULED',
-        STARTED: 'STARTED',
-        COMPLETED: 'COMPLETED',
+        NOT_STARTED: 'Not Started',
+        SCANNED: 'Scanned',
     },
     STATUS_CODE: {
         SUCCESS: 200,
