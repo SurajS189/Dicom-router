@@ -11,12 +11,9 @@ import { ENVIRONMENT } from '../../../configurationManager';
 import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 import * as fsp from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { WorklistClient } from '../../../apiManager';
 import { CONSTANT, loggerService } from '../../../utilities';
-import { WorklistService } from '../../../dbManager/services';
 import { getDump2dcmPath } from '../../initOrthanc';
 import { inspect } from 'util';
-import { WorklistUpdateModel } from '../../../modelsManager/worklist.model';
 import { worklistMapRepository } from '../../../dbManager/repository';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;
@@ -147,20 +144,14 @@ export async function convertAndSaveDicomToTxt(dataset: DicomJsonDataset, filena
         await fsp.writeFile(fullPath, content, 'utf-8');
         await convertTxtToWL(fullPath, WORKLIST_FOLDER_PATH);
         loggerService.info(`File saved to: ${fullPath}`);
-        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.STARTED, 'Created Successfully');
         const studyInstanceUID = dataset[CONSTANT.DICOM_TAGS.STUDY_INSTANCE_UID]?.Value?.[0];
         if (!studyInstanceUID) {
             loggerService.warn(`studyInstanceUID is missing in DICOM dataset for worklist: ${filename}`);
         } else {
             await worklistMapRepository.insertOrUpdate(filename, studyInstanceUID as string);
         }
-        const worklistUpdatePayload: WorklistUpdateModel = {
-            pacsSyncStatus: CONSTANT.PACS_SYNC_STATUS.STARTED,
-        };
-        await WorklistClient.updateWorklistById(filename, worklistUpdatePayload);
     } catch (error) {
         loggerService.error(`Error writing file via execSaveFile: ${inspect(error)}`);
-        WorklistService.updateStatus(filename, CONSTANT.PACS_SYNC_STATUS.SCHEDULED, 'Error writing file via execSaveFile:');
         throw error;
     }
 }

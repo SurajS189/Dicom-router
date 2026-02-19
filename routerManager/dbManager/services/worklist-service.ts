@@ -110,7 +110,7 @@ class WorklistService {
         try {
             loggerService.info('WorklistService.fetchPendingWorklists called.');
             // 1. Fetch from cloud
-            const response = await WorklistClient.getByStatus(CONSTANT.PACS_SYNC_STATUS.SCHEDULED);
+            const response = await WorklistClient.getByStatus(CONSTANT.PACS_SYNC_STATUS.NOT_STARTED);
 
             const raw = response?.data ?? [];
             const convertedWorklists = Array.isArray(raw)
@@ -152,7 +152,7 @@ class WorklistService {
                 const debugTo = ENVIRONMENT.DEBUG_WORKLISTS_FETCH_TO;
 
                 const defaultFrom = tenDaysAgo;
-                const defaultTo = new Date(now.getTime() - 2 * 1000);
+                const defaultTo = new Date(now.getTime());
 
                 let parsedFrom: Date | null = null;
                 let parsedTo: Date | null = null;
