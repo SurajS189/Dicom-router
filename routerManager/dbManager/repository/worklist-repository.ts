@@ -1,172 +1,126 @@
 /**
- * @file  [worklist-repository.ts]
- * @description DB operations on tb_visit table
+ * @file [worklist-repository.ts]
+ * @description DB operations on tb_worklist table using Knex
  */
 
-import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from '../utilities/run-with-retry';
-import { CONSTANT, loggerService } from '../../utilities';
-import { ServiceRequestModel, WorklistModel } from '../../modelsManager';
+import { WorklistModel, ServiceRequestModel } from '../../modelsManager';
 import crypto from 'crypto';
-import { inspect } from 'util';
+import { loggerService, CONSTANT } from '../../utilities';
+import knex from '../knex';
+import { RepositoryBase } from './repository-base';
 
-class WorklistRepository {
-    async insert(serviceRequest: ServiceRequestModel): Promise<void> {
-        loggerService.info('WorklistRepository.insert called.');
-        try {
-            const id = crypto.randomUUID();
-            await runWithRetry(async() => {
-                const db = await getDb();
-
-                const stmt = await db.prepare(`
-                    INSERT INTO tb_worklist (
-                        id, study_date, modality, anatomy, study_description,
-                        reporting_doctor, institution_name, patient_name, patient_id,
-                        patient_sex, patient_age, study_number, study_uuid,
-                        pacs_sync_status, router_id, is_deleted, innovxcare_id, visit_id, external_id,
-                        source, transfer_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT DO NOTHING
-                `);
-
-                await stmt.run(
-                    id,
-                    serviceRequest?.worklist?.studyDate,
-                    serviceRequest?.worklist?.modality,
-                    serviceRequest?.worklist?.anatomy,
-                    serviceRequest?.worklist?.studyDescription,
-                    serviceRequest?.worklist?.reportingDoctor,
-                    serviceRequest?.worklist?.institutionName,
-                    serviceRequest?.worklist?.patientName,
-                    serviceRequest?.worklist?.patientID,
-                    serviceRequest?.worklist?.patientSex,
-                    serviceRequest?.worklist?.patientAge,
-                    serviceRequest?.worklist?.studyNumber,
-                    serviceRequest?.worklist?.studyUUID,
-                    serviceRequest?.worklist?.pacsSyncStatus,
-                    serviceRequest?.worklist?.routerId,
-                    serviceRequest?.worklist?.isDeleted ? 1 : 0,
-                    serviceRequest?.worklist?.innovxcareId,
-                    serviceRequest?.visit?.id,
-                    serviceRequest?.worklist?.id,
-                    serviceRequest?.worklist?.source,
-                    serviceRequest?.worklist?.transferStatus
-                );
-
-                await stmt.finalize();
-                return id;
-            });
-        } catch (error) {
-            loggerService.error(`WorklistRepository.insert: Error inserting worklist into database: ${inspect(error)}`);
-            throw error;
-        }
+class WorklistRepository  extends RepositoryBase {
+    constructor() {
+        super(knex, 'tb_worklist');
     }
+    /**
+     * Insert a single worklist record.
+     */
+    async create(serviceRequest: ServiceRequestModel): Promise<void> {
+        loggerService.info('WorklistRepository.create called.');
+
+        const record = {
+            id: crypto.randomUUID(),
+            study_date: serviceRequest?.worklist?.studyDate,
+            modality: serviceRequest?.worklist?.modality,
+            anatomy: serviceRequest?.worklist?.anatomy,
+            study_description: serviceRequest?.worklist?.studyDescription,
+            reporting_doctor: serviceRequest?.worklist?.reportingDoctor,
+            institution_name: serviceRequest?.worklist?.institutionName,
+            patient_name: serviceRequest?.worklist?.patientName,
+            patient_id: serviceRequest?.worklist?.patientID,
+            patient_sex: serviceRequest?.worklist?.patientSex,
+            patient_age: serviceRequest?.worklist?.patientAge,
+            study_number: serviceRequest?.worklist?.studyNumber,
+            study_uuid: serviceRequest?.worklist?.studyUUID,
+            pacs_sync_status: serviceRequest?.worklist?.pacsSyncStatus,
+            router_id: serviceRequest?.worklist?.routerId,
+            is_deleted: serviceRequest?.worklist?.isDeleted ? 1 : 0,
+            innovxcare_id: serviceRequest?.worklist?.innovxcareId,
+            visit_id: serviceRequest?.visit?.id,
+            external_id: serviceRequest?.worklist?.id,
+            source: serviceRequest?.worklist?.source,
+            transfer_status: serviceRequest?.worklist?.transferStatus,
+        };
+
+        await this.insert(record);
+        loggerService.info(`Worklist inserted: ${record.external_id}`);
+    }
+
+    /**
+     * Bulk insert worklists
+     */
     async bulkInsert(worklists: WorklistModel[]): Promise<void> {
         loggerService.info('WorklistRepository.bulkInsert called.');
-        const db = await getDb();
 
-        try {
-            await runWithRetry(async() => {
-                await db.run('BEGIN TRANSACTION');
+        const records = worklists.map((w) => ({
+            id: crypto.randomUUID(),
+            study_date: w.studyDate,
+            modality: w.modality,
+            anatomy: w.anatomy,
+            study_description: w.studyDescription,
+            reporting_doctor: w.reportingDoctor,
+            institution_name: w.institutionName,
+            patient_name: w.patientName,
+            patient_id: w.patientID,
+            patient_sex: w.patientSex,
+            patient_age: w.patientAge,
+            study_number: w.studyNumber,
+            study_uuid: w.studyUUID,
+            pacs_sync_status: w.pacsSyncStatus,
+            router_id: w.routerId,
+            is_deleted: w.isDeleted ? 1 : 0,
+            innovxcare_id: w.innovxcareId,
+            external_id: w.id,
+            source: w.source,
+            transfer_status: w.transferStatus,
+        }));
 
-                const stmt = await db.prepare(`
-                    INSERT OR IGNORE INTO tb_worklist (
-                        id,
-                        study_date,
-                        modality,
-                        anatomy,
-                        study_description,
-                        reporting_doctor,
-                        institution_name,
-                        patient_name,
-                        patient_id,
-                        patient_sex,
-                        patient_age,
-                        study_number,
-                        study_uuid,
-                        pacs_sync_status,
-                        router_id,
-                        is_deleted,
-                        innovxcare_id,
-                        source,
-                        transfer_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT DO NOTHING
-                `);
-
-                for (const worklist of worklists) {
-                    await stmt.run(
-                        crypto.randomUUID(),
-                        worklist?.studyDate,
-                        worklist?.modality,
-                        worklist?.anatomy,
-                        worklist?.studyDescription,
-                        worklist?.reportingDoctor,
-                        worklist?.institutionName,
-                        worklist?.patientName,
-                        worklist?.patientID,
-                        worklist?.patientSex,
-                        worklist?.patientAge,
-                        worklist?.studyNumber,
-                        worklist?.studyUUID,
-                        worklist?.pacsSyncStatus,
-                        worklist?.routerId,
-                        worklist?.isDeleted ? 1 : 0,
-                        worklist?.id,
-                        worklist?.source,
-                        worklist?.transferStatus
-                    );
-                }
-
-                await stmt.finalize();
-                await db.run('COMMIT');
-            });
-        } catch (error) {
-            await db.run('ROLLBACK');
-            loggerService.error(`WorklistRepository.bulkInsert failed: ${inspect(error)}`);
-            throw error;
-        }
+        await runWithRetry(() => knex('tb_worklist').insert(records));
+        loggerService.info(`WorklistRepository.bulkInsert: Bulk insert of ${records.length} worklists completed.`);
     }
 
+    /**
+     * Update PACS sync status of pending items
+     */
     async updateStatusOfPendingItems(id: string, status: string, note?: string): Promise<void> {
         loggerService.info('WorklistRepository.updateStatusOfPendingItems called.');
-        try {
-            if (!id) return;
 
-            await runWithRetry(async() => {
-                const db = await getDb();
+        if (!id) return;
 
-                if (status === CONSTANT.PACS_SYNC_STATUS.NOT_STARTED) {
-                    const stmt = await db.prepare(`
-                    INSERT INTO tb_worklist (id, mwl_created, mwl_created_at, retry_count, last_error)
-                    VALUES (?, 1, datetime('now'), 0, NULL)
-                    ON CONFLICT(id) DO UPDATE SET
-                        mwl_created    = 1,
-                        mwl_created_at = datetime('now'),
-                        retry_count    = 0,
-                        last_error     = NULL
-                    `);
+        if (status === CONSTANT.PACS_SYNC_STATUS.NOT_STARTED) {
+            await knex('tb_worklist')
+                .insert({
+                    id,
+                    mwl_created: 1,
+                    mwl_created_at: knex.fn.now(),
+                    retry_count: 0,
+                    last_error: null,
+                })
+                .onConflict('id')
+                .merge({
+                    mwl_created: 1,
+                    mwl_created_at: knex.fn.now(),
+                    retry_count: 0,
+                    last_error: null,
+                });
+        } else {
+            const errorMsg = (note ?? 'MWL not created').toString();
 
-                    await stmt.run(id);
-                    await stmt.finalize();
-                } else {
-                    const stmt = await db.prepare(`
-                    INSERT INTO tb_worklist (id, mwl_created, retry_count, last_error)
-                    VALUES (?, 0, 1, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        mwl_created = 0,
-                        retry_count = tb_worklist.retry_count + 1,
-                        last_error  = ?
-                    `);
-
-                    const errorMsg = (note ?? 'MWL not created').toString();
-                    await stmt.run(id, errorMsg, errorMsg);
-                    await stmt.finalize();
-                }
-            });
-        } catch (error) {
-            loggerService.error(`WorklistRepository.updateStatusOfPendingItems failed: ${inspect(error)}`);
-            throw error;
+            await knex('tb_worklist')
+                .insert({
+                    id,
+                    mwl_created: 0,
+                    retry_count: 1,
+                    last_error: errorMsg,
+                })
+                .onConflict('id')
+                .merge({
+                    mwl_created: 0,
+                    retry_count: knex.raw('retry_count + 1'),
+                    last_error: errorMsg,
+                });
         }
     }
 }

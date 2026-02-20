@@ -31,7 +31,7 @@ class VisitService {
                     ...visitData?.patient,
                     innovxcareId: patient?.innovxcare_id,
                 };
-                await PatientRepository.insert(patientToSave);
+                await PatientRepository.create(patientToSave);
             }
             const apiVisitData: PatientVisitModel = {
                 ...visitData,
@@ -54,7 +54,7 @@ class VisitService {
                     id: patient?.id,
                 }
             };
-            await VisitRepository.insert(visitToSave);
+            await VisitRepository.create(visitToSave);
             return response;
         } catch (error) {
             loggerService.error(`VisitService: createAndStoreVisit, Failed to store visit locally: ${inspect(error)}`);

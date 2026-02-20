@@ -3,72 +3,56 @@
  * @description DB operations on tb_visit table
  */
 
-import { getDb } from '../dbInfra/connection';
-import { runWithRetry } from '../utilities/run-with-retry';
 import { PatientVisitModel } from '../../modelsManager';
 import crypto from 'crypto';
 import { loggerService } from '../../utilities';
 import { inspect } from 'util';
+import knex from '../knex';
+import { RepositoryBase } from './repository-base';
 
-class VisitRepository {
+class VisitRepository  extends RepositoryBase {
+    constructor() {
+        super(knex, 'tb_visit');
+    }
 
     /**
-   * Inserts a visit record into the local SQLite database.
-   * If the patient has an external `innovxcareId`, it resolves it to the corresponding local ID.
-   *
-   * @param visit - The visit data conforming to the `PatientVisitModel` interface.
-   * @returns A promise that resolves when the visit is successfully inserted.
-   * @throws Will throw an error if database operations fail.
-   */
-    async insert(visit: PatientVisitModel): Promise<void> {
-        loggerService.info('VisitRepository.insert called.');
+     * Inserts a visit record into the local database.
+     * Uses external_id for conflict detection.
+     */
+    async create(visit: PatientVisitModel): Promise<string> {
+        loggerService.info('VisitRepository.create called.');
+        const id = crypto.randomUUID();
+
         try {
-            await runWithRetry(async() => {
-                const db = await getDb();
-
-                const stmt = await db.prepare(`
-                    INSERT INTO tb_visit (
-                    id, status, patient_id, innovxcare_id, external_id
-                    ) VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT DO NOTHING
-                `);
-
-                await stmt.run(
-                    crypto.randomUUID(),
-                    visit?.patientVisit?.visitStatus,
-                    visit?.patient?.id,
-                    visit?.patientVisit?.innovxcareId ?? null,
-                    visit?.patientVisit?.id
-                );
-                await stmt.finalize();
-                await db.exec('PRAGMA wal_checkpoint(FULL);');
-
+            await this.insert({
+                id,
+                status: visit?.patientVisit?.visitStatus,
+                patient_id: visit?.patient?.id,
+                innovxcare_id: visit?.patientVisit?.innovxcareId ?? null,
+                external_id: visit?.patientVisit?.id,
             });
+
+            return id;
         } catch (error) {
-            loggerService.error(`VisitRepository.insert, Error inserting visit into DB: ${inspect(error)}`);
+            loggerService.error(`VisitRepository.create Error: ${inspect(error)}`);
             throw error;
         }
     }
 
     /**
-     * Retrieves the local visit record using the external `external_id`.
-     *
-     * @param externalId - The external system's ID used to locate the visit.
-     * @returns A promise that resolves to the visit record if found, or null if not found.
+     * Retrieves a visit by its external ID.
      */
-    async getByExternalId(externalId: string): Promise<any> {
+    async getByExternalId(externalId: string): Promise<any | null> {
         loggerService.info('VisitRepository.getByExternalId called.');
-        try {
-            return await runWithRetry(async() => {
-                const db = await getDb();
-                const row = await db.get(`SELECT * FROM tb_visit WHERE external_id = ?`, [externalId]);
+        return this.getFirst({ external_id: externalId });
+    }
 
-                return row;
-            });
-        } catch (error) {
-            loggerService.error(`VisitRepository: getByExternalId error: ${inspect(error)}`);
-            throw error;
-        }
+    /**
+     * Optionally, get visits by patient ID.
+     */
+    async getByPatientId(patientId: string): Promise<any[]> {
+        loggerService.info('VisitRepository.getByPatientId called.');
+        return this.getFirst({ patient_id: patientId });
     }
 }
 
