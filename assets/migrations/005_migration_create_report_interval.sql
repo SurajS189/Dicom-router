@@ -19,11 +19,13 @@ CREATE TABLE IF NOT EXISTS report_interval (
 -- Trigger to auto-update updated_at on modification
 DROP TRIGGER IF EXISTS trg_report_fetch_interval_touch_updated_at;
 CREATE TRIGGER trg_report_fetch_interval_touch_updated_at
-BEFORE UPDATE ON report_interval
+AFTER UPDATE ON report_interval
 FOR EACH ROW
 WHEN NEW.updated_at = OLD.updated_at
 BEGIN
-  SELECT NEW.updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+  UPDATE report_interval
+  SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = OLD.id;
 END;
 
 RELEASE migrate;
