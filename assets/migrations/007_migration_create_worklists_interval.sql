@@ -19,11 +19,13 @@ CREATE TABLE IF NOT EXISTS worklists_interval (
 -- Trigger to auto-update updated_at on modification
 DROP TRIGGER IF EXISTS trg_worklists_interval_touch_updated_at;
 CREATE TRIGGER trg_worklists_interval_touch_updated_at
-BEFORE UPDATE ON worklists_interval
+AFTER UPDATE ON worklists_interval
 FOR EACH ROW
 WHEN NEW.updated_at = OLD.updated_at
 BEGIN
-  SELECT NEW.updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+  UPDATE worklists_interval
+  SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = OLD.id;
 END;
 
 RELEASE migrate;
