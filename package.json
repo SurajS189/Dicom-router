@@ -29,8 +29,7 @@
     "pkg:mac": "npm run clean && npm run build && npm run build:bundle && npm run pkg:mac:arm64",
     "pkg:all": "npm run clean && npm run build && npm run build:bundle && npm run pkg:mac:arm64 && npm run pkg:mac:x64 && npm run pkg:linux:x64 && npm run pkg:win:x64",
     "health-checker:build": "rm -rf node_modules dist-bundle-health-checker build-health-checker && npm install && tsup health-checker/health-check.ts --out-dir dist-bundle-health-checker",
-    "health-checker:pkg": "pkg dist-bundle-health-checker/health-check.js --targets node18-macos-arm64,node18-macos-x64,node18-linux-x64,node18-win-x64 --out-path build-health-checker",
-    "health-checker:all": "npm run health-checker:build && npm run health-checker:pkg"
+    "health-checker:pkg:all": "npm run health-checker:build && pkg dist-bundle-health-checker/health-check.js --targets node18-macos-arm64,node18-macos-x64,node18-linux-x64,node18-win-x64 --out-path build-health-checker"
   },
   "engines": {
     "node": ">=18"

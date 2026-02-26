@@ -14,9 +14,10 @@ import { loadConfigFile } from '../routerManager/configurationManager/environmen
 import { CONSTANT } from '../routerManager/utilities';
 import { Logger } from '../routerManager/utilities/logger';
 import { EnvironmentConfig } from '../routerManager/modelsManager';
+import { ENVIRONMENT } from '../routerManager/configurationManager';
 
 const { HEALTH_ENDPOINT, ROUTER_FILE_PATH } = CONSTANT.ROUTER_HEALTH_CHECK;
-const logger = new Logger('logs-health-check');
+const logger = new Logger('logs-health-check', ENVIRONMENT.HEALTH_CHECK_MAXIMUM_LOG_FILES); // Keep last 5 log files
 
 // Health Check
 async function checkHealth(port: string): Promise<boolean> {
@@ -29,7 +30,7 @@ async function checkHealth(port: string): Promise<boolean> {
                 method: 'GET',
                 timeout: 5000,
             },
-            (res) => resolve(res.statusCode === 200)
+            (res) => resolve(res.statusCode === 200),
         );
 
         req.on('error', () => resolve(false));
@@ -42,7 +43,6 @@ async function checkHealth(port: string): Promise<boolean> {
         req.end();
     });
 }
-
 
 // Binary Resolution Logic
 function resolveBinaryPath(): string {
@@ -117,17 +117,8 @@ async function monitor(config: Partial<EnvironmentConfig>) {
         process.exit(1);
     }
 
-    const restartOnFailure =
-        config.HEALTH_CHECK_RESTART_ON_FAILURE ??
-        CONSTANT.ROUTER_HEALTH_CHECK.RESTART_ON_FAILURE;
-
-    const restartDelay =
-        config.HEALTH_CHECK_RESTART_DELAY_MS ??
-        CONSTANT.ROUTER_HEALTH_CHECK.RESTART_DELAY_MS;
-
-    const schedule =
-        config.HEALTH_CHECK_CRON_SCHEDULE ??
-        CONSTANT.ROUTER_HEALTH_CHECK.HEALTH_CHECK_CRON_SCHEDULE;
+    const restartOnFailure = config.HEALTH_CHECK_RESTART_ON_FAILURE ?? CONSTANT.ROUTER_HEALTH_CHECK.RESTART_ON_FAILURE;
+    const schedule = config.HEALTH_CHECK_CRON_SCHEDULE ?? CONSTANT.ROUTER_HEALTH_CHECK.HEALTH_CHECK_CRON_SCHEDULE;
 
     let isRestarting = false;
 
@@ -141,19 +132,41 @@ async function monitor(config: Partial<EnvironmentConfig>) {
 
         logger.warn('✗ Router application is DOWN');
 
-        if (restartOnFailure && !isRestarting) {
-            isRestarting = true;
-            logger.info('Restarting router application...');
+        // Retry a few times before restarting to avoid false positives
+        const maxRetries = CONSTANT.ROUTER_HEALTH_CHECK.RETRY_COUNT_WHEN_DOWN;
+        let retryCount = 0;
+        let isStillDown = true;
 
-            setTimeout(() => {
-                try {
-                    startRouterBinary();
-                } catch (err) {
-                    logger.error(`Restart failed: ${err}`);
-                } finally {
-                    isRestarting = false;
-                }
-            }, restartDelay);
+        while (retryCount < maxRetries) {
+            logger.info(`Retrying health check (${retryCount + 1}/${maxRetries}) after ${CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS / 1000} seconds...`);
+            // Wait some seconds before retry
+            await new Promise((resolve) => setTimeout(resolve, CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS));
+
+            const retryHealthy = await checkHealth(port);
+            if (retryHealthy) {
+                logger.info('✓ Router application is healthy after retry');
+                isStillDown = false;
+                break;
+            }
+
+            retryCount++;
+            if (retryCount < maxRetries) {
+                logger.warn(`✗ Retry ${retryCount} failed, router still DOWN`);
+            }
+        }
+
+        // Only restart if still down after all retries
+        if (isStillDown && restartOnFailure && !isRestarting) {
+            isRestarting = true;
+            logger.info('Restarting router application after failed retries...');
+
+            try {
+                startRouterBinary();
+            } catch (err) {
+                logger.error(`Restart failed: ${err}`);
+            } finally {
+                isRestarting = false;
+            }
         }
     };
 

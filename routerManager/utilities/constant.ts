@@ -319,9 +319,11 @@ export default {
     ROUTER_HEALTH_CHECK: {
         HEALTH_CHECK_CRON_SCHEDULE: '*/30 * * * * *', // every 30 seconds
         HEALTH_ENDPOINT: '/health',
-        RESTART_DELAY_MS: 30000,
         RESTART_ON_FAILURE: true,
         ROUTER_FILE_PATH: '',
+        RETRY_COUNT_WHEN_DOWN: 3,
+        RETRY_DELAY_MS: 15000,
+        MAXIMUM_LOG_FILES: 3,
     },
     TRASHER: {
         TURN_ON_TRASHER: true,

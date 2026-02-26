@@ -29,17 +29,21 @@ export class Logger {
     private transports: transport[];
     private winstonLogger: WinstonLogger;
     private customLogDir?: string;
+    private maxFiles?: number;
 
     /**
      * Creates a new Logger instance.
      *
      * @param customLogDir - Optional custom log directory. If provided,
      * logs will be saved to this directory instead of the default location.
+     * @param maxFiles - Optional maximum number of log files to keep. If provided,
+     * older files will be automatically deleted when this limit is exceeded.
      */
-    constructor(customLogDir?: string) {
+    constructor(customLogDir?: string, maxFiles?: number) {
         this.level = CONFIGURATION.DEFAULT_LOG_LEVEL;
         this.transports = [];
         this.customLogDir = customLogDir;
+        this.maxFiles = maxFiles;
 
         const isPackaged = this.isPackagedApp();
 
@@ -99,23 +103,27 @@ export class Logger {
                 fs.mkdirSync(logDir, { recursive: true });
             }
 
-            this.transports.push(
-                new winston.transports.File({
-                    filename: path.join(
-                        logDir,
-                        `${STARTUP_TIMESTAMP}.log`
-                    ),
-                    level: this.level,
-                    handleExceptions: true,
-                    maxsize: ENVIRONMENT.MAX_LOG_FILE_SIZE_MB * 1024 * 1024, // 10 MB
-                    format: winston.format.combine(
-                        winston.format.timestamp({
-                            format: ENVIRONMENT.LOG_TIME_FORMAT,
-                        }),
-                        winston.format.json(),
-                    ),
-                })
-            );
+            const fileTransportConfig: any = {
+                filename: path.join(
+                    logDir,
+                    `${STARTUP_TIMESTAMP}.log`
+                ),
+                level: this.level,
+                handleExceptions: true,
+                maxsize: ENVIRONMENT.MAX_LOG_FILE_SIZE_MB * 1024 * 1024, // 10 MB
+                format: winston.format.combine(
+                    winston.format.timestamp({
+                        format: ENVIRONMENT.LOG_TIME_FORMAT,
+                    }),
+                    winston.format.json(),
+                ),
+            };
+
+            if (this.maxFiles !== undefined) {
+                fileTransportConfig.maxFiles = this.maxFiles;
+            }
+
+            this.transports.push(new winston.transports.File(fileTransportConfig));
         } catch (err) {
             console.error(`Failed to create log directory ${BASE_LOG_DIR}:`, err);
         }
@@ -190,5 +198,17 @@ export class Logger {
     }
 }
 
-const loggerService = new Logger();
+let _loggerInstance: Logger | null = null;
+function getLoggerInstance(): Logger {
+    if (!_loggerInstance) _loggerInstance = new Logger();
+    return _loggerInstance;
+}
+
+const loggerService: Logger = {
+    info: (message: string) => getLoggerInstance().info(message),
+    warn: (message: string) => getLoggerInstance().warn(message),
+    error: (message: string) => getLoggerInstance().error(message),
+    cleanupOldLogs: (dir?: string) => getLoggerInstance().cleanupOldLogs(dir),
+} as unknown as Logger;
+
 export default loggerService;
