@@ -9,7 +9,6 @@ import os from 'os';
 import path from 'path';
 import CONSTANT from '../utilities/constant';
 import { EnvironmentConfig } from '../modelsManager';
-import { loggerService } from '../utilities';
 import { CONFIGURATION_SERVICE } from '../modelsManager/configuration-service.model';
 
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
@@ -69,7 +68,7 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
             };
 
             fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
-            loggerService.warn(` Created default config file at ${CONFIG_FILE}. Please update it with correct values before running in production.`);
+            console.warn(`Created default config file at ${CONFIG_FILE}. Please update it with correct values before running in production.`);
         }
 
         const fileContents = fs.readFileSync(CONFIG_FILE, 'utf-8');
