@@ -26,6 +26,10 @@ export async function startOrthancServer(): Promise<void> {
         res.send('Orthanc Manager Router Path.');
     });
 
+    app.get('/health', (req: any, res: any) => {
+        res.send('Router is healthy.');
+    });
+
     // Routes for orthanc image handler.
     app.use('/orthanc-handler', orthancImageHandlerRoutes);
 

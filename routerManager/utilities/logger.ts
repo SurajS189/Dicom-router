@@ -28,13 +28,18 @@ export class Logger {
     private level: string;
     private transports: transport[];
     private winstonLogger: WinstonLogger;
+    private customLogDir?: string;
 
     /**
      * Creates a new Logger instance.
+     *
+     * @param customLogDir - Optional custom log directory. If provided,
+     * logs will be saved to this directory instead of the default location.
      */
-    constructor() {
+    constructor(customLogDir?: string) {
         this.level = CONFIGURATION.DEFAULT_LOG_LEVEL;
         this.transports = [];
+        this.customLogDir = customLogDir;
 
         const isPackaged = this.isPackagedApp();
 
@@ -86,14 +91,18 @@ export class Logger {
      */
     private fileTransportSetup(): void {
         try {
-            if (!fs.existsSync(BASE_LOG_DIR)) {
-                fs.mkdirSync(BASE_LOG_DIR, { recursive: true });
+            const logDir = this.customLogDir
+                ? path.join(CONFIG_DIR, this.customLogDir)
+                : BASE_LOG_DIR;
+
+            if (!fs.existsSync(logDir)) {
+                fs.mkdirSync(logDir, { recursive: true });
             }
 
             this.transports.push(
                 new winston.transports.File({
                     filename: path.join(
-                        BASE_LOG_DIR,
+                        logDir,
                         `${STARTUP_TIMESTAMP}.log`
                     ),
                     level: this.level,

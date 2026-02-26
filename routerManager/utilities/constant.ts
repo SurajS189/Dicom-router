@@ -316,6 +316,13 @@ export default {
             },
         ],
     },
+    ROUTER_HEALTH_CHECK: {
+        HEALTH_CHECK_CRON_SCHEDULE: '*/30 * * * * *', // every 30 seconds
+        HEALTH_ENDPOINT: '/health',
+        RESTART_DELAY_MS: 30000,
+        RESTART_ON_FAILURE: true,
+        ROUTER_FILE_PATH: '',
+    },
     TRASHER: {
         TURN_ON_TRASHER: true,
         TRASHER_CRON_SCHEDULE: '0 0 * * *', // run every day

@@ -62,4 +62,8 @@ export type EnvironmentConfig = {
   CREATE_WL_WITH_WORKLIST_ID: boolean;
   MAX_LOG_FILE_SIZE_MB: number;
   DICOM_MODALITIES?: Record<string, [string, string, number]>;
+  HEALTH_CHECK_CRON_SCHEDULE: string;
+  HEALTH_CHECK_RESTART_DELAY_MS?: number;
+  HEALTH_CHECK_RESTART_ON_FAILURE?: boolean;
+  HEALTH_CHECK_ROUTER_FILE_PATH?: string;
 }
