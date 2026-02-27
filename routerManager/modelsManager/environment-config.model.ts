@@ -66,4 +66,6 @@ export type EnvironmentConfig = {
   HEALTH_CHECK_RESTART_ON_FAILURE?: boolean;
   HEALTH_CHECK_ROUTER_FILE_PATH?: string;
   HEALTH_CHECK_MAXIMUM_LOG_FILES?: number;
+  HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN?: number;
+  HEALTH_CHECK_RETRY_DELAY_MS?: number;
 }

@@ -119,6 +119,8 @@ async function monitor(config: Partial<EnvironmentConfig>) {
 
     const restartOnFailure = config.HEALTH_CHECK_RESTART_ON_FAILURE ?? CONSTANT.ROUTER_HEALTH_CHECK.RESTART_ON_FAILURE;
     const schedule = config.HEALTH_CHECK_CRON_SCHEDULE ?? CONSTANT.ROUTER_HEALTH_CHECK.HEALTH_CHECK_CRON_SCHEDULE;
+    const maxRetries = config.HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN ?? CONSTANT.ROUTER_HEALTH_CHECK.RETRY_COUNT_WHEN_DOWN;
+    const retryDelayMs = config.HEALTH_CHECK_RETRY_DELAY_MS ?? CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS;
 
     let isRestarting = false;
 
@@ -132,15 +134,13 @@ async function monitor(config: Partial<EnvironmentConfig>) {
 
         logger.warn('✗ Router application is DOWN');
 
-        // Retry a few times before restarting to avoid false positives
-        const maxRetries = CONSTANT.ROUTER_HEALTH_CHECK.RETRY_COUNT_WHEN_DOWN;
         let retryCount = 0;
         let isStillDown = true;
 
         while (retryCount < maxRetries) {
-            logger.info(`Retrying health check (${retryCount + 1}/${maxRetries}) after ${CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS / 1000} seconds...`);
+            logger.info(`Retrying health check (${retryCount + 1}/${maxRetries}) after ${retryDelayMs / 1000} seconds...`);
             // Wait some seconds before retry
-            await new Promise((resolve) => setTimeout(resolve, CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS));
+            await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
 
             const retryHealthy = await checkHealth(port);
             if (retryHealthy) {
