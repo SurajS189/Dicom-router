@@ -14,6 +14,27 @@ const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
 export class WorklistClient {
     /**
+         * Fetch worklists from the server within the specified date range.
+         *
+         * @param {string} from - The start date for fetching worklists (ISO format).
+         * @param {string} to - The end date for fetching worklists (ISO format).
+         * @returns {Promise<any>} A promise that resolves to the fetched worklists data.
+         */
+    static async getWorklists(from: string, to: string) {
+        loggerService.info('WorklistClient: getWorklists called.');
+        try {
+            return await withRetry(async() => {
+                const response = await axiosInstance.get(`${API_BASE}/study/worklists`, {
+                    params: { from, to },
+                });
+                return response.data;
+            }, 'getWorklists');
+        } catch (error) {
+            loggerService.error(`WorklistClient: getWorklists, Failed to get worklists: ${inspect(error)}`);
+            throw error;
+        }
+    }
+    /**
      * Update the status of a worklist item by its ID.
      * Sends a PUT request to the API with the worklist ID and new status.
      * Retries the request on failure using `withRetry`.

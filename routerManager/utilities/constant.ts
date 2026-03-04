@@ -27,9 +27,8 @@ export default {
     DEFAULT_PATIENT_NAME: 'ANONYMOUS',
     CREATE_WL_WITH_WORKLIST_ID: false,
     PACS_SYNC_STATUS: {
-        SCHEDULED: 'SCHEDULED',
-        STARTED: 'STARTED',
-        COMPLETED: 'COMPLETED',
+        NOT_STARTED: 'NOT_STARTED',
+        SCANNED: 'SCANNED',
     },
     STATUS_CODE: {
         SUCCESS: 200,
@@ -222,6 +221,12 @@ export default {
         S3UPLOAD_PROCESS_INTERVAL_MS: 1000,
         S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: 1000,
         CONTENT_TYPE_ZIP: 'application/zip',
+    },
+    WORKLISTS: {
+        DEBUG_WORKLISTS_FETCH: false,
+        DEBUG_WORKLISTS_FETCH_FROM: '',
+        DEBUG_WORKLISTS_FETCH_TO: '',
+        WORKLISTS_FETCH_INTERVAL_NAME: 'worklists',
     },
     PACKAGE: {
         PLATFORM: {

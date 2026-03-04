@@ -12,8 +12,8 @@ SAVEPOINT migrate;
 CREATE TABLE IF NOT EXISTS report_interval (
   id              TEXT PRIMARY KEY,
   interval_name   TEXT UNIQUE,
-  last_fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now')),
-  updated_at      TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now'))
+  last_fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at      TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
 -- Trigger to auto-update updated_at on modification
@@ -24,7 +24,7 @@ FOR EACH ROW
 WHEN NEW.updated_at = OLD.updated_at
 BEGIN
   UPDATE report_interval
-  SET updated_at = strftime('%Y-%m-%dT%H:%M:%f', 'now')
+  SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
   WHERE id = OLD.id;
 END;
 
