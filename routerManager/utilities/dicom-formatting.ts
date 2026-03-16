@@ -6,7 +6,7 @@
 
 // Formats a full name string into DICOM Person Name (PN) format:
 // Family^Given^Middle^Prefix^Suffix
-export function formatDicomName(name: string): string {
+export function formatDicomName(name?: string | null): string {
     if (typeof name !== 'string' || !name.trim()) {
         return '';
     }
@@ -36,7 +36,7 @@ export function formatDicomName(name: string): string {
 }
 
 // To convert the date present in db to the VR (value representation) of DA (Date format: YYYYMMDD)
-export function formatDateToDA(dateString: string): string {
+export function formatDateToDA(dateString?: string | null): string {
     if (!dateString) return '';
 
     const date = new Date(dateString);
@@ -46,7 +46,9 @@ export function formatDateToDA(dateString: string): string {
 }
 
 // To convert the date present in db to the VR (value representation) of TM (Time format: HHMMSS)
-export function formatTimeToTM(dateString: string): string {
+export function formatTimeToTM(dateString?: string | null): string {
+    if (!dateString) return '';
+
     const date = new Date(dateString);
     if (isNaN(date.getTime())) {
         return '';
@@ -54,7 +56,9 @@ export function formatTimeToTM(dateString: string): string {
     return `${String(date.getUTCHours()).padStart(2, '0')}${String(date.getUTCMinutes()).padStart(2, '0')}${String(date.getUTCSeconds()).padStart(2, '0')}`;
 }
 
-export function formatAge(ageStr: string): string {
+export function formatAge(ageStr?: string | null): string {
+    if (!ageStr) return '';
+
     const raw = Number(ageStr);
     if (Number.isNaN(raw)) {
         return '';

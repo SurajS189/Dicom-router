@@ -5,6 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
+import { WorklistQueueItem } from '../../../modelsManager/worklist.model';
 import { formatAge, formatDateToDA, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
 import { generateDicomUid } from '../../utils/generateDicomUid.util';
 
@@ -16,7 +17,7 @@ import { generateDicomUid } from '../../utils/generateDicomUid.util';
  * @returns {any} - A properly formatted DICOM JSON dataset.
  *
  */
-export const mapJsonToDicomJson = (jsonData: any) => {
+export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
 
     const formattedSex = formatPatientSex(jsonData.patient_sex);
 
@@ -39,10 +40,10 @@ export const mapJsonToDicomJson = (jsonData: any) => {
             ]
         },                                                                                          // Patient Name
         '00100020': { 'vr': 'LO', 'Value': [jsonData.patient_id] },                                 // Patient ID
-        '00100030': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta.dob)]},                         // DOB
+        '00100030': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta?.dob)]},                         // DOB
         '00100040': { 'vr': 'CS', 'Value': formattedSex ? [formattedSex] : [] },                    // Patient Sex
         '00101010': { 'vr': 'AS', 'Value': [formatAge(jsonData.patient_age)] },                     // Patient Age
-        '001021D0': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta.menstrual_period)]},            // Last Menstrual Period
+        '001021D0': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta?.menstrual_period)]},            // Last Menstrual Period
         '00200010': { 'vr': 'SH', 'Value': [jsonData.study_number] },                               // Study ID
         '00080090': { 'vr': 'LO', 'Value': [jsonData.referring_physician] },                        // Referring Physician
         '00400100': {

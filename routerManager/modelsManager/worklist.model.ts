@@ -31,6 +31,32 @@ export type WorklistModel = {
     transferStatus?: string,
 }
 
+export type WorklistQueueItem = {
+  id?: string;
+  study_date?: string;
+  modality?: string;
+  anatomy?: string;
+  study_description?: string;
+  reporting_doctor?: string;
+  institution_name?: string;
+  patient_name?: string;
+  patient_id?: string;
+  patient_sex?: string;
+  patient_age?: string;
+  study_number?: string;
+  study_uuid?: string;
+  created_at?: string;
+  pacs_sync_status?: string;
+  router_id?: string;
+  source?: string;
+  transfer_status?: string;
+  ascension_number?: string;
+  referring_physician?: string;
+  patient_meta?: {
+    menstrual_period?: string;
+    dob?: string;
+  };
+};
 
 export type WorklistUpdateModel = {
     transferStatus?: string | undefined,

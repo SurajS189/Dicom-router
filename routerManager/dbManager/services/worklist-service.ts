@@ -10,6 +10,7 @@ import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } f
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
 import { ENVIRONMENT } from '../../configurationManager';
 import { WorklistDataQueue } from '../../orthancManager/MWLManager/queues/worklist-data.queue';
+import { WorklistQueueItem } from '../../modelsManager/worklist.model';
 
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {
@@ -221,7 +222,7 @@ class WorklistService {
             const response = await WorklistClient.getWorklists(fromDate, toDate);
 
             const raw = response?.data ?? [];
-            const convertedWorklists = Array.isArray(raw)
+            const convertedWorklists: WorklistQueueItem[] = Array.isArray(raw)
                 ? convertKeysToSnakeCase(raw)
                 : [];
 

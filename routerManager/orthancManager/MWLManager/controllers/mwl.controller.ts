@@ -15,6 +15,7 @@ import { CONSTANT, loggerService } from '../../../utilities';
 import { getDump2dcmPath } from '../../initOrthanc';
 import { inspect } from 'util';
 import { worklistMapRepository } from '../../../dbManager/repository';
+import { WorklistQueueItem } from '../../../modelsManager/worklist.model';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;
 
@@ -183,7 +184,7 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
  * @param {string} name - Name/ID used for the file.
  * @returns {Promise<void>}
  */
-export async function convertJsonToDicomJson(jsonData: any, name: string): Promise<void> {
+export async function convertJsonToDicomJson(jsonData: WorklistQueueItem, name: string): Promise<void> {
     const dicomJson = mapJsonToDicomJson(jsonData);
     const resp = await convertAndSaveDicomToTxt(dicomJson, name);
     return resp;
