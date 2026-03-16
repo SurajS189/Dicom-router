@@ -23,12 +23,12 @@ class ReportService {
 
             let fromDate: string;
             const now = new Date();
-            const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-            const tenDaysAgo = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+            const defaultFetchStartDate = new Date(now.getTime() - CONSTANT.REPORTS.REPORTS_FETCH_DEFAULT_LOOKBACK_HOURS * 60 * 60 * 1000);
+            const maxFetchLookbackDate = new Date(now.getTime() - CONSTANT.REPORTS.REPORTS_FETCH_MAX_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
 
             if (!intervalRow) {
-                // No row found → create one with lastFetched = 1 day old
-                fromDate = oneDayAgo.toISOString();
+                // No row found → create one with lastFetched = defaultFetchStartDate
+                fromDate = defaultFetchStartDate.toISOString();
 
                 await ReportIntervalRepository.insertOrUpdateInterval(intervalName, fromDate);
                 loggerService.info(`ReportService: No interval row found, created new with last_fetched_at = ${fromDate}`);
@@ -37,11 +37,11 @@ class ReportService {
                 const lastFetched = new Date(intervalRow.last_fetched_at);
                 if (isNaN(lastFetched.getTime())) {
                     // Fallback safety if DB contains invalid timestamp
-                    fromDate = oneDayAgo.toISOString();
+                    fromDate = defaultFetchStartDate.toISOString();
                     loggerService.warn(`ReportService: Invalid last_fetched_at in DB (${intervalRow.last_fetched_at}), defaulting to ${fromDate}`);
                 }else{
-                    // Clamp between [tenDaysAgo, now]
-                    const effectiveDate = lastFetched < tenDaysAgo ? tenDaysAgo : lastFetched > now ? now : lastFetched;
+                    // Clamp between [maxFetchLookbackDate, now]
+                    const effectiveDate = lastFetched < maxFetchLookbackDate ? maxFetchLookbackDate : lastFetched > now ? now : lastFetched;
                     fromDate = effectiveDate.toISOString();
                     loggerService.info(`ReportService: Using existing last_fetched_at from DB: ${intervalRow.last_fetched_at}, effective fromDate: ${fromDate}`);
                 }

@@ -138,8 +138,8 @@ class WorklistService {
             const intervalRow = await WorklistsIntervalRepository.getByIntervalName(intervalName);
 
             const now = new Date();
-            const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-            const tenDaysAgo = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+            const defaultFetchStartDate = new Date(now.getTime() - CONSTANT.WORKLISTS.WORKLIST_FETCH_DEFAULT_LOOKBACK_HOURS * 60 * 60 * 1000);
+            const maxFetchLookbackDate = new Date(now.getTime() - CONSTANT.WORKLISTS.WORKLIST_FETCH_MAX_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
 
             let fromDate: string;
             let toDate: string;
@@ -151,7 +151,7 @@ class WorklistService {
                 const debugFrom = ENVIRONMENT.DEBUG_WORKLISTS_FETCH_FROM;
                 const debugTo = ENVIRONMENT.DEBUG_WORKLISTS_FETCH_TO;
 
-                const defaultFrom = tenDaysAgo;
+                const defaultFrom = maxFetchLookbackDate;
                 const defaultTo = new Date(now.getTime());
 
                 let parsedFrom: Date | null = null;
@@ -193,7 +193,7 @@ class WorklistService {
             else {
 
                 if (!intervalRow) {
-                    fromDate = oneDayAgo.toISOString();
+                    fromDate = defaultFetchStartDate.toISOString();
 
                     await WorklistsIntervalRepository.insertOrUpdateInterval(intervalName, fromDate);
                     loggerService.info(
@@ -203,10 +203,10 @@ class WorklistService {
                     const lastFetched = new Date(intervalRow.last_fetched_at);
 
                     if (isNaN(lastFetched.getTime())) {
-                        fromDate = oneDayAgo.toISOString();
+                        fromDate = defaultFetchStartDate.toISOString();
                         loggerService.warn(`WorklistService: Invalid last_fetched_at in DB (${intervalRow.last_fetched_at}), defaulting to ${fromDate}`);
                     } else {
-                        const effectiveDate = lastFetched < tenDaysAgo ? tenDaysAgo : lastFetched > now ? now : lastFetched;
+                        const effectiveDate = lastFetched < maxFetchLookbackDate ? maxFetchLookbackDate : lastFetched > now ? now : lastFetched;
                         fromDate = effectiveDate.toISOString();
 
                         loggerService.info(`WorklistService: Using existing last_fetched_at from DB: ${intervalRow.last_fetched_at}, effective fromDate: ${fromDate}`);
