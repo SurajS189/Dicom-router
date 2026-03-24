@@ -9,8 +9,8 @@ import { ENVIRONMENT } from '../../configurationManager';
 import { CONSTANT, loggerService, safeStringify } from '../../utilities';
 import crypto from 'crypto';
 import { PersistentQueueItem } from '../../modelsManager';
-import { getDb } from '../dbInfra/connection';
 import { runWithRetry } from './run-with-retry';
+import knex from '../knex';
 
 export class PersistentQueue<T> {
     private queue: PQueue;
@@ -31,30 +31,54 @@ export class PersistentQueue<T> {
         if (this.initialized) return;
         this.initialized = true;
 
-        const db = await getDb();
-        const rows = await db.all(
-            `
-                SELECT id, payload, priority, retry_count
-                FROM tb_message_queue
-                WHERE queue_name = ?
-                  AND status = 0
-                  AND retry_count < ?
-                ORDER BY priority DESC, id ASC
-            `,
-            [this.queueName, CONSTANT.QUEUE.RETRY_COUNT],
-        );
+        const BATCH_SIZE = 500;
+        let offset = 0;
+        let totalRows = 0;
 
-        for (const row of rows) {
-            const item: PersistentQueueItem<T> = {
-                id: row.id,
-                payload: JSON.parse(row.payload),
-                priority: row.priority,
-                retryCount: row.retry_count,
-            };
-            this.addToPQueue(item);
+        try {
+            while (true) {
+                const rows = await knex('tb_message_queue')
+                    .select('id', 'payload', 'priority', 'retry_count')
+                    .where({
+                        queue_name: this.queueName,
+                        status: 0,
+                    })
+                    .andWhere('retry_count', '<', CONSTANT.QUEUE.RETRY_COUNT)
+                    .orderBy([
+                        { column: 'priority', order: 'desc' },
+                        { column: 'id', order: 'asc' },
+                    ])
+                    .limit(BATCH_SIZE)
+                    .offset(offset);
+
+                if (rows.length === 0) break;
+                totalRows += rows.length;
+
+                for (const row of rows) {
+                    try {
+                        const item: PersistentQueueItem<T> = {
+                            id: row.id,
+                            payload: JSON.parse(row.payload),
+                            priority: row.priority,
+                            retryCount: row.retry_count,
+                        };
+
+                        this.addToPQueue(item);
+                    } catch (error) {
+                        loggerService.error(`[${this.queueName}] Failed to parse payload for id=${row.id}: ${error}`);
+                        // mark as failed to avoid retry loop
+                        await this.incrementRetry(row.id, 'Invalid JSON payload');
+                    }
+                }
+
+                offset += BATCH_SIZE;
+            }
+
+            loggerService.info(`[${this.queueName}] Recovered ${totalRows} items from DB`);
+        } catch (error) {
+            loggerService.error(`[${this.queueName}] Failed to recover queued items: ${error}`);
+            throw error;
         }
-
-        loggerService.info(`[${this.queueName}] Recovered ${rows.length} queued items from DB`);
     }
 
     /**
@@ -62,28 +86,35 @@ export class PersistentQueue<T> {
      * into the local SQLite database for crash-recovery durability.
      */
     async enqueue(item: T, priority?: number) {
-        loggerService.info(`${this.queueName}: Enqueued with priority ${priority ?? 0}`);
+        loggerService.info(`${this.queueName}: Enqueued.`);
         const id = crypto.randomUUID();
 
-        // 1. Persist to DB
-        await runWithRetry(async () => {
-            const db = await getDb();
-            await db.run(
-                `INSERT INTO tb_message_queue (id, queue_name, payload, priority, status)
-                 VALUES (?, ?, ?, ?, 0)`,
-                [id, this.queueName, safeStringify(item), priority ?? 0],
-            );
-        });
+        try {
+            // 1. Persist to DB
+            await runWithRetry(async() => {
+                await knex('tb_message_queue').insert({
+                    id,
+                    queue_name: this.queueName,
+                    payload: safeStringify(item),
+                    priority: priority ?? 0,
+                    status: 0,
+                    retry_count: 0,
+                });
+            });
 
-        // 2. Add to p-queue immediately (fast)
-        const tempItem: PersistentQueueItem<T> = {
-            id,
-            payload: item,
-            priority: priority ?? null,
-            retryCount: 0,
-        };
+            // 2. Add to p-queue immediately (fast)
+            const tempItem: PersistentQueueItem<T> = {
+                id,
+                payload: item,
+                priority: priority ?? 0,
+                retryCount: 0,
+            };
 
-        this.addToPQueue(tempItem);
+            this.addToPQueue(tempItem);
+        } catch (error) {
+            loggerService.error(`${this.queueName}: Failed to enqueue item: ${error}`);
+            throw error;
+        }
     }
 
     /**
@@ -117,8 +148,8 @@ export class PersistentQueue<T> {
     /**
      * The user of this queue must override this.
      */
+    // eslint-disable-next-line no-unused-vars
     async handle(_payload: T) {
-        // eslint-disable-line no-unused-vars
         throw new Error(`handle() not implemented for queue ${this.queueName}`);
     }
 
@@ -127,15 +158,13 @@ export class PersistentQueue<T> {
      * associated error message in the database.
      */
     async incrementRetry(id: string, error: string) {
-        await runWithRetry(async () => {
-            const db = await getDb();
-            await db.run(
-                `UPDATE tb_message_queue 
-                SET retry_count = retry_count + 1,
-                    error_message = ?
-                WHERE id = ?`,
-                [error, id],
-            );
+        await runWithRetry(async() => {
+            await knex('tb_message_queue')
+                .where({ id })
+                .update({
+                    retry_count: knex.raw('retry_count + 1'),
+                    error_message: error,
+                });
         });
     }
 
@@ -143,9 +172,8 @@ export class PersistentQueue<T> {
      * Marks a queued item as successfully processed in the local SQLite database.
      */
     async markDone(id: string) {
-        await runWithRetry(async () => {
-            const db = await getDb();
-            await db.run(`UPDATE tb_message_queue SET status = 1 WHERE id = ?`, [id]);
+        await runWithRetry(async() => {
+            await knex('tb_message_queue').where({ id }).update({ status: 1 });
         });
     }
 
@@ -156,32 +184,26 @@ export class PersistentQueue<T> {
         loggerService.info(`Starting cleanup of old messages in queue: ${this.queueName}`);
         const retentionDays = ENVIRONMENT.QUEUE_RETENTION_DAYS;
 
-        await runWithRetry(async () => {
-            const db = await getDb();
-            await db.run(
-                `
-                DELETE FROM tb_message_queue 
-                WHERE queue_name = ?
-                AND created_at < datetime('now', ?)
-                `,
-                [this.queueName, `-${retentionDays} days`],
-            );
+        await runWithRetry(async() => {
+            await knex('tb_message_queue')
+                .where('queue_name', this.queueName)
+                .andWhere('created_at', '<', knex.raw(`datetime('now', ? )`, [`-${retentionDays} days`]))
+                .del();
         });
     }
 
     async drainAndShutdown() {
         loggerService.info(`[${this.queueName}] Draining queue...`);
-    
+
         // Stop taking new tasks
         this.queue.pause();
-    
+
         // Wait until:
         //   - no running tasks
         //   - queue is empty
         await this.queue.onEmpty();
         await this.queue.onIdle();
-    
+
         loggerService.info(`[${this.queueName}] Shutdown complete.`);
     }
-    
 }

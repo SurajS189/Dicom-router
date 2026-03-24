@@ -28,7 +28,7 @@ class PatientService {
                 ...patientData,
                 innovxcareId,
             };
-            await PatientRepository.insert(patientToSave);
+            await PatientRepository.create(patientToSave);
             return response;
         } catch (error) {
             loggerService.error(`PatientService: createAndStorePatient, error: ${inspect(error)}`);

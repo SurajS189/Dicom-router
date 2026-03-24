@@ -5,6 +5,9 @@
   "license": "ISC",
   "author": "",
   "main": "index.js",
+  "knex": {
+    "require": ["ts-node/register"]
+  },
   "scripts": {
     "start": "tsx index.ts",
     "dev": "nodemon",
@@ -14,7 +17,9 @@
     "build": "npm install && tsc -p tsconfig.json",
     "build:bundle": "tsup",
     "copy:sqlite3:win": "node scripts/copy-sqlite3.mjs",
-    "migrate": "tsx routerManager/dbManager/dbInfra/migrate.ts",
+    "create:migration": "knex --knexfile ./knex-file.ts migrate:make",
+    "migrate": "knex --knexfile ./knex-file.ts migrate:latest",
+    "rollback": "knex --knexfile ./knex-file.ts migrate:rollback",
     "pkg:mac:arm64": "pkg . --targets node18-macos-arm64 --output build/ixc-router-macos-arm64",
     "pkg:mac:x64": "pkg . --targets node18-macos-x64   --output build/ixc-router-macos-x64",
     "pkg:linux:x64": "pkg . --targets node18-linux-x64   --output build/ixc-router-linux-x64",
@@ -36,6 +41,7 @@
     "comment-json": "^4.5.1",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "knex": "^3.1.0",
     "node-cron": "^4.2.1",
     "node-hl7-server": "^3.3.0",
     "p-queue": "^6.6.2",

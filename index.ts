@@ -7,19 +7,17 @@
 import { startFHIRServer } from './routerManager/hl7Manager/fhirManager/server';
 import { startHL7Server } from './routerManager/hl7Manager/hl72xManager/server';
 import { startOrthancServer } from './routerManager/orthancManager/server';
-import { migrate } from './routerManager/dbManager/dbInfra/migrate';
-import { dbPath } from './routerManager/dbManager/dbInfra/connection';
 import { inspect } from 'util';
 import { loggerService } from './routerManager/utilities';
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
 import { reportProcessingQueue } from './routerManager/reportsManager/queues/retrieve-reports.queue';
+import { initDb } from './routerManager/dbManager/knex';
 
 async function InitializingDB() {
     try {
-        await migrate();
-        loggerService.info(`Initializing DB ready at: ${inspect(dbPath)}`);
+        await initDb();
 
         // Restore and initialize queues
         await HL7MessageQueue.initialize();
