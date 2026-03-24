@@ -28,7 +28,7 @@ export abstract class RepositoryBase {
     }
 
     async insert(entity: any): Promise<any> {
-        return runWithRetry(() => this.knex<any>(this.tableName).insert(entity).onConflict().ignore());
+        return runWithRetry(() => this.knex<any>(this.tableName).insert(entity));
     }
 
     async update(where: any, entity: any): Promise<any> {

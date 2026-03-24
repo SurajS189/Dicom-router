@@ -12,7 +12,7 @@ exports.up = async function (knex) {
         table.text('id').primary();
         table.text('queue_name').notNullable();
         table.text('payload').notNullable();
-        table.text('status').defaultTo('0');
+        table.integer('status').notNullable().defaultTo(0);
         table.integer('retry_count').defaultTo(0);
         table.text('error_message');
         table.integer('priority').defaultTo(0);
@@ -37,7 +37,7 @@ exports.up = async function (knex) {
     `);
 
     await knex.raw(`
-      CREATE INDEX IF NOT EXISTS iidx_tb_message_queue_created_at
+      CREATE INDEX IF NOT EXISTS idx_tb_message_queue_created_at
       ON tb_message_queue(created_at)
     `);
 

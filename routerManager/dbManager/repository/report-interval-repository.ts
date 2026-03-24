@@ -8,6 +8,7 @@ import { loggerService } from '../../utilities';
 import { inspect } from 'util';
 import knex from '../knex';
 import { RepositoryBase } from './repository-base';
+import { runWithRetry } from '../utilities';
 
 class ReportIntervalRepository extends RepositoryBase {
     constructor() {
@@ -26,19 +27,21 @@ class ReportIntervalRepository extends RepositoryBase {
 
         try {
             const id = crypto.randomUUID();
-
-            await knex(this.tableName)
-                .insert({
-                    id,
-                    interval_name: intervalName,
-                    last_fetched_at: lastFetchedAt,
-                    updated_at: lastFetchedAt,
-                })
-                .onConflict('interval_name')
-                .merge({
-                    last_fetched_at: lastFetchedAt,
-                    updated_at: lastFetchedAt,
-                });
+            const now = new Date().toISOString();
+            await runWithRetry(() =>
+                knex(this.tableName)
+                    .insert({
+                        id,
+                        interval_name: intervalName,
+                        last_fetched_at: lastFetchedAt,
+                        updated_at: now,
+                    })
+                    .onConflict('interval_name')
+                    .merge({
+                        last_fetched_at: lastFetchedAt,
+                        updated_at: now,
+                    }),
+            );
         } catch (error) {
             loggerService.error(`ReportIntervalRepository.insertOrUpdateInterval error: ${inspect(error)}`);
             throw error;
@@ -70,7 +73,7 @@ class ReportIntervalRepository extends RepositoryBase {
                 { interval_name: intervalName },
                 {
                     last_fetched_at: timestamp,
-                    updated_at: timestamp,
+                    updated_at: new Date().toISOString(),
                 },
             );
         } catch (error) {

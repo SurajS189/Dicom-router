@@ -10,10 +10,12 @@
 exports.up = async function (knex) {
   await knex.schema.createTable('report_interval', (table) => {
     table.text('id').primary();
-    table.text('interval_name').unique();
-    table.text('last_fetched_at')
+    table.text('interval_name').notNullable().unique();
+    table.timestamp('last_fetched_at')
+      .notNullable()
       .defaultTo(knex.raw(`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`));
-    table.text('updated_at')
+    table.timestamp('updated_at')
+      .notNullable()
       .defaultTo(knex.raw(`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`));
   });
 

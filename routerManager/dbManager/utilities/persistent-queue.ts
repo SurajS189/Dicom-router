@@ -31,30 +31,50 @@ export class PersistentQueue<T> {
         if (this.initialized) return;
         this.initialized = true;
 
-        try {
-            const rows = await knex('tb_message_queue')
-                .select('id', 'payload', 'priority', 'retry_count')
-                .where({
-                    queue_name: this.queueName,
-                    status: 0,
-                })
-                .andWhere('retry_count', '<', CONSTANT.QUEUE.RETRY_COUNT)
-                .orderBy([
-                    { column: 'priority', order: 'desc' },
-                    { column: 'id', order: 'asc' },
-                ]);
+        const BATCH_SIZE = 500;
+        let offset = 0;
+        let totalRows = 0;
 
-            for (const row of rows) {
-                const item: PersistentQueueItem<T> = {
-                    id: row.id,
-                    payload: JSON.parse(row.payload),
-                    priority: row.priority,
-                    retryCount: row.retry_count,
-                };
-                this.addToPQueue(item);
+        try {
+            while (true) {
+                const rows = await knex('tb_message_queue')
+                    .select('id', 'payload', 'priority', 'retry_count')
+                    .where({
+                        queue_name: this.queueName,
+                        status: 0,
+                    })
+                    .andWhere('retry_count', '<', CONSTANT.QUEUE.RETRY_COUNT)
+                    .orderBy([
+                        { column: 'priority', order: 'desc' },
+                        { column: 'id', order: 'asc' },
+                    ])
+                    .limit(BATCH_SIZE)
+                    .offset(offset);
+
+                if (rows.length === 0) break;
+                totalRows += rows.length;
+
+                for (const row of rows) {
+                    try {
+                        const item: PersistentQueueItem<T> = {
+                            id: row.id,
+                            payload: JSON.parse(row.payload),
+                            priority: row.priority,
+                            retryCount: row.retry_count,
+                        };
+
+                        this.addToPQueue(item);
+                    } catch (error) {
+                        loggerService.error(`[${this.queueName}] Failed to parse payload for id=${row.id}: ${error}`);
+                        // mark as failed to avoid retry loop
+                        await this.incrementRetry(row.id, 'Invalid JSON payload');
+                    }
+                }
+
+                offset += BATCH_SIZE;
             }
 
-            loggerService.info(`[${this.queueName}] Recovered ${rows.length} queued items from DB`);
+            loggerService.info(`[${this.queueName}] Recovered ${totalRows} items from DB`);
         } catch (error) {
             loggerService.error(`[${this.queueName}] Failed to recover queued items: ${error}`);
             throw error;
@@ -86,7 +106,7 @@ export class PersistentQueue<T> {
             const tempItem: PersistentQueueItem<T> = {
                 id,
                 payload: item,
-                priority: priority ?? null,
+                priority: priority ?? 0,
                 retryCount: 0,
             };
 

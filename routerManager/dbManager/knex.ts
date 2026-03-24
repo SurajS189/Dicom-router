@@ -28,11 +28,12 @@ const knex = Knex({
     useNullAsDefault: true,
     pool: {
         min: 1,
-        max: 1,
+        max: 5,
         afterCreate: (conn: any, done: any) => {
             conn.run('PRAGMA foreign_keys = ON');
             conn.run('PRAGMA journal_mode = WAL');
             conn.run('PRAGMA synchronous = NORMAL');
+            conn.run('PRAGMA busy_timeout = 5000');
             conn.run('PRAGMA wal_autocheckpoint = 1000', done);
         },
     },

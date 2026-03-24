@@ -8,6 +8,7 @@ import { loggerService } from '../../utilities';
 import { inspect } from 'util';
 import knex from '../knex';
 import { RepositoryBase } from './repository-base';
+import { runWithRetry } from '../utilities';
 
 class WorklistsIntervalRepository extends RepositoryBase {
     constructor() {
@@ -27,18 +28,20 @@ class WorklistsIntervalRepository extends RepositoryBase {
         try {
             const id = crypto.randomUUID();
 
-            await knex(this.tableName)
-                .insert({
-                    id,
-                    interval_name: intervalName,
-                    last_fetched_at: lastFetchedAt,
-                    updated_at: lastFetchedAt,
-                })
-                .onConflict('interval_name')
-                .merge({
-                    last_fetched_at: lastFetchedAt,
-                    updated_at: lastFetchedAt,
-                });
+            await runWithRetry(() =>
+                knex(this.tableName)
+                    .insert({
+                        id,
+                        interval_name: intervalName,
+                        last_fetched_at: lastFetchedAt,
+                        updated_at: lastFetchedAt,
+                    })
+                    .onConflict('interval_name')
+                    .merge({
+                        last_fetched_at: lastFetchedAt,
+                        updated_at: lastFetchedAt,
+                    }),
+            );
         } catch (error) {
             loggerService.error(`WorklistsIntervalRepository.insertOrUpdateInterval error: ${inspect(error)}`);
             throw error;

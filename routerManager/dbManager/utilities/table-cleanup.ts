@@ -9,19 +9,24 @@ import { DB_TABLE_RETENTION } from '../../utilities/trasher/dbJobs/table-trasher
 import knex from '../knex';
 import { runWithRetry } from './run-with-retry';
 
-const ALLOWED_TABLES = new Set(DB_TABLE_RETENTION.map((item) => item.table));
+const TABLE_COLUMN_MAP = new Map<string, Set<string>>();
 
-const ALLOWED_COLUMNS = new Set(DB_TABLE_RETENTION.map((item) => item.column));
+for (const item of DB_TABLE_RETENTION) {
+    if (!TABLE_COLUMN_MAP.has(item.table)) {
+        TABLE_COLUMN_MAP.set(item.table, new Set());
+    }
+    TABLE_COLUMN_MAP.get(item.table)!.add(item.column);
+}
 
-export async function tableCleanup(item: { table: string; column: string; days: number; where?: string }) {
-    // Validate table
-    if (!ALLOWED_TABLES.has(item.table)) {
+export async function tableCleanup(item: { table: string; column: string; days: number }) {
+    const allowedColumns = TABLE_COLUMN_MAP.get(item.table);
+
+    if (!allowedColumns) {
         throw new Error(`Invalid table for cleanup: ${item.table}`);
     }
 
-    // Validate column
-    if (!ALLOWED_COLUMNS.has(item.column)) {
-        throw new Error(`Invalid column for cleanup: ${item.column}`);
+    if (!allowedColumns.has(item.column)) {
+        throw new Error(`Invalid column '${item.column}' for table '${item.table}'`);
     }
 
     // Validate days
@@ -31,11 +36,6 @@ export async function tableCleanup(item: { table: string; column: string; days: 
 
     await runWithRetry(async() => {
         const queryBuilder = knex(item.table).where(item.column, '<', knex.raw(`datetime('now', ?)`, [`-${item.days} days`])) as any;
-
-        if (item.where) {
-            // If there's an additional WHERE condition, append it as raw
-            queryBuilder.andWhereRaw(item.where);
-        }
 
         const deletedCount = await queryBuilder.del();
 

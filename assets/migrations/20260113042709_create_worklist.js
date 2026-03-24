@@ -32,7 +32,7 @@ exports.up = async function (knex) {
         table.text('external_id');
 
         table.boolean('mwl_created').notNullable().defaultTo(0);
-        table.text('mwl_created_at');
+        table.timestamp('mwl_created_at').nullable();
         table.integer('retry_count').notNullable().defaultTo(0);
         table.text('last_error');
         table.boolean('is_deleted').notNullable().defaultTo(0);
@@ -53,9 +53,6 @@ exports.up = async function (knex) {
         table.check('length(source) <= 100');
         table.check('length(transfer_status) <= 20');
         
-        table.check('mwl_created_at IS NULL OR mwl_created_at LIKE "____-__-__ __:__:__"');
-        table.check('created_at LIKE "____-__-__ __:__:__"');
-        table.check('updated_at LIKE "____-__-__ __:__:__"');
         table.check('is_deleted IN (0, 1)');
     });
 

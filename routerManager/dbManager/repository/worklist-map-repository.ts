@@ -8,6 +8,7 @@ import { loggerService } from '../../utilities';
 import { inspect } from 'util';
 import knex from '../knex';
 import { RepositoryBase } from './repository-base';
+import { runWithRetry } from '../utilities';
 
 class WorklistMapRepository extends RepositoryBase {
     constructor() {
@@ -27,17 +28,19 @@ class WorklistMapRepository extends RepositoryBase {
         try {
             const id = crypto.randomUUID();
 
-            await knex(this.tableName)
-                .insert({
-                    id,
-                    worklist_id: worklistId,
-                    study_instance_id: studyInstanceId,
-                })
-                .onConflict('study_instance_id')
-                .merge({
-                    worklist_id: worklistId,
-                    updated_at: knex.fn.now(),
-                });
+            await runWithRetry(() =>
+                knex(this.tableName)
+                    .insert({
+                        id,
+                        worklist_id: worklistId,
+                        study_instance_id: studyInstanceId,
+                    })
+                    .onConflict('study_instance_id')
+                    .merge({
+                        worklist_id: worklistId,
+                        updated_at: knex.fn.now(),
+                    }),
+            );
         } catch (error) {
             loggerService.error(`WorklistMapRepository.insertOrUpdate error: ${inspect(error)}`);
             throw error;
