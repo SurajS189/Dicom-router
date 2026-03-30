@@ -16,19 +16,19 @@ import { Logger } from '../routerManager/utilities/logger';
 import { EnvironmentConfig } from '../routerManager/modelsManager';
 import { ENVIRONMENT } from '../routerManager/configurationManager';
 
-const { HEALTH_ENDPOINT, ROUTER_FILE_PATH } = CONSTANT.ROUTER_HEALTH_CHECK;
+const { HEALTH_ENDPOINT, ROUTER_FILE_PATH, HEALTH_CHECK_TIMEOUT_MS } = CONSTANT.ROUTER_HEALTH_CHECK;
 const logger = new Logger('logs-health-check', ENVIRONMENT.HEALTH_CHECK_MAXIMUM_LOG_FILES); // Keep last 5 log files
 
 // Health Check
-async function checkHealth(port: string): Promise<boolean> {
+async function checkHealth(port: number): Promise<boolean> {
     return new Promise((resolve) => {
         const req = http.request(
             {
                 hostname: 'localhost',
-                port: parseInt(port, 10),
+                port,
                 path: HEALTH_ENDPOINT,
                 method: 'GET',
-                timeout: 5000,
+                timeout: HEALTH_CHECK_TIMEOUT_MS,
             },
             (res) => resolve(res.statusCode === 200),
         );
@@ -50,6 +50,9 @@ function resolveBinaryPath(): string {
 
     // If explicit full path is configured → use it
     if (overridePath) {
+        if (!fs.existsSync(overridePath)) {
+            throw new Error(`Invalid ROUTER_FILE_PATH: ${overridePath}`);
+        }
         return overridePath;
     }
 
@@ -110,10 +113,11 @@ function startRouterBinary(): void {
 
 // Monitor
 async function monitor(config: Partial<EnvironmentConfig>) {
-    const port = config.ORTHANC_MANAGER_PORT;
+    const rawPort = config.ORTHANC_MANAGER_PORT;
+    const port = Number(rawPort);
 
-    if (!port) {
-        logger.error('ORTHANC_MANAGER_PORT not found');
+    if (!rawPort || !Number.isInteger(port) || port < 1 || port > 65535) {
+        logger.error(`Invalid ORTHANC_MANAGER_PORT: ${rawPort} - must be an integer between 1 and 65535`);
         process.exit(1);
     }
 
@@ -122,59 +126,73 @@ async function monitor(config: Partial<EnvironmentConfig>) {
     const maxRetries = config.HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN ?? CONSTANT.ROUTER_HEALTH_CHECK.RETRY_COUNT_WHEN_DOWN;
     const retryDelayMs = config.HEALTH_CHECK_RETRY_DELAY_MS ?? CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS;
 
+    let isEvaluating = false;
     let isRestarting = false;
 
-    const evaluate = async() => {
-        const healthy = await checkHealth(port);
-
-        if (healthy) {
-            logger.info('✓ Router application is healthy');
+    const evaluate = async () => {
+        if (isEvaluating) {
+            logger.warn('Skipping health check: previous execution still running');
             return;
         }
 
-        logger.warn('✗ Router application is DOWN');
+        isEvaluating = true;
+        try {
+            const healthy = await checkHealth(port);
 
-        let retryCount = 0;
-        let isStillDown = true;
-
-        while (retryCount < maxRetries) {
-            logger.info(`Retrying health check (${retryCount + 1}/${maxRetries}) after ${retryDelayMs / 1000} seconds...`);
-            // Wait some seconds before retry
-            await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-
-            const retryHealthy = await checkHealth(port);
-            if (retryHealthy) {
-                logger.info('✓ Router application is healthy after retry');
-                isStillDown = false;
-                break;
+            if (healthy) {
+                logger.info('✓ Router application is healthy');
+                return;
             }
 
-            retryCount++;
-            if (retryCount < maxRetries) {
-                logger.warn(`✗ Retry ${retryCount} failed, router still DOWN`);
-            }
-        }
+            logger.warn('✗ Router application is DOWN');
 
-        // Only restart if still down after all retries
-        if (isStillDown && restartOnFailure && !isRestarting) {
-            isRestarting = true;
-            logger.info('Restarting router application after failed retries...');
+            let retryCount = 0;
+            let isStillDown = true;
 
-            try {
-                startRouterBinary();
-            } catch (err) {
-                logger.error(`Restart failed: ${err}`);
-            } finally {
-                isRestarting = false;
+            while (retryCount < maxRetries) {
+                logger.info(`Retrying health check (${retryCount + 1}/${maxRetries}) after ${retryDelayMs / 1000} seconds...`);
+                // Wait some seconds before retry
+                await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+
+                const retryHealthy = await checkHealth(port);
+                if (retryHealthy) {
+                    logger.info('✓ Router application is healthy after retry');
+                    isStillDown = false;
+                    break;
+                }
+
+                retryCount++;
+                if (retryCount < maxRetries) {
+                    logger.warn(`✗ Retry ${retryCount} failed, router still DOWN`);
+                }
             }
+
+            // Only restart if still down after all retries
+            if (isStillDown && restartOnFailure && !isRestarting) {
+                isRestarting = true;
+                logger.info('Restarting router application after failed retries...');
+
+                try {
+                    startRouterBinary();
+                } catch (err) {
+                    logger.error(`Restart failed: ${err}`);
+                } finally {
+                    isRestarting = false;
+                }
+            }
+        } finally {
+            isEvaluating = false;
         }
     };
 
     logger.info(`Monitoring router on port ${port}`);
     logger.info(`Health endpoint: ${HEALTH_ENDPOINT}`);
 
-    await evaluate(); // initial check
-    cron.schedule(schedule, evaluate);
+    cron.schedule(schedule, () => {
+        evaluate().catch((err) => {
+            logger.error(`Health check execution failed: ${err}`);
+        });
+    });
 }
 
 // Start monitoring with loaded config

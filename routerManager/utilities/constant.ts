@@ -327,6 +327,7 @@ export default {
         ROUTER_FILE_PATH: '',
         RETRY_COUNT_WHEN_DOWN: 3,
         RETRY_DELAY_MS: 15000,
+        HEALTH_CHECK_TIMEOUT_MS: 5000,
         MAXIMUM_LOG_FILES: 3,
     },
     TRASHER: {
