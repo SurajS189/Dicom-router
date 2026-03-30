@@ -95,15 +95,18 @@ export class Logger {
      */
     private fileTransportSetup(): void {
         try {
-            const logDir = this.customLogDir
-                ? path.join(CONFIG_DIR, this.customLogDir)
-                : BASE_LOG_DIR;
-
-            if (!fs.existsSync(logDir)) {
-                fs.mkdirSync(logDir, { recursive: true });
+            const baseDir = path.resolve(CONFIG_DIR);
+            const logDir = this.customLogDir ? path.resolve(CONFIG_DIR, this.customLogDir) : BASE_LOG_DIR;
+            // Prevent directory traversal
+            if (!logDir.startsWith(baseDir)) {
+                throw new Error(`Invalid log directory: ${this.customLogDir}`);
             }
 
-            const fileTransportConfig: any = {
+            fsp.mkdir(logDir, { recursive: true }).catch((err) => {
+                console.error(`Failed to create log directory ${logDir}:`, err);
+            });
+
+            const fileTransportConfig: winston.transports.FileTransportOptions = {
                 filename: path.join(
                     logDir,
                     `${STARTUP_TIMESTAMP}.log`
