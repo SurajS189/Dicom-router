@@ -1,5 +1,5 @@
 import { ENVIRONMENT } from '../../../configurationManager';
-import { handleMDM_T02 } from '../../../hl7Manager/hl72xManager/processor/v2_6/messageBuilders/messageType_MDM/event_MDM_T02/handleMDM_T02';
+import { handleORU_R01 } from '../../../hl7Manager/hl72xManager/processor/v2_6/messageBuilders/messageType_ORU/event_ORU_R01/handleORU_R01';
 import { sendHL7MessageDirectly } from '../../../hl7Manager/hl72xManager/worker/hl7-message-sender';
 import { HL7ProcessingResult, HL7Target } from '../../../modelsManager';
 import { ConfigurationDestination, ConfigurationSource } from '../../../modelsManager/configuration-service.model';
@@ -46,7 +46,7 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
 
     for (const target of hl7Targets) {
         try {
-            loggerService.warn(`Targets for HL7 MDM_T02 message: ${JSON.stringify(target)}`);
+            loggerService.warn(`Targets for HL7 ORU_R01 message: ${JSON.stringify(target)}`);
 
             if (!target.IP || !target.PORT) {
                 loggerService.error(`Target IP or PORT is missing for HL7 destination: ${JSON.stringify(target)}`);
@@ -57,17 +57,17 @@ export async function processHL7Report(payload: ReportResponseItem, source: Conf
             const sendingApplication = ENVIRONMENT.REPORT_SENDING_APPLICATION;
             const sendingFacility = ENVIRONMENT.REPORT_SENDING_FACILITY;
 
-            const hl7Message = await handleMDM_T02(payload, {
+            const hl7Message = await handleORU_R01(payload, {
                 sendingApplication,
                 sendingFacility,
                 receivingApplication: target.RECEIVING_APPLICATION,
                 receivingFacility: target.RECEIVING_FACILITY,
             });
 
-            loggerService.warn(`Prepared HL7 MDM_T02 message.`);
+            loggerService.warn(`Prepared HL7 ORU_R01 message.`);
 
             if (!hl7Message) {
-                loggerService.error(`Failed to build HL7 MDM_T02 message for report to target ${target.ID} for target ${target.IP}:${target.PORT}`);
+                loggerService.error(`Failed to build HL7 ORU_R01 message for report to target ${target.ID} for target ${target.IP}:${target.PORT}`);
                 continue;
             }
 

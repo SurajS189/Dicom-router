@@ -18,7 +18,7 @@ exports.up = async function (knex) {
         table.text('gender');
         table.text('dob');
         table.text('emergency_contact');
-        table.text('aadhaar_no');
+        table.text('uid_number');
         table.text('innovxcare_id');
         table.text('external_id');
 
@@ -34,7 +34,7 @@ exports.up = async function (knex) {
         table.check('length(phone) <= 15');
         table.check('length(gender) <= 5');
         table.check('length(emergency_contact) <= 15');
-        table.check('aadhaar_no IS NULL OR length(aadhaar_no) = 12');
+        table.check('uid_number IS NULL OR length(uid_number) = 12');
     });
 
     // Indexes

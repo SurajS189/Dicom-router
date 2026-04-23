@@ -14,7 +14,7 @@ import { ENVIRONMENT } from '../configurationManager';
 import { CONSTANT, loggerService } from '../utilities';
 
 const app = express();
-const PORT = parseInt(ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT, 10) || CONSTANT.ORTHANC.PORT;
+const PORT = ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
 
 export async function startOrthancServer(): Promise<void> {
     //middleware setup
@@ -24,6 +24,10 @@ export async function startOrthancServer(): Promise<void> {
     //routes
     app.get('/', (req: any, res: any) => {
         res.send('Orthanc Manager Router Path.');
+    });
+
+    app.get('/health', (req: any, res: any) => {
+        res.send('Router is healthy.');
     });
 
     // Routes for orthanc image handler.

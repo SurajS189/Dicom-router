@@ -31,6 +31,58 @@ async function copyIfNeeded(src: string, dest: string, replaceFlag?: boolean): P
     await fs.copyFile(src, dest);
 }
 
+async function copyAsset(src: string, dest: string, makeExecutable = false, replaceFlag = true): Promise<void> {
+    await copyIfNeeded(src, dest, replaceFlag);
+    if (makeExecutable && process.platform !== CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
+        await chmod(dest, 0o755);
+    }
+}
+
+function getOrthancAssetNames() {
+    if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
+        return {
+            assetDir: 'windows',
+            runScript: 'run-orthanc.cmd',
+            binaryName: 'Orthanc.exe',
+            pluginAssets: [
+                { src: 'ModalityWorklists.dll', dest: 'Plugins/ModalityWorklists.dll' },
+            ],
+        };
+    }
+
+    if (process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX) {
+        return {
+            assetDir: 'linux',
+            runScript: 'startOrthanc.command',
+            binaryName: 'Orthanc',
+            pluginAssets: [
+                { src: 'libModalityWorklists.so', dest: 'libModalityWorklists.so' },
+            ],
+        };
+    }
+
+    return {
+        assetDir: 'macos',
+        runScript: 'startOrthanc.command',
+        binaryName: 'Orthanc',
+        pluginAssets: [
+            { src: 'libModalityWorklists.dylib', dest: 'libModalityWorklists.dylib' },
+        ],
+    };
+}
+
+async function copyOrthancBundleFile(
+    bundledAssetsDir: string,
+    destRoot: string,
+    sourceRelativeName: string,
+    destRelativeName: string = sourceRelativeName,
+    makeExecutable = false,
+): Promise<void> {
+    const src = path.join(bundledAssetsDir, sourceRelativeName);
+    const dest = path.join(destRoot, destRelativeName);
+    await mkdir(path.dirname(dest), { recursive: true });
+    await copyAsset(src, dest, makeExecutable, ENVIRONMENT.REPLACE_ORTHANC_BINARY_AND_PLUGIN);
+}
 
 export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<void> {
     if (!commandPath) {
@@ -43,28 +95,20 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
         return;
     }
 
+    const { assetDir, runScript, binaryName, pluginAssets } = getOrthancAssetNames();
+    const sharedAssetsDir = path.resolve(__dirname, '../assets/orthanc');
+    const platformAssetsDir = path.join(sharedAssetsDir, assetDir);
     const destRoot = path.dirname(commandPath);
-    const bundledAssetsDir = path.resolve(__dirname, '../assets/orthanc');
+    const configRealName = 'orthanc.json';
 
     // Be explicit if assets are missing
-    if (!(await pathExists(bundledAssetsDir))) {
-        throw new Error(`ensureOrthancAssetsOnDisk: assets dir not found at ${bundledAssetsDir}`);
+    if (!(await pathExists(platformAssetsDir))) {
+        throw new Error(`ensureOrthancAssetsOnDisk: assets dir not found at ${platformAssetsDir}`);
     }
 
     await mkdir(destRoot, { recursive: true });
 
-    let configName: string;
-    let runScript: string;
-    if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS){
-        configName = 'orthancWin.json';
-        runScript = 'run-orthanc.cmd';
-    }
-    else{
-        configName = 'orthancMac.json';
-        runScript = 'startOrthanc.command';
-    }
-    const configRealName = 'orthanc.json';
-    const jsonsrcPath = path.join(bundledAssetsDir, configName);
+    const jsonsrcPath = path.join(platformAssetsDir, configRealName);
     const jsondestPath = path.join(destRoot, configRealName);
     let jsonSource: string;
 
@@ -73,15 +117,21 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
     } else {
         jsonSource = jsondestPath;
     }
+
+    await copyOrthancBundleFile(platformAssetsDir, destRoot, binaryName, binaryName, true);
+
+    for (const pluginAsset of pluginAssets) {
+        await copyOrthancBundleFile(platformAssetsDir, destRoot, pluginAsset.src, pluginAsset.dest);
+    }
+
     await updateOrthancJson(jsonSource, jsondestPath);
 
-
     const luaFile = 'orthanc.lua';
-    const luasrcPath = path.join(bundledAssetsDir, luaFile);
+    const luasrcPath = path.join(sharedAssetsDir, luaFile);
     const luadestPath = path.join(destRoot, luaFile);
     await copyIfNeeded(luasrcPath, luadestPath, ENVIRONMENT.REPLACE_ORTHANC_LUA_SCRIPT);
 
-    const runsrcPath = path.join(bundledAssetsDir, runScript);
+    const runsrcPath = path.join(platformAssetsDir, runScript);
     const rundestPath = path.join(destRoot, runScript);
     await copyIfNeeded(runsrcPath, rundestPath, ENVIRONMENT.REPLACE_ORTHANC_RUN_SCRIPT);
 }

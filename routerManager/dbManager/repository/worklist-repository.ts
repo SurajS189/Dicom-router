@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import { loggerService, CONSTANT } from '../../utilities';
 import knex from '../knex';
 import { RepositoryBase } from './repository-base';
+import { inspect } from 'util';
 
 class WorklistRepository  extends RepositoryBase {
     constructor() {
@@ -79,6 +80,41 @@ class WorklistRepository  extends RepositoryBase {
 
         await runWithRetry(() => knex('tb_worklist').insert(records));
         loggerService.info(`WorklistRepository.bulkInsert: Bulk insert of ${records.length} worklists completed.`);
+    }
+
+    /**
+     * Retrieves a worklist by its external ID.
+     */
+    async getByExternalId(externalId: string): Promise<any | null> {
+        loggerService.info('WorklistRepository.getByExternalId called.');
+        return this.getFirst({ external_id: externalId });
+    }
+
+    /**
+     * Retrieves a worklist by its innovxcare ID.
+     */
+    async getByInnovxcareId(innovxcareId: string): Promise<any | null> {
+        loggerService.info('WorklistRepository.getByInnovxcareId called.');
+        return this.getFirst({ innovxcare_id: innovxcareId });
+    }
+
+    async updateWorklist(worklistId: string, updates: Partial<WorklistModel>): Promise<void> {
+        loggerService.info('WorklistRepository.update called.');
+        try {
+            const updatePayload: any = {};
+            if (updates.isDeleted !== undefined) {
+                updatePayload.is_deleted = updates.isDeleted ? 1 : 0;
+            }
+            if (Object.keys(updatePayload).length === 0) {
+                loggerService.info('No fields to update worklist.');
+                return;
+            }
+            await this.update({ id: worklistId }, updatePayload);
+            loggerService.info(`Worklist updated: ${worklistId}`);
+        } catch (error) {
+            loggerService.error(`WorklistRepository.update Error: ${inspect(error)}`);
+            throw error;
+        }
     }
 
     /**

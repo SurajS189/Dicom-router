@@ -36,6 +36,7 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
     worklist.numberOfSeries = worklist?.numberOfSeries ? String(worklist?.numberOfSeries) : undefined;
     worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
     worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.NOT_STARTED;
+    worklist.externalId = worklist?.studyUUID ? String(worklist?.studyUUID) : undefined;
 
     const fullPayload: ServiceRequestModel = {
         patient,
@@ -61,29 +62,28 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
     async handle(payload: OrthancPayload) {
         const { stableSeries, worklist } = payload;
 
-        loggerService.info(`Processing seriesId: ${stableSeries?.seriesId}`);
+        loggerService.info(`Processing seriesId: ${stableSeries?.seriesId} for patient: ${worklist?.patientName} with studyInstanceUID: ${worklist?.studyUUID} and acsensionNumber: ${worklist?.ascensionNumber}`);
 
         try {
             // Normalize worklist
             const worklistData = mapToServiceRequestModel(worklist);
-            const accession = String(worklist?.ascensionNumber || '');
-            loggerService.info(`Received stable series with accession=${accession} and studyInstaNceUID=${worklist?.studyUUID}`);
 
             // Create Worklist entry if needed
             let innovxcareId = await worklistMapRepository.getByStudyInstanceId(worklist?.studyUUID as string);
 
             if (innovxcareId) {
                 stableSeries.studyId = innovxcareId;
-                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);
+                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
             } else {
-                loggerService.info('Creating worklist entry via WorklistClient.create()');
+                loggerService.info(`Creating worklist entry via WorklistClient.create() for seriesId=${stableSeries?.seriesId} and patient=${worklist?.patientName}`);
                 const response = await WorklistService.createAndStoreServiceRequest(worklistData);
                 const { study } = response?.data || {};
                 innovxcareId = study?.id;
 
                 if (innovxcareId && stableSeries) {
+                    worklist?.studyUUID && await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID);
                     stableSeries.studyId = innovxcareId;
-                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId`);
+                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
                 } else {
                     loggerService.warn('WorklistClient.create() returned no id. stableSeries.studyId not set.');
                 }
@@ -92,9 +92,9 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             // Push images
             await imagePushHandler(stableSeries, worklist);
 
-            loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully.`);
+            loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully for patient ${worklist?.patientName}.`);
         } catch (error) {
-            loggerService.error(`Failed processing seriesId ${payload?.stableSeries?.seriesId}: ${inspect(error)}`);
+            loggerService.error(`Failed processing seriesId ${payload?.stableSeries?.seriesId} for patient ${payload?.worklist?.patientName}: ${inspect(error)}`);
             throw error; // VERY IMPORTANT — lets parent increment retry
         }
     }

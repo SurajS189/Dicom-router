@@ -39,13 +39,24 @@ function mapStableSeriesDataToWorklistPayload(data: any): WorklistUpdateModel {
         pacsSyncStatus: CONSTANT.PACS_SYNC_STATUS.SCANNED,
         studyDateVal: data?.studyDateVal ? data?.studyDateVal : undefined,
         studyDate: data?.studyDate ? data?.studyDate : undefined,
-        studyNumber: data?.studyNumber ? data?.studyNumber : undefined,
-        studyDescription: data?.studyDescription ? data?.studyDescription : undefined,
-        numberOfSeries: data?.numberOfSeries ? data?.numberOfSeries : undefined,
-        numberOfImages: data?.numberOfImages ? data?.numberOfImages : undefined,
-        studyUuid: data?.studyUUID ? data?.studyUUID : undefined,
+        studyNumber: data?.studyNumber ? String(data?.studyNumber) : undefined,
+        studyDescription: data?.studyDescription ? String(data?.studyDescription) : undefined,
+        numberOfSeries: toNumberOrUndefined(data?.numberOfSeries),
+        numberOfImages: toNumberOrUndefined(data?.numberOfImages),
+        studyUuid: data?.studyUUID ? String(data?.studyUUID) : undefined,
     };
 }
+
+const toNumberOrUndefined = (val: string): number | undefined => {
+    if (val === null || val === undefined) return undefined;
+
+    if (typeof val === 'string' && val.trim() === '') {
+        return undefined;
+    }
+
+    const num = Number(val);
+    return Number.isFinite(num) ? num : undefined;
+};
 
 /**
  * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
@@ -105,7 +116,7 @@ export async function imagePushHandler(data: StableSeriesData, worklist: any): P
         const success = await S3Client.uploadToSignedUrl(seriesEntry.uploadUrl, fileBuffer);
 
         if (!success) {
-            throw new Error(`Upload failed for seriesId: ${seriesId}`);
+            throw new Error(`Upload failed for seriesId: ${seriesId} for patient: ${worklist?.patientName}`);
         }
 
         const worklistUpdatePayload = mapStableSeriesDataToWorklistPayload(worklist);

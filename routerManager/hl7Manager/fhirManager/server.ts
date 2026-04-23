@@ -11,7 +11,7 @@ import { CONSTANT, loggerService } from '../../utilities';
 import { inspect } from 'util';
 
 const app = express();
-const PORT: number = parseInt(ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT, CONSTANT.STRING_BASE) || Number(CONSTANT.FHIR.PORT);
+const PORT: number = ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT;
 
 export async function startFHIRServer(): Promise<void> {
 

@@ -13,7 +13,7 @@ export type PatientModel = {
   gender?: string
   dob?: string
   emergencyContact?: string
-  aadhaarNo?: string
+  uidNumber?: string
   innovxcareId?: string
   age?: string
   hospitalPatientId?: string

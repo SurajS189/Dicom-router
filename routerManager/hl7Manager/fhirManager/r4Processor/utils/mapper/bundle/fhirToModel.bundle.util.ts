@@ -58,6 +58,7 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
             referringPhysician: serviceRequest?.requester?.display ?? undefined,
             reportingDoctor: serviceRequest?.performer?.[0]?.display ?? undefined,
             source: receivingSource,
+            externalId: serviceRequest?.id ? String(serviceRequest.id) : undefined,
         },
     };
 
@@ -75,7 +76,7 @@ export function fhirToModelBundleCreation(data: Bundle): ServiceRequestModel {
             address: patient?.address?.[0]?.text,
             email: patient?.telecom?.find((t) => t.system == REGISTERATION.EMAIL_SYSTEM)?.value,
             phone: patient?.telecom?.find((t) => t.system == REGISTERATION.PHONE_SYSTEM)?.value,
-            aadhaarNo: patient?.identifier?.find((t) => t.system == REGISTERATION.AADHAAR_SYSTEM)?.value,
+            uidNumber: patient?.identifier?.find((t) => t.system == REGISTERATION.AADHAAR_SYSTEM)?.value,
             dob: patient?.birthDate,
             emergencyContact: emergencyPhone,
             age: calculateAgeFromDOB(patient?.birthDate ?? ''),

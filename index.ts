@@ -9,6 +9,7 @@ import { startHL7Server } from './routerManager/hl7Manager/hl72xManager/server';
 import { startOrthancServer } from './routerManager/orthancManager/server';
 import { inspect } from 'util';
 import { loggerService } from './routerManager/utilities';
+import FHIRMessageQueue from './routerManager/hl7Manager/fhirManager/worker/fhir-message-queue';
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
@@ -20,6 +21,7 @@ async function InitializingDB() {
         await initDb();
 
         // Restore and initialize queues
+        await FHIRMessageQueue.initialize();
         await HL7MessageQueue.initialize();
         await OrthancStableSeriesQueue.initialize();
         await reportProcessingQueue.initialize();
@@ -40,5 +42,9 @@ async function startAllServers(): Promise<void> {
     }
 }
 
-InitializingDB();
-startAllServers();
+async function bootstrap(): Promise<void> {
+    await InitializingDB();
+    await startAllServers();
+}
+
+bootstrap();

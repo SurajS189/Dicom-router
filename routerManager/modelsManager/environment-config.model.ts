@@ -7,9 +7,9 @@
 import { CONFIGURATION_SERVICE } from './configuration-service.model';
 
 export type EnvironmentConfig = {
-  HL7_PORT?: string;
-  FHIR_PORT?: string;
-  ORTHANC_MANAGER_PORT?: string;
+  HL7_PORT?: number;
+  FHIR_PORT?: number;
+  ORTHANC_MANAGER_PORT?: number;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;
@@ -25,7 +25,7 @@ export type EnvironmentConfig = {
   SERVER_API_USERNAME?: string;
   SERVER_API_PASSWORD?: string;
   S3_UPLOAD_RETRY_COUNT?: number;
-  TOKEN_RETRY_COUNT?: string;
+  TOKEN_RETRY_COUNT?: number;
   ORTHANC_WORKLIST_FOLDER_PATH: string;
   ORTHANC_START_STOP_PROCESS_INTERVAL_MS?: number;
   MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS?: number;
@@ -56,10 +56,17 @@ export type EnvironmentConfig = {
   CONFIGURATION_SERVICE?: CONFIGURATION_SERVICE;
   TURN_ON_TRASHER?: boolean;
   REPLACE_ORTHANC_CONFIG_JSON?: boolean;
+  REPLACE_ORTHANC_BINARY_AND_PLUGIN?: boolean;
   REPLACE_ORTHANC_LUA_SCRIPT?: boolean;
   REPLACE_ORTHANC_RUN_SCRIPT?: boolean;
   TRASHER_CRON_SCHEDULE: string;
   CREATE_WL_WITH_WORKLIST_ID: boolean;
   MAX_LOG_FILE_SIZE_MB: number;
   DICOM_MODALITIES?: Record<string, [string, string, number]>;
+  HEALTH_CHECK_CRON_SCHEDULE: string;
+  HEALTH_CHECK_RESTART_ON_FAILURE?: boolean;
+  HEALTH_CHECK_ROUTER_FILE_PATH?: string;
+  HEALTH_CHECK_MAXIMUM_LOG_FILES?: number;
+  HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN?: number;
+  HEALTH_CHECK_RETRY_DELAY_MS?: number;
 }

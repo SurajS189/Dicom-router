@@ -13,7 +13,7 @@ import HL7MessageQueue from './worker/hl7-message-queue';
 
 export async function startHL7Server(): Promise<void> {
     try {
-        const PORT: number = parseInt(ENVIRONMENT.HL7_PORT || CONSTANT.HL7.PORT, CONSTANT.STRING_BASE);
+        const PORT: number = ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT;
 
         const server = new Server();
 

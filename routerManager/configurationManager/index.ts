@@ -4,8 +4,6 @@
  * @author Quest-Global
  */
 
-import ENVIRONMENT from './environment';
+import { getEnvironment } from './environment';
 
-export {
-    ENVIRONMENT
-};
+export const ENVIRONMENT = getEnvironment();

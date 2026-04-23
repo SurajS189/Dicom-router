@@ -18,7 +18,7 @@ export default {
     TOKEN_EXPIRATION_BUFFER_SECONDS: 30,
     MILLISECONDS_PER_SECOND: 1000,
     API_RETRY_COUNT: 3,
-    TOKEN_RETRY_COUNT: '3',
+    TOKEN_RETRY_COUNT: 3,
     RETRY_DELAY_MS: 1000,
     ENOENT: 'ENOENT',
     DEFAULT_VISIT_STATUS: 'registered',
@@ -46,7 +46,7 @@ export default {
         PRD: 'prd',
     },
     HL7: {
-        PORT: '2575',
+        PORT: 2575,
         PROCESS_INTERVAL_MS: 1000,
         SENDING_TIMEOUT_MS: 10000,
         EXIT_CODE: 0,
@@ -100,8 +100,14 @@ export default {
                 EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
                 EMERGENCY_CONTACT_NUMBER: 'NK1.5',
                 AADHAAR: 'PID.19',
-                ID: 'PID.2',
+                ID: 'PID.3.1',
                 ACCOUNT_NUMBER: 'PID.18',
+            },
+            CANCEL_VISIT: {
+                MESSAGE_TYPE: 'ADT',
+                TRIGGER_EVENT: 'A11',
+                VISIT_ID: 'PV1.19.1',
+                PATIENT_ID: 'PID.3.1',
             },
             QUERY_REPORT: {
                 REPORT: 'SCAN_REPORT_QUERY',
@@ -134,7 +140,7 @@ export default {
                 PATIENT_CLASS: 'PV1.2',
                 ACCOUNT_STATUS: 'PV1.41',
                 ADMIT_DATE: 'PV1.44',
-                ID: 'PV1.19',
+                ID: 'PV1.19.1',
             },
             ORDER_CREATE: {
                 MESSAGE_TYPE: 'ORM',
@@ -153,10 +159,27 @@ export default {
                 SCHEDULED_DATE: 'OBR.36',
                 SENDING_APP: 'MSH.3',
             },
+            ORDER_CANCEL: {
+                MESSAGE_TYPE: 'ORM',
+                TRIGGER_EVENT: 'O01',
+                ORDER_CONTROL: 'ORC.1',
+                WORKLIST_ID: 'ORC.2',
+            },
+            ACKNOWLEDGMENT: {
+                MSA_1: 'MSA.1',
+            },
+            REPORT_BUILD: {
+                UNKNOWN_APPLICATION: 'UNKNOWN_APP',
+                UNKNOWN_FACILITY: 'UNKNOWN_FACILITY',
+                OBX_SEGMENT: {
+                    ID_CODE_REPORT: 'REPORT',
+                    ID_TEXT_PDF: 'PDF',
+                }
+            }
         },
     },
     FHIR: {
-        PORT: '3000',
+        PORT: 3000,
         STATUS: 'active',
         PATIENT_REGISTERATION: {
             RESOURCE_TYPE: 'Patient',
@@ -180,13 +203,14 @@ export default {
         STUDY_INSTANCE_UID: '0020000D',
     },
     ORTHANC: {
-        PORT: '3500',
+        FOLDER_NAME: 'Orthanc',
+        PORT: 3500,
         DEVICE: 'ORTHANC',
         DICOM_AETITLE: 'INNOVXCARE',
         DICOM_PORT: 4242,
         TYPE: 'AUTO',
-        WORKLIST_FOLDER_PATH: 'Worklists',
-        EXPORT_FOLDER_PATH: 'OrthancSeriesExports',
+        WORKLIST_FOLDER_NAME: 'Worklists',
+        EXPORT_FOLDER_NAME: 'OrthancSeriesExports',
         STATUS: 'notStarted',
         STATUS_URL: 'http://127.0.0.1:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: true,
@@ -195,9 +219,10 @@ export default {
         MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
         DATA_RETENTION_DAYS: 14,
-        REPLACE_ORTHANC_CONFIG_JSON: false,
-        REPLACE_ORTHANC_LUA_SCRIPT: false,
-        REPLACE_ORTHANC_RUN_SCRIPT: false,
+        REPLACE_ORTHANC_BINARY_AND_PLUGIN: false,
+        REPLACE_ORTHANC_CONFIG_JSON: true,
+        REPLACE_ORTHANC_LUA_SCRIPT: true,
+        REPLACE_ORTHANC_RUN_SCRIPT: true,
         STABLE_SERIES_ENDPOINT: '/orthanc-handler/stableseries',
         DICOM_MODALITIES: {
             'dvtk': [ 'DVTK', 'IP-ADDRESS', 104 ] as [string, string, number],
@@ -319,6 +344,16 @@ export default {
                 AE_TITLE: 'ORTHANC',
             },
         ],
+    },
+    ROUTER_HEALTH_CHECK: {
+        HEALTH_CHECK_CRON_SCHEDULE: '*/30 * * * * *', // every 30 seconds
+        HEALTH_ENDPOINT: '/health',
+        RESTART_ON_FAILURE: true,
+        ROUTER_FILE_PATH: '',
+        RETRY_COUNT_WHEN_DOWN: 3,
+        RETRY_DELAY_MS: 15000,
+        HEALTH_CHECK_TIMEOUT_MS: 5000,
+        MAXIMUM_LOG_FILES: 3,
     },
     TRASHER: {
         TURN_ON_TRASHER: true,

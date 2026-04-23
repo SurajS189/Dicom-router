@@ -37,6 +37,7 @@ export function fhirToModelServiceRequestCreation(data: ServiceRequest): Service
             referringPhysician: data?.requester?.display,
             reportingDoctor: data?.performer?.[0]?.display,
             source: receivingSource,
+            externalId: data?.id ? String(data.id) : undefined,
         },
     };
 

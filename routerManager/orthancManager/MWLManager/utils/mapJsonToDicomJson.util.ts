@@ -24,7 +24,7 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
     const dicomJson: any = {
         '00080005': { 'vr': 'CS', 'Value': ['ISO_IR 100'] },                                        // Character Set
         '00080020': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.study_date)] },                 // Study Date
-        '00080050': { 'vr': 'SH', 'Value': [`SparkID_${jsonData.id}_${jsonData.ascension_number}`] },                                         // Accession Number
+        '00080050': { 'vr': 'SH', 'Value': [`${jsonData.ascension_number}`] },                                         // Accession Number
         '00080060': { 'vr': 'CS', 'Value': [jsonData.modality] },                                   // Modality (top-level)
         '00081030': { 'vr': 'LO', 'Value': [jsonData.study_description] },                          // Study Description
         '00321060': { 'vr': 'LO', 'Value': [jsonData.study_description] },

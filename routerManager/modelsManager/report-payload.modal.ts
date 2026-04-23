@@ -36,4 +36,5 @@ export type DownloadUrlResponse = {
     pdfDownloadUrl?: string | null;
     htmlLocation?: string | null;
     htmlDownloadUrl?: string | null;
+    shortPdfUrl?: string | null;
 };

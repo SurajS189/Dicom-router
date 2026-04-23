@@ -9,6 +9,7 @@ import { PersistentQueue } from '../../../dbManager/utilities';
 import { loggerService } from '../../../utilities';
 import { inspect } from 'util';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';
+import { ENVIRONMENT } from '../../../configurationManager';
 
 export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
     constructor() {
@@ -26,8 +27,12 @@ export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
                 return;
             }
 
-            await convertJsonToDicomJson(payload, payload?.id);
-            loggerService.info(`Processed worklist data successfully.`);
+            if(payload?.source === ENVIRONMENT.REPORT_DEFAULT_SOURCE) {
+                await convertJsonToDicomJson(payload, payload?.id);
+                loggerService.info(`Processed worklist data with id: ${payload.id} ~ ${payload?.patient_name} successfully.`);
+            } else {
+                loggerService.info(`Skipping worklist item with id: ${payload.id} ~ ${payload?.patient_name} for source: ${payload?.source} as it does not match the expected source: ${ENVIRONMENT.REPORT_DEFAULT_SOURCE}`);
+            }
         } catch (error) {
             loggerService.error(`Failed processing worklist data: ${inspect(error)}`);
             throw error; // VERY IMPORTANT — lets parent increment retry

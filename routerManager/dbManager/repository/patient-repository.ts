@@ -32,7 +32,7 @@ class PatientRepository extends RepositoryBase {
                 gender: patient.gender,
                 dob: patient.dob,
                 emergency_contact: patient.emergencyContact,
-                aadhaar_no: patient.aadhaarNo,
+                uid_number: patient.uidNumber,
                 innovxcare_id: patient.innovxcareId,
                 external_id: patient.id,
             });

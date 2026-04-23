@@ -4,18 +4,18 @@
  * @author Quest-Global
  */
 
-import os from 'os';
 import axios from 'axios';
 import { exec, spawn } from 'child_process';
 import path from 'path';
 import { ENVIRONMENT } from '../../configurationManager';
+import { getDefaultOrthancStartCommandPath } from '../../configurationManager/path-utils';
 import { OrthancClient } from '../../apiManager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { initOrthanc } from '../initOrthanc';
 import { inspect } from 'util';
 import { OrthancStableSeriesQueue } from '../S3Manager/workers/stable-series.queue';
 
-const defaultOrthancPath = path.join(os.homedir(), '.spark-dicom-router', 'Orthanc-MacOS-25.6.4-stable', 'startOrthanc.command');
+const defaultOrthancPath = getDefaultOrthancStartCommandPath();
 const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath;
 const orthancStartCommandFilePath = path.resolve(commandPath);
 let isProcessing = false;
@@ -74,7 +74,6 @@ async function stopOrthanc(): Promise<void> {
                 loggerService.warn(
                     `[stopOrthanc] Command failed: ${command}\n${stderr || error.message}`
                 );
-                return;
             }
             resolve();
         });
@@ -116,10 +115,10 @@ async function executeStartOrthanc(): Promise<void> {
             reject(error); // no `return` here
         });
 
-        // Detach so Orthanc outlives this process
-        child.unref();
-
-        resolve(); // resolve immediately; health checks confirm readiness
+        child.once('spawn', () => {
+            child.unref();
+            resolve();
+        });
     });
 }
 
@@ -137,14 +136,15 @@ async function gracefulShutdownOrthanc(signal: string) {
 }
 
 // Poll Orthanc status in interval
-setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_INTERVAL_MS);
+const statusInterval = setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_INTERVAL_MS);
 
 // Listen for shutdown signals to optionally stop Orthanc
-const shutdownSignals: any = ['SIGINT', 'SIGTERM'];
+const shutdownSignals: any = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT', 'SIGBREAK'];
 shutdownSignals.forEach((signal: string) => {
     process.on(signal, async() => {
         const shutdownOrthanc = ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN;
         if (shutdownOrthanc) {
+            clearInterval(statusInterval);
             await gracefulShutdownOrthanc(signal);
             await OrthancStableSeriesQueue.drainAndShutdown();
         }

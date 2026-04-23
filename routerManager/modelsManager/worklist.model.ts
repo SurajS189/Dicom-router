@@ -24,11 +24,12 @@ export type WorklistModel = {
     institutionAddress?: string,
     pacsSyncStatus?: string,
     routerId?: string,
-    isDeleted?: string,
+    isDeleted?: boolean,
     innovxcareId?: string;
     id?: string,
     source?: string,
     transferStatus?: string,
+    externalId?: string,
 }
 
 export type WorklistQueueItem = {
@@ -66,6 +67,15 @@ export type WorklistUpdateModel = {
     studyDescription?: string,
     studyDateVal?: string,
     studyUuid?: string,
-    numberOfSeries?: string,
-    numberOfImages?: string,
+    numberOfSeries?: number | undefined,
+    numberOfImages?: number | undefined,
+    isDeleted?: boolean,
 }
+
+export type WorklistCancelModel = {
+    cancelOrder: {
+        worklistId: string;
+        patientId: string;
+        visitId: string;
+    };
+};

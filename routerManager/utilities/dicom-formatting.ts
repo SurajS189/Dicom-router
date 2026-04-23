@@ -11,6 +11,8 @@ export function formatDicomName(name?: string | null): string {
         return '';
     }
 
+    return name;
+    /* For future enhancement, if we want to attempt parsing the name into components, we could implement logic here.
     const parts = name.trim().split(/\s+/);
 
     let familyName = '';
@@ -33,6 +35,7 @@ export function formatDicomName(name?: string | null): string {
 
     // Prefix and Suffix intentionally left empty since they cannot be inferred reliably from a plain name string
     return `${familyName}^${givenName}^${middleName}^^`;
+    */
 }
 
 // To convert the date present in db to the VR (value representation) of DA (Date format: YYYYMMDD)
