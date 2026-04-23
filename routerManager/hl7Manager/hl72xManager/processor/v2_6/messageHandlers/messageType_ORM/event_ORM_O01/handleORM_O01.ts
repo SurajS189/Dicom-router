@@ -17,11 +17,6 @@ import { WorklistService } from '../../../../../../../dbManager/services';
 export async function handleORM_O01(message: Message) {
     const orderData = parseORM_O01(message);
 
-    let serviceRequest;
-    if ('cancelOrder' in orderData) {
-        serviceRequest = await WorklistService.cancelOrder(orderData);
-    } else {
-        serviceRequest = await WorklistService.createAndStoreServiceRequest(orderData);
-    }
+    const serviceRequest = await WorklistService.createAndStoreServiceRequest(orderData);
     return serviceRequest;
 }

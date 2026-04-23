@@ -7,8 +7,7 @@ import { inspect } from 'util';
 import { PatientClient } from '../../apiManager';
 import { PatientModel, PatientVisitModel } from '../../modelsManager';
 import { formatGenderForAPI, loggerService } from '../../utilities';
-import { PatientRepository, VisitRepository, WorklistRepository } from '../repository';
-import { CancelVisitModel } from '../../modelsManager/patient-visit.model';
+import { PatientRepository, VisitRepository } from '../repository';
 
 class VisitService {
     async createAndStoreVisit(visitData: PatientVisitModel): Promise<void> {
@@ -59,49 +58,6 @@ class VisitService {
             return response;
         } catch (error) {
             loggerService.error(`VisitService: createAndStoreVisit, Failed to store visit locally: ${inspect(error)}`);
-            throw error;
-        }
-    }
-
-    async cancelVisit(data: CancelVisitModel): Promise<any> {
-        loggerService.info('VisitService.cancelVisit called.');
-
-        try {
-            let { visitId } = data;
-            const { patientId } = data;
-            const existingPatient = patientId ? await PatientRepository.getByExternalId(patientId) : null;
-            if (!existingPatient) {
-                loggerService.warn(`VisitService.cancelVisit: No patient found with ID ${patientId}`);
-                throw new Error(`No patient found with ID ${patientId}`);
-            }
-            const existingVisit = visitId ? await VisitRepository.getByExternalId(visitId) : null;
-            if (existingVisit) {
-                visitId = existingVisit?.innovxcare_id ?? visitId;
-            } else{
-                loggerService.warn(`VisitService.cancelVisit: No visit found with ID ${visitId} for patient ID ${patientId}`);
-                throw new Error(`No visit found with ID ${visitId} for patient ID ${patientId}`);
-            }
-            loggerService.info(`VisitService.cancelVisit: Sending cancel request for visit ID ${visitId} and patient ID ${patientId}`);
-            const response = await PatientClient.cancelVisit(visitId);
-            const visitIdToUpdate = response?.data?.deactivatedVisitIds?.[0]?.id ?? null;
-            const worklistIdsToUpdate = response?.data?.deletedWorklistIds?.map((item: { id: string }) => item.id) ?? [];
-            if (visitIdToUpdate) {
-                await VisitRepository.updateVisit(existingVisit.id ?? '', {
-                    isActive: false,
-                });
-            }
-
-            if (worklistIdsToUpdate.length > 0) {
-                for (const worklistId of worklistIdsToUpdate) {
-                    await WorklistRepository.updateWorklist(worklistId, {
-                        isDeleted: true,
-                    });
-                }
-            }
-
-            return response;
-        } catch (error) {
-            loggerService.error(`VisitService: cancelVisit, Failed to cancel visit: ${inspect(error)}`);
             throw error;
         }
     }

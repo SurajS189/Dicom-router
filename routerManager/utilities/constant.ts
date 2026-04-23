@@ -100,14 +100,8 @@ export default {
                 EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
                 EMERGENCY_CONTACT_NUMBER: 'NK1.5',
                 AADHAAR: 'PID.19',
-                ID: 'PID.3.1',
+                ID: 'PID.2',
                 ACCOUNT_NUMBER: 'PID.18',
-            },
-            CANCEL_VISIT: {
-                MESSAGE_TYPE: 'ADT',
-                TRIGGER_EVENT: 'A11',
-                VISIT_ID: 'PV1.19.1',
-                PATIENT_ID: 'PID.3.1',
             },
             QUERY_REPORT: {
                 REPORT: 'SCAN_REPORT_QUERY',
@@ -140,7 +134,7 @@ export default {
                 PATIENT_CLASS: 'PV1.2',
                 ACCOUNT_STATUS: 'PV1.41',
                 ADMIT_DATE: 'PV1.44',
-                ID: 'PV1.19.1',
+                ID: 'PV1.19',
             },
             ORDER_CREATE: {
                 MESSAGE_TYPE: 'ORM',
@@ -159,23 +153,6 @@ export default {
                 SCHEDULED_DATE: 'OBR.36',
                 SENDING_APP: 'MSH.3',
             },
-            ORDER_CANCEL: {
-                MESSAGE_TYPE: 'ORM',
-                TRIGGER_EVENT: 'O01',
-                ORDER_CONTROL: 'ORC.1',
-                WORKLIST_ID: 'ORC.2',
-            },
-            ACKNOWLEDGMENT: {
-                MSA_1: 'MSA.1',
-            },
-            REPORT_BUILD: {
-                UNKNOWN_APPLICATION: 'UNKNOWN_APP',
-                UNKNOWN_FACILITY: 'UNKNOWN_FACILITY',
-                OBX_SEGMENT: {
-                    ID_CODE_REPORT: 'REPORT',
-                    ID_TEXT_PDF: 'PDF',
-                }
-            }
         },
     },
     FHIR: {

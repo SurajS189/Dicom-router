@@ -11,8 +11,3 @@ export type PatientVisitModel = {
     patientVisit: VisitModel
     patient?: PatientModel
 }
-
-export type CancelVisitModel = {
-    visitId: string;
-    patientId: string;
-}

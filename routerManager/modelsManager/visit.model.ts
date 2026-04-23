@@ -8,5 +8,4 @@ export type VisitModel = {
     id?: string;
     visitStatus?: string;
     innovxcareId?: string;
-    isActive?: boolean;
 };

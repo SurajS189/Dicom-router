@@ -6,7 +6,7 @@
 
 import { ENVIRONMENT } from '../../../configurationManager';
 import { HL7DirectSendPayload } from '../../../modelsManager';
-import { CONSTANT, loggerService } from '../../../utilities';
+import { loggerService } from '../../../utilities';
 import { Client, Message } from 'node-hl7-client';
 
 export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<void> {
@@ -32,13 +32,10 @@ export function sendHL7MessageDirectly(payload: HL7DirectSendPayload): Promise<v
                     try {
                         const ack = res.getMessage();
                         const ackText = ack.toString();
-                        loggerService.info(`HL7 ACK received: ${ackText}`);
-                        const ackCode = ack.get(CONSTANT.HL7.V2_6.ACKNOWLEDGMENT.MSA_1)?.toString()?.trim();
-                        if (!ackCode) {
-                            throw new Error(`Invalid HL7 ACK: Missing acknowledgment code. ACK: ${ackText}`);
-                        }
 
-                        if (ackCode !== 'AA') {
+                        loggerService.info(`HL7 ACK received: ${ackText}`);
+
+                        if (!ackText.includes('|AA|')) {
                             throw new Error(`HL7 negative ACK from ${payload.IP}:${payload.PORT}. ACK: ${ackText}`);
                         }
 

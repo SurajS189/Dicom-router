@@ -15,7 +15,6 @@ import { createORFR04Response } from './responseHandlers/response_ORF/event_ORF_
 import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01';
 import { handleORM_O01 } from './messageHandlers/messageType_ORM/event_ORM_O01/handleORM_O01';
 import { inspect } from 'util';
-import { handleADT_A11 } from './messageHandlers/messageType_ADT/event_ADT_A11/handleADT_A11';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const { V2_6 } = CONSTANT.HL7;
@@ -69,37 +68,31 @@ export class V2_6_Processor extends BaseHL7Processor {
         switch (key) {
             case `${V2_6.REGISTER_PATIENT.MESSAGE_TYPE}^${V2_6.REGISTER_PATIENT.TRIGGER_EVENT}`: {
                 const patientDataADT = await handleADT_A04(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 ADT^A04 message, parsed patient: ${inspect(patientDataADT, { depth: 10 })}`);
+                loggerService.info(`v2.6_Processor: Received HL7 ADT^A04 message, parsed patient: ${inspect(patientDataADT)}`);
                 return null;
             }
 
             case `${V2_6.QUERY_REPORT.MESSAGE_TYPE}^${V2_6.QUERY_REPORT.TRIGGER_EVENT}`: {
                 const patientDataQBP = await handleQBP_Q11(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 QBP^Q11 message, parsed patient: ${inspect(patientDataQBP, { depth: 10 })}`);
+                loggerService.info(`v2.6_Processor: Received HL7 QBP^Q11 message, parsed patient: ${inspect(patientDataQBP)}`);
                 return createRSPK11Response(parsedMessage);
             }
 
             case `${V2_6.QUERY_REPORT_LEGACY.MESSAGE_TYPE}^${V2_6.QUERY_REPORT_LEGACY.TRIGGER_EVENT}`: {
                 const patientDataQRY = await handleQRY_R02(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 QRY^R02 message, parsed patient: ${inspect(patientDataQRY, { depth: 5 })}`);
+                loggerService.info(`v2.6_Processor: Received HL7 QRY^R02 message, parsed patient: ${inspect(patientDataQRY)}`);
                 return createORFR04Response(parsedMessage);
             }
 
             case `${V2_6.ADMIT_VISIT.MESSAGE_TYPE}^${V2_6.ADMIT_VISIT.TRIGGER_EVENT}`: {
                 const visitDataADT = await handleADT_A01(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 ADT^A01 message, parsed visit: ${inspect(visitDataADT, { depth: 5 })}`);
+                loggerService.info(`v2.6_Processor: Received HL7 ADT^A01 message, parsed visit: ${inspect(visitDataADT)}`);
                 return null;
             }
 
             case `${V2_6.ORDER_CREATE.MESSAGE_TYPE}^${V2_6.ORDER_CREATE.TRIGGER_EVENT}`: {
                 const orderData = await handleORM_O01(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 ORM^O01 message, parsed order: ${inspect(orderData, { depth: 5 })}`);
-                return null;
-            }
-
-            case `${V2_6.CANCEL_VISIT.MESSAGE_TYPE}^${V2_6.CANCEL_VISIT.TRIGGER_EVENT}`: {
-                const visitDataADT = await handleADT_A11(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 ADT^A11 message, parsed visit: ${inspect(visitDataADT, { depth: 5 })}`);
+                loggerService.info(`v2.6_Processor: Received HL7 ORM^O01 message, parsed order: ${inspect(orderData)}`);
                 return null;
             }
 

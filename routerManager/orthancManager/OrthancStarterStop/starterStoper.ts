@@ -74,6 +74,7 @@ async function stopOrthanc(): Promise<void> {
                 loggerService.warn(
                     `[stopOrthanc] Command failed: ${command}\n${stderr || error.message}`
                 );
+                return;
             }
             resolve();
         });
@@ -115,10 +116,10 @@ async function executeStartOrthanc(): Promise<void> {
             reject(error); // no `return` here
         });
 
-        child.once('spawn', () => {
-            child.unref();
-            resolve();
-        });
+        // Detach so Orthanc outlives this process
+        child.unref();
+
+        resolve(); // resolve immediately; health checks confirm readiness
     });
 }
 
@@ -136,15 +137,14 @@ async function gracefulShutdownOrthanc(signal: string) {
 }
 
 // Poll Orthanc status in interval
-const statusInterval = setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_INTERVAL_MS);
+setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHANC_START_STOP_PROCESS_INTERVAL_MS);
 
 // Listen for shutdown signals to optionally stop Orthanc
-const shutdownSignals: any = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT', 'SIGBREAK'];
+const shutdownSignals: any = ['SIGINT', 'SIGTERM'];
 shutdownSignals.forEach((signal: string) => {
     process.on(signal, async() => {
         const shutdownOrthanc = ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN;
         if (shutdownOrthanc) {
-            clearInterval(statusInterval);
             await gracefulShutdownOrthanc(signal);
             await OrthancStableSeriesQueue.drainAndShutdown();
         }
