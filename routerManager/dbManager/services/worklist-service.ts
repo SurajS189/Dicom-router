@@ -10,8 +10,7 @@ import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } f
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
 import { ENVIRONMENT } from '../../configurationManager';
 import { WorklistDataQueue } from '../../orthancManager/MWLManager/queues/worklist-data.queue';
-import { WorklistQueueItem } from '../../modelsManager/worklist.model';
-
+import { WorklistCancelModel, WorklistQueueItem } from '../../modelsManager/worklist.model';
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {
         loggerService.info('WorklistService.createAndStoreServiceRequest called.');
@@ -94,7 +93,7 @@ class WorklistService {
                         ...study,
                         studyDate: orderData?.worklist?.studyDate ?? null,
                         innovxcareId: study?.id,
-                        id: orderData?.worklist?.id,
+                        id: orderData?.worklist?.studyNumber,
                     },
                     visit: { id: visit?.id },
                 });
@@ -245,6 +244,55 @@ class WorklistService {
             return;
         } catch (error) {
             loggerService.error(`WorklistService.fetchWorklists Error: ${inspect(error)}`);
+            throw error;
+        }
+    }
+
+    async cancelOrder(data: WorklistCancelModel): Promise<void> {
+        try {
+            loggerService.info('WorklistService.cancelOrder called.');
+
+            let { worklistId } = data.cancelOrder;
+            const { patientId, visitId } = data.cancelOrder;
+            const existingPatient = patientId ? await PatientRepository.getByExternalId(patientId) : null;
+            if (!existingPatient) {
+                loggerService.warn(`WorklistService.cancelOrder: No patient found with ID ${patientId}`);
+                throw new Error(`No patient found with ID ${patientId}`);
+            }
+            const existingPatientVisit = visitId ? await VisitRepository.getByExternalId(visitId) : null;
+            if (!existingPatientVisit) {
+                loggerService.warn(`WorklistService.cancelOrder: No visit found with ID ${visitId} for patient ID ${patientId}`);
+                throw new Error(`No visit found with ID ${visitId} for patient ID ${patientId}`);
+            }
+            const existingWorklist = worklistId ? await WorklistRepository.getByExternalId(worklistId) : null;
+            if (existingWorklist) {
+                worklistId = existingWorklist?.innovxcare_id ?? worklistId;
+            } else {
+                loggerService.warn(`WorklistService.cancelOrder: No worklist found with ID ${worklistId} for patient ID ${patientId} and visit ID ${visitId}`);
+                throw new Error(`No worklist found with ID ${worklistId} for patient ID ${patientId} and visit ID ${visitId}`);
+            }
+
+            const payload = { isDeleted: true };
+            loggerService.info(`WorklistService.cancelOrder: Sending cancel request for worklist ID ${worklistId}, patient ID ${patientId}, visit ID ${visitId}`);
+            const response = await WorklistClient.updateWorklistById(worklistId ?? '', payload);
+            const worklistIdToUpdate = response?.data?.deletedWorklist ?? null;
+            const deactivatedVisitId = response?.data?.deactivated?.patientVisit?.[0]?.id ?? null;
+
+            if (worklistIdToUpdate) {
+                await WorklistRepository.updateWorklist(existingWorklist.id ?? '', {
+                    isDeleted: true,
+                });
+            }
+
+            const existingVisit = deactivatedVisitId ? await VisitRepository.getByInnovxcareId(deactivatedVisitId) : null;
+            if (existingVisit) {
+                await VisitRepository.updateVisit(existingVisit?.id ?? '', {
+                    isActive: false,
+                });
+            }
+            return response;
+        } catch (error) {
+            loggerService.error(`WorklistService.cancelOrder Error: ${inspect(error)}`);
             throw error;
         }
     }

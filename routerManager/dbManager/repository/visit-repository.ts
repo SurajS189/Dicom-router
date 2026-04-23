@@ -3,7 +3,7 @@
  * @description DB operations on tb_visit table
  */
 
-import { PatientVisitModel } from '../../modelsManager';
+import { PatientVisitModel, VisitModel } from '../../modelsManager';
 import crypto from 'crypto';
 import { loggerService } from '../../utilities';
 import { inspect } from 'util';
@@ -40,11 +40,36 @@ class VisitRepository  extends RepositoryBase {
     }
 
     /**
+     * Updates visit is_active based on visit ID.
+     */
+    async updateVisit(visitId: string, updates: VisitModel): Promise<string> {
+        loggerService.info('VisitRepository.update called.');
+        try {
+            await this.update({ id: visitId }, {
+                is_active: updates?.isActive,
+            });
+
+            return visitId;
+        } catch (error) {
+            loggerService.error(`VisitRepository.update Error: ${inspect(error)}`);
+            throw error;
+        }
+    }
+
+    /**
      * Retrieves a visit by its external ID.
      */
     async getByExternalId(externalId: string): Promise<any | null> {
         loggerService.info('VisitRepository.getByExternalId called.');
         return this.getFirst({ external_id: externalId });
+    }
+
+    /**
+     * Retrieves a visit by its innovxcare ID.
+     */
+    async getByInnovxcareId(innovxcareId: string): Promise<any | null> {
+        loggerService.info('VisitRepository.getByInnovxcareId called.');
+        return this.getFirst({ innovxcare_id: innovxcareId });
     }
 
     /**

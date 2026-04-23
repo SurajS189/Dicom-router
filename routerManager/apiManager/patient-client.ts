@@ -53,5 +53,26 @@ export class PatientClient {
             throw error;
         }
     }
+
+    /**
+     * Cancel an existing visit by sending the visit ID to the API.
+     * The request is retried on failure using `withRetry`.
+     *
+     * @param visitId - The ID of the visit to cancel
+     * @returns The API response data containing the cancellation details
+     */
+    static async cancelVisit(visitId: string) {
+        try {
+            return await withRetry(async() => {
+                const response = await axiosInstance.delete(`${API_BASE}/study/patient-visit`,
+                    { data: { visitId } }
+                );
+                return response.data;
+            }, 'cancelVisit');
+        } catch (error) {
+            loggerService.error(`PatientClient: cancelVisit, Failed to cancel visit: ${inspect(error)}`);
+            throw error;
+        }
+    }
 }
 

@@ -5,6 +5,7 @@
  */
 
 import { ServiceRequestModel } from '../../../../../../../modelsManager';
+import { WorklistCancelModel } from '../../../../../../../modelsManager/worklist.model';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../../utilities';
 import { findSourceAndDestinations } from '../../../../../../../utilities/find-source-destination';
 import { getHl7DateElement, getHl7Element } from '../../../../../utils';
@@ -13,6 +14,7 @@ import { Message } from 'node-hl7-client';
 const PATIENT = CONSTANT.HL7.V2_6.REGISTER_PATIENT;
 const ORDER = CONSTANT.HL7.V2_6.ORDER_CREATE;
 const VISIT = CONSTANT.HL7.V2_6.ADMIT_VISIT;
+const CANCEL = CONSTANT.HL7.V2_6.ORDER_CANCEL;
 
 /**
  * Parses HL7 ORM^O01 message and extracts order data object.
@@ -20,7 +22,23 @@ const VISIT = CONSTANT.HL7.V2_6.ADMIT_VISIT;
  * @param {Message} message - HL7 ORM^O01 message.
  * @returns - Returns patient data.
  */
-export function parseORM_O01(message: Message): ServiceRequestModel {
+export function parseORM_O01(message: Message): ServiceRequestModel | WorklistCancelModel {
+    const orderControl = getHl7Element(message, CANCEL.ORDER_CONTROL);
+
+    if (orderControl === 'CA') {
+        const worklistId = getHl7Element(message, CANCEL.WORKLIST_ID) ?? '';
+        const patientId = getHl7Element(message, PATIENT.ID) ?? '';
+        const visitId = getHl7Element(message, VISIT.ID) ?? '';
+
+        return {
+            cancelOrder: {
+                worklistId,
+                patientId,
+                visitId,
+            },
+        };
+    }
+
     const visitId = getHl7Element(message, VISIT.ID);
     const patientId = getHl7Element(message, PATIENT.ID);
     const result = findSourceAndDestinations(getHl7Element(message, ORDER.SENDING_APP) ?? '');

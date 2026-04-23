@@ -34,6 +34,7 @@ class WorklistMapRepository extends RepositoryBase {
                         id,
                         worklist_id: worklistId,
                         study_instance_id: studyInstanceId,
+                        updated_at: knex.fn.now(),
                     })
                     .onConflict('study_instance_id')
                     .merge({
