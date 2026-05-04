@@ -1,5 +1,5 @@
 import { ENVIRONMENT } from '../../../configuration-manager';
-import { handleORU_R01 } from '../../../hl7Manager/hl72xManager/processor/v2_6/messageBuilders/messageType_ORU/event_ORU_R01/handleORU_R01';
+import { handleORU_R01 } from '../../../hl7Manager/hl72xManager/processor/v2_6/messageBuilders/messageType_ORU/event_ORU_R01/handle-oru-r01';
 import { sendHL7MessageDirectly } from '../../../hl7Manager/hl72xManager/worker/hl7-message-sender';
 import { HL7ProcessingResult, HL7Target } from '../../../models-manager';
 import { ConfigurationDestination, ConfigurationSource } from '../../../models-manager/configuration-service.model';

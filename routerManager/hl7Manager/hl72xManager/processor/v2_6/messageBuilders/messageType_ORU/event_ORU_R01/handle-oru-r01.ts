@@ -1,6 +1,6 @@
 /**
- * @file handleMDM_T02.ts
- * @description Build HL7 message object for MDM_T02 event.
+ * @file handle-oru-r01.ts
+ * @description Build HL7 message object for ORU_R01 event.
  * @author Quest-Global
  */
 
