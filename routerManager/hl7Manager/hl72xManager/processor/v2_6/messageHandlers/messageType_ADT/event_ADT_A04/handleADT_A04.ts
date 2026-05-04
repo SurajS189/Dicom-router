@@ -5,7 +5,7 @@
  */
 
 import { Message } from 'node-hl7-client';
-import { parseADT_A04 } from './parseADT_A04';
+import { parseADT_A04 } from './parse-adt-a04';
 import { PatientService } from '../../../../../../../db-manager/services';
 
 /**

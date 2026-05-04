@@ -1,5 +1,5 @@
 /**
- * @file parseADT_A04.ts
+ * @file parse-adt-a04.ts
  * @description Parses HL7 ADT^A04 message and extracts patient data object.
  * @author Quest-Global
  */
