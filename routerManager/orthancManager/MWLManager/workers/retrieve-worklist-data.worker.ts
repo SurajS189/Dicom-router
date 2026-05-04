@@ -1,5 +1,5 @@
 /**
- * @file  [retrieveWorklistData.worker.ts]
+ * @file  [retrieve-worklist-data.worker.ts]
  * @description To retrieve data from db to create worklist files.
  * @author Quest-Global
  */

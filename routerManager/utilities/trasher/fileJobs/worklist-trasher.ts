@@ -6,7 +6,7 @@
 
 import { ENVIRONMENT } from '../../../configurationManager';
 import { TrasherModel } from '../../../modelsManager';
-import { cleanupOldWorklistFiles } from '../../../orthancManager/MWLManager/workers/retrieveWorklistData.worker';
+import { cleanupOldWorklistFiles } from '../../../orthancManager/MWLManager/workers/retrieve-worklist-data.worker';
 
 export const OldWorklistFilesTrasherJob: TrasherModel = {
     name: 'old_worklist_file_cleanup',
