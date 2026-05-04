@@ -12,7 +12,7 @@ import { createRSPK11Response } from './response-handlers/response-rsp/event-rsp
 import { handleQBP_Q11 } from './messageHandlers/message-type-qbp/event-qbp-q11/handle-qbp-q11';
 import { handleQRY_R02 } from './messageHandlers/message-type-qry/event-qry-r02/handle-qry-r02';
 import { createORFR04Response } from './response-handlers/response-orf/event-orf-r04/create-orf-r04';
-import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handle-adt-a01';
+import { handleADT_A01 } from './messageHandlers/messageType_ADT/event-adt-a01/handle-adt-a01';
 import { handleORM_O01 } from './messageHandlers/message-type-orm/event-orm-o01/handle-orm-o01';
 import { inspect } from 'util';
 import { handleADT_A11 } from './messageHandlers/messageType_ADT/event-adt-a11/handle-adt-a11';
