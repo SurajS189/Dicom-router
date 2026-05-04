@@ -1,5 +1,5 @@
 /**
- * @file  fhirToModel.bundle.util.ts
+ * @file  fhir-to-model.bundle.util.ts
  * @description To parse the FHIR Json to model.
  * @author Quest-Global
  */

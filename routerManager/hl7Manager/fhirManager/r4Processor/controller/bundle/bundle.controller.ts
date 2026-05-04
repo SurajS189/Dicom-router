@@ -8,7 +8,7 @@ import { CONSTANT, loggerService } from '../../../../../utilities';
 import { WorklistService } from '../../../../../db-manager/services';
 import { Bundle } from 'fhir/r4';
 import { validateBundleRequestResource } from '../../utils/validator/bundle/bundle.validator';
-import { fhirToModelBundleCreation } from '../../utils/mapper/bundle/fhirToModel.bundle.util';
+import { fhirToModelBundleCreation } from '../../utils/mapper/bundle/fhir-to-model.bundle.util';
 import { inspect } from 'util';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
