@@ -1,7 +1,7 @@
 import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
 import { loggerService } from '../../../utilities';
 import { ConfigurationDestination, ConfigurationSource } from '../../../modelsManager/configuration-service.model';
-import { DICOMSender } from '../../../orthancManager/DICOMSender/sendDICOM';
+import { DICOMSender } from '../../../orthancManager/DICOMSender/send-dicom';
 import { DCMProcessingResult, DCMSentTarget, DCMTarget } from '../../../modelsManager/dicom-send.model';
 
 export async function processDCMReport(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<DCMProcessingResult | null> {

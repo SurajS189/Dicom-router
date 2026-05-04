@@ -1,5 +1,5 @@
 /**
- * @file sendDICOM.ts
+ * @file send-dicom.ts
  * @description DICOM sender class to send DICOM files using storescu.
  * @author Quest-Global
  */
