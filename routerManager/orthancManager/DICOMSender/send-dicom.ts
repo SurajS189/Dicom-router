@@ -10,7 +10,7 @@ import { ReportClient } from '../../apiManager';
 import { loggerService } from '../../utilities';
 import { SendDCMArgs, SendDCMResult } from '../../modelsManager/dicom-send.model';
 import { sendFileViaStorescu } from './send-file-via-storescu';
-import { buildEncapsulatedDocumentKArgs } from './utils/mapToArgs.util';
+import { buildEncapsulatedDocumentKArgs } from './utils/map-to-args.util';
 export class DICOMSender {
     static async sendDCM(args: SendDCMArgs): Promise<SendDCMResult> {
         const { payload, targetIp, targetPort, targetAETitle } = args;
