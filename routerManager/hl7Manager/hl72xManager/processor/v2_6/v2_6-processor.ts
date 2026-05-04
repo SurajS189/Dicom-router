@@ -13,7 +13,7 @@ import { handleQBP_Q11 } from './messageHandlers/message-type-qbp/event-qbp-q11/
 import { handleQRY_R02 } from './messageHandlers/message-type-qry/event-qry-r02/handle-qry-r02';
 import { createORFR04Response } from './response-handlers/response-orf/event-orf-r04/create-orf-r04';
 import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01';
-import { handleORM_O01 } from './messageHandlers/messageType_ORM/event-orm-o01/handle-orm-o01';
+import { handleORM_O01 } from './messageHandlers/message-type-orm/event-orm-o01/handle-orm-o01';
 import { inspect } from 'util';
 import { handleADT_A11 } from './messageHandlers/messageType_ADT/event_ADT_A11/handleADT_A11';
 
