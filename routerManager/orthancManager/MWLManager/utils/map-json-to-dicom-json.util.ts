@@ -1,5 +1,5 @@
 /**
- * @file  [mapJsonToDicomJson.util.ts]
+ * @file  [map-json-to-dicom-json.util.ts]
  * @description To retrieve data from db to create worklist files.
  * @author Quest-Global
  */
