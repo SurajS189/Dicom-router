@@ -7,10 +7,10 @@
 import { CONSTANT, loggerService } from '../../../utilities';
 import { PersistentQueue } from '../../../db-manager/utilities';
 import { FHIRQueuePayload } from '../../../models-manager/fhir-queue.model';
-import { processBundle as processBundleR4 } from '../r4Processor/controller/bundle/bundle.controller';
-import { processPatient as processPatientR4 } from '../r4Processor/controller/patient/create.patient.controller';
-import { processServiceRequest as processServiceRequestR4 } from '../r4Processor/controller/service-request/create.service-request.controller';
-import { processVisit as processVisitR4 } from '../r4Processor/controller/visit/create.visit.controller';
+import { processBundle as processBundleR4 } from '../r4-processor/controller/bundle/bundle.controller';
+import { processPatient as processPatientR4 } from '../r4-processor/controller/patient/create.patient.controller';
+import { processServiceRequest as processServiceRequestR4 } from '../r4-processor/controller/service-request/create.service-request.controller';
+import { processVisit as processVisitR4 } from '../r4-processor/controller/visit/create.visit.controller';
 
 class FHIRMessageQueue extends PersistentQueue<string> {
     constructor() {

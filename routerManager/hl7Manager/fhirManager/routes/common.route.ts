@@ -5,11 +5,11 @@
  */
 
 import express from 'express';
-import patientR4Router from '../r4Processor/routes/patient/index';
-import diagnosticReportRouter from '../r4Processor/routes/diagnostic-report/index';
-import visitRouter from '../r4Processor/routes/visit/index';
-import serviceRequestRouter from '../r4Processor/routes/service-request/index';
-import bundleRouter from '../r4Processor/routes/bundle/index';
+import patientR4Router from '../r4-processor/routes/patient/index';
+import diagnosticReportRouter from '../r4-processor/routes/diagnostic-report/index';
+import visitRouter from '../r4-processor/routes/visit/index';
+import serviceRequestRouter from '../r4-processor/routes/service-request/index';
+import bundleRouter from '../r4-processor/routes/bundle/index';
 import { CONSTANT } from '../../../utilities';
 const commonRouter = express.Router();
 
