@@ -1,5 +1,5 @@
 /**
- * @file createRSP_K11.ts
+ * @file create-rsp-k11.ts
  * @description Create HL7 response message from received data.
  * @author Quest-Global
  */

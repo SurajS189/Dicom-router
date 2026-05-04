@@ -8,7 +8,7 @@ import { Message } from 'node-hl7-client';
 import BaseHL7Processor from '../base-processor';
 import { handleADT_A04 } from './messageHandlers/messageType_ADT/event_ADT_A04/handleADT_A04';
 import { CONSTANT, loggerService } from '../../../../utilities';
-import { createRSPK11Response } from './responseHandlers/response_RSP/event_RSP_K11/createRSP_K11';
+import { createRSPK11Response } from './responseHandlers/response_RSP/event_RSP_K11/create-rsp-k11';
 import { handleQBP_Q11 } from './messageHandlers/messageType_QBP/event_QBP_Q11/handleQBP_Q11';
 import { handleQRY_R02 } from './messageHandlers/messageType_QRY/event_QRY_R02/handleQRY_R02';
 import { createORFR04Response } from './responseHandlers/response_ORF/event_ORF_R04/createORF_RO4';
