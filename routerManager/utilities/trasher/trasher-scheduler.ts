@@ -6,7 +6,7 @@
 
 import { ENVIRONMENT } from '../../configuration-manager';
 import { TrasherModel } from '../../models-manager';
-import { generateDbTrasherJobs } from './dbJobs/table-trasher';
+import { generateDbTrasherJobs } from './db-jobs/table-trasher';
 import { LogsTrasherJob } from './file-jobs/log-trasher';
 import { OldWorklistFilesTrasherJob } from './file-jobs/worklist-trasher';
 import { OrthancStudyTrasherJob } from './orthanc-jobs/studies-trasher';

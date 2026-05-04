@@ -5,7 +5,7 @@
  */
 
 import { loggerService } from '../../utilities';
-import { DB_TABLE_RETENTION } from '../../utilities/trasher/dbJobs/table-trasher-config';
+import { DB_TABLE_RETENTION } from '../../utilities/trasher/db-jobs/table-trasher-config';
 import knex from '../knex';
 import { runWithRetry } from './run-with-retry';
 
