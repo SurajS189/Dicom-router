@@ -4,12 +4,12 @@
  * @author Quest-Global
  */
 
-import { startFHIRServer } from './routerManager/hl7Manager/fhirManager/server';
+import { startFHIRServer } from './routerManager/hl7Manager/fhir-manager/server';
 import { startHL7Server } from './routerManager/hl7Manager/hl72xManager/server';
 import { startOrthancServer } from './routerManager/orthanc-manager/server';
 import { inspect } from 'util';
 import { loggerService } from './routerManager/utilities';
-import FHIRMessageQueue from './routerManager/hl7Manager/fhirManager/worker/fhir-message-queue';
+import FHIRMessageQueue from './routerManager/hl7Manager/fhir-manager/worker/fhir-message-queue';
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './routerManager/orthanc-manager/s3-manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
