@@ -5,4 +5,4 @@
  */
 
 // controllers/index.ts
-export * as stableSeriesController from './stableSeries.controller';
+export * as stableSeriesController from './stable-series.controller';

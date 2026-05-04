@@ -1,5 +1,5 @@
 /**
- * @file  [stableSeries.controller.ts]
+ * @file  [stable-series.controller.ts]
  * @description The controller file for receiving series id and adding to message queue
  * @author Quest-Global
  */
