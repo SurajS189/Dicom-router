@@ -1,5 +1,5 @@
 /**
- * @file  [starterStoper.ts]
+ * @file  [starter-stoper.ts]
  * @description This is to start and stop orthanc with status check.
  * @author Quest-Global
  */
