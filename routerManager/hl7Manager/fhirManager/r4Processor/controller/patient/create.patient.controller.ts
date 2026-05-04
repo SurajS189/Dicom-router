@@ -5,7 +5,7 @@
  */
 
 import { Patient } from 'fhir/r4';
-import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhirToModel.patient.util';
+import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhir-to-model.patient.util';
 import { validatePatientResource } from '../../utils/validator/patient/patient.validator';
 import { CONSTANT, loggerService } from '../../../../../utilities';
 import { PatientService } from '../../../../../db-manager/services';
