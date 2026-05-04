@@ -1,5 +1,5 @@
 /**
- * @file handleQBP_Q11.ts
+ * @file handle-qbp-q11.ts
  * @description Parses HL7 message object into a patient data.
  * @author Quest-Global
  */
