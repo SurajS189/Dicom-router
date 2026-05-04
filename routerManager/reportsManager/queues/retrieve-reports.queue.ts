@@ -10,7 +10,7 @@ import { WorklistUpdateModel } from '../../models-manager/worklist.model';
 import { CONSTANT, loggerService } from '../../utilities';
 import { findSourceAndDestinationsById } from '../../utilities/find-source-destination';
 import { processDCMReport } from '../processors/dcmProcessor/dcm-processing.service';
-import { processHL7Report } from '../processors/hl7Processor/hl7-processing.service';
+import { processHL7Report } from '../processors/hl7-processor/hl7-processing.service';
 import { processFHIRReport } from '../processors/r4-processor/fhir-processing.service';
 import { getAllExpectedTargets, isFullyDelivered } from '../utils/report-send-checker.util';
 
