@@ -7,7 +7,7 @@
 import { ServiceRequest } from 'fhir/r4';
 import { CONSTANT, loggerService } from '../../../../../utilities';
 import { validateServiceRequestResource } from '../../utils/validator/service-request/service-request.validator';
-import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhir-to-model.service-request.util';
+import { fhirToModelServiceRequestCreation } from '../../utils/mapper/service-request/fhir-to-model.service-request.util';
 import { WorklistService } from '../../../../../db-manager/services';
 import { inspect } from 'util';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
