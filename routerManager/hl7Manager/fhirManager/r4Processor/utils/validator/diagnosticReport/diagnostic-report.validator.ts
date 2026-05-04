@@ -1,5 +1,5 @@
 /**
- * @file  diagnosticReport.validator.ts
+ * @file  diagnostic-report.validator.ts
  * @description To validate the fhir json for Diagnostic Report resource.
  * @author Quest-Global
  */

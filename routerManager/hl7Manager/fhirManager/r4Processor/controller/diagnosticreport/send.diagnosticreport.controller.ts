@@ -9,7 +9,7 @@ import { loggerService } from '../../../../../utilities';
 import { inspect } from 'util';
 import { convertAttachmentsToBase64 } from '../../../../../utilities/report-util';
 import { buildDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
-import { validateDiagnosticReportResource } from '../../utils/validator/diagnosticReport/diagnosticReport.validator';
+import { validateDiagnosticReportResource } from '../../utils/validator/diagnosticReport/diagnostic-report.validator';
 import { ReportClient } from '../../../../../api-manager';
 import { DiagnosticReport } from 'fhir/r4';
 
