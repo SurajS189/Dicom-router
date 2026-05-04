@@ -13,7 +13,7 @@ import { OrthancClient } from '../../apiManager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { initOrthanc } from '../init-orthanc';
 import { inspect } from 'util';
-import { OrthancStableSeriesQueue } from '../S3Manager/workers/stable-series.queue';
+import { OrthancStableSeriesQueue } from '../s3-manager/workers/stable-series.queue';
 
 const defaultOrthancPath = getDefaultOrthancStartCommandPath();
 const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath;

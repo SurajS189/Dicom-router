@@ -5,7 +5,7 @@
  */
 
 import { OrthancPayload } from '../../../modelsManager';
-import { OrthancStableSeriesQueue } from '../../S3Manager/workers/stable-series.queue';
+import { OrthancStableSeriesQueue } from '../../s3-manager/workers/stable-series.queue';
 import { loggerService } from '../../../utilities';
 
 /**

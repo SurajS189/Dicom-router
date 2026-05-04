@@ -11,7 +11,7 @@ import { inspect } from 'util';
 import { loggerService } from './routerManager/utilities';
 import FHIRMessageQueue from './routerManager/hl7Manager/fhirManager/worker/fhir-message-queue';
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
-import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
+import { OrthancStableSeriesQueue } from './routerManager/orthancManager/s3-manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
 import { reportProcessingQueue } from './routerManager/reportsManager/queues/retrieve-reports.queue';
 import { initDb } from './routerManager/dbManager/knex';
