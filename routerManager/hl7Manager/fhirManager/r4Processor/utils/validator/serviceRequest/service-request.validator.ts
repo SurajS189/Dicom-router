@@ -1,5 +1,5 @@
 /**
- * @file  serviceRequest.validator.ts
+ * @file  service-request.validator.ts
  * @description To validate the fhir json for service request resource.
  * @author Quest-Global
  */
