@@ -8,7 +8,7 @@ import { attachmentsAsBinary } from '../../utilities/report-util';
 import { generateDicomUid } from '../utils/generate-dicom-uid.util';
 import { ReportClient } from '../../apiManager';
 import { loggerService } from '../../utilities';
-import { SendDCMArgs, SendDCMResult } from '../../modelsManager/dicom-send.model';
+import { SendDCMArgs, SendDCMResult } from '../../models-manager/dicom-send.model';
 import { sendFileViaStorescu } from './send-file-via-storescu';
 import { buildEncapsulatedDocumentKArgs } from './utils/map-to-args.util';
 export class DICOMSender {

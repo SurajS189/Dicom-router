@@ -8,7 +8,7 @@ import express, { Request, Response } from 'express';
 import { stableSeriesController } from '../controllers/index';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { inspect } from 'util';
-import { OrthancPayload } from '../../../modelsManager';
+import { OrthancPayload } from '../../../models-manager';
 
 /**
  * POST /

@@ -4,12 +4,12 @@
  * @author Quest-Global
  */
 
-import { ReportResponseItem } from '../../../../../../../modelsManager/report-payload.modal';
+import { ReportResponseItem } from '../../../../../../../models-manager/report-payload.modal';
 import { loggerService } from '../../../../../../../utilities';
 import { buildMDM_T02 } from './buildMDM_T02';
 import { inspect } from 'util';
 import { Message } from 'node-hl7-client';
-import { HL7MetaData } from '../../../../../../../modelsManager';
+import { HL7MetaData } from '../../../../../../../models-manager';
 
 
 export async function handleMDM_T02(

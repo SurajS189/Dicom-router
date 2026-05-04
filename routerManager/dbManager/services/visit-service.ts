@@ -5,10 +5,10 @@
 
 import { inspect } from 'util';
 import { PatientClient } from '../../apiManager';
-import { PatientModel, PatientVisitModel } from '../../modelsManager';
+import { PatientModel, PatientVisitModel } from '../../models-manager';
 import { formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository } from '../repository';
-import { CancelVisitModel } from '../../modelsManager/patient-visit.model';
+import { CancelVisitModel } from '../../models-manager/patient-visit.model';
 
 class VisitService {
     async createAndStoreVisit(visitData: PatientVisitModel): Promise<void> {

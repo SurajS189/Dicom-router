@@ -6,7 +6,7 @@
 
 import { ENVIRONMENT } from '../../../configurationManager';
 import { tableCleanup } from '../../../dbManager/utilities';
-import { TrasherModel } from '../../../modelsManager';
+import { TrasherModel } from '../../../models-manager';
 import { DB_TABLE_RETENTION } from './table-trasher-config';
 
 export function generateDbTrasherJobs(): TrasherModel[] {

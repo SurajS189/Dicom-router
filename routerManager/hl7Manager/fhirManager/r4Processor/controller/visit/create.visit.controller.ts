@@ -10,7 +10,7 @@ import { validateVisitResource } from '../../utils/validator/visit/visit.validat
 import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhirToModel.visit.util';
 import { VisitService } from '../../../../../dbManager/services';
 import { inspect } from 'util';
-import { FHIRQueuePayload } from '../../../../../modelsManager/fhir-queue.model';
+import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
 
 const { STATUS_CODE } = CONSTANT;

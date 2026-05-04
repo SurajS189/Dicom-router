@@ -11,7 +11,7 @@ import { validateBundleRequestResource } from '../../utils/validator/bundle/bund
 import { fhirToModelBundleCreation } from '../../utils/mapper/bundle/fhirToModel.bundle.util';
 import { inspect } from 'util';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
-import { FHIRQueuePayload } from '../../../../../modelsManager/fhir-queue.model';
+import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
 
 const { STATUS_CODE } = CONSTANT;
 

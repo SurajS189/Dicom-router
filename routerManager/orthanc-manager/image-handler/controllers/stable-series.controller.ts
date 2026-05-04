@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { OrthancPayload } from '../../../modelsManager';
+import { OrthancPayload } from '../../../models-manager';
 import { OrthancStableSeriesQueue } from '../../s3-manager/workers/stable-series.queue';
 import { loggerService } from '../../../utilities';
 

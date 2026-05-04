@@ -13,7 +13,7 @@ import cron from 'node-cron';
 import { loadConfigFile } from '../routerManager/configurationManager/environment';
 import { CONSTANT } from '../routerManager/utilities';
 import { Logger } from '../routerManager/utilities/logger';
-import { EnvironmentConfig } from '../routerManager/modelsManager';
+import { EnvironmentConfig } from '../routerManager/models-manager';
 import { ENVIRONMENT } from '../routerManager/configurationManager';
 
 const { HEALTH_ENDPOINT, HEALTH_CHECK_TIMEOUT_MS } = CONSTANT.ROUTER_HEALTH_CHECK;

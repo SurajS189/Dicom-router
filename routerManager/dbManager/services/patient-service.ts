@@ -7,7 +7,7 @@
 import { PatientClient } from '../../apiManager';
 import { PatientRepository } from '../repository';
 import { formatGenderForAPI, loggerService } from '../../utilities';
-import { PatientModel } from '../../modelsManager';
+import { PatientModel } from '../../models-manager';
 import { inspect } from 'util';
 
 class PatientService {

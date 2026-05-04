@@ -8,8 +8,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import CONSTANT from '../utilities/constant';
-import { EnvironmentConfig } from '../modelsManager';
-import { CONFIGURATION_SERVICE } from '../modelsManager/configuration-service.model';
+import { EnvironmentConfig } from '../models-manager';
+import { CONFIGURATION_SERVICE } from '../models-manager/configuration-service.model';
 import { getDefaultOrthancExportFolderPath, getDefaultOrthancStartCommandPath, getDefaultOrthancWorklistFolderPath, resolveConfigPath } from './path-utils';
 
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);

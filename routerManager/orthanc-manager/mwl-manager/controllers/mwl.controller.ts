@@ -15,7 +15,7 @@ import { CONSTANT, loggerService } from '../../../utilities';
 import { getDump2dcmPath } from '../../init-orthanc';
 import { inspect } from 'util';
 import { worklistMapRepository } from '../../../dbManager/repository';
-import { WorklistQueueItem } from '../../../modelsManager/worklist.model';
+import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;
 

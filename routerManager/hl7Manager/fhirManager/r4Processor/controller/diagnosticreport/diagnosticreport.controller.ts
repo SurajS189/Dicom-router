@@ -5,7 +5,7 @@
  */
 
 import { inspect } from 'util';
-import { DiagnosticReportModel } from '../../../../../modelsManager';
+import { DiagnosticReportModel } from '../../../../../models-manager';
 import { CONSTANT, loggerService } from '../../../../../utilities';
 import { modelToFhirGetDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
 

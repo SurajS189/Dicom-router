@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../configurationManager';
-import { ConfigurationDestination, ConfigurationSource } from '../modelsManager/configuration-service.model';
+import { ConfigurationDestination, ConfigurationSource } from '../models-manager/configuration-service.model';
 
 export function findSourceAndDestinations(value: string): { source: ConfigurationSource; destinations: ConfigurationDestination[] } | null {
     const config = ENVIRONMENT.CONFIGURATION_SERVICE;

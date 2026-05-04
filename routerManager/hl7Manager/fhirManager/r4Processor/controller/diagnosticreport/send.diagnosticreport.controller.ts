@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { DownloadUrlResponse, ReportResponseItem } from '../../../../../modelsManager/report-payload.modal';
+import { DownloadUrlResponse, ReportResponseItem } from '../../../../../models-manager/report-payload.modal';
 import { loggerService } from '../../../../../utilities';
 import { inspect } from 'util';
 import { convertAttachmentsToBase64 } from '../../../../../utilities/report-util';

@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
-import { TrasherModel } from '../../../modelsManager';
+import { TrasherModel } from '../../../models-manager';
 import loggerService from '../../logger';
 
 export const LogsTrasherJob: TrasherModel = {

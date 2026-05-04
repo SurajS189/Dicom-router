@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { OrthancPayload, ServiceRequestModel } from '../../../modelsManager';
+import { OrthancPayload, ServiceRequestModel } from '../../../models-manager';
 import { PersistentQueue } from '../../../dbManager/utilities';
 import { CONSTANT, loggerService, parseDate } from '../../../utilities';
 import { imagePushHandler } from '../processors/image-push-handler.processor';

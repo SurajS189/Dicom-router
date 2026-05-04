@@ -1,7 +1,7 @@
 import { ReportClient } from '../../../apiManager';
 import { sendDiagnosticReport } from '../../../hl7Manager/fhirManager/r4Processor/controller/diagnosticreport/send.diagnosticreport.controller';
-import { ConfigurationDestination, ConfigurationSource } from '../../../modelsManager/configuration-service.model';
-import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
+import { ConfigurationDestination, ConfigurationSource } from '../../../models-manager/configuration-service.model';
+import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
 import { loggerService } from '../../../utilities';
 
 interface FHIRProcessingResult {

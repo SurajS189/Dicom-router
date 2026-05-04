@@ -5,7 +5,7 @@
  */
 
 import { ServiceRequest } from 'fhir/r4';
-import { ServiceRequestModel } from '../../../../../../modelsManager';
+import { ServiceRequestModel } from '../../../../../../models-manager';
 import { findSourceAndDestinations } from '../../../../../../utilities/find-source-destination';
 
 /**

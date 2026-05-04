@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ConfigurationDestination, ConfigurationSource } from '../../modelsManager/configuration-service.model';
+import { ConfigurationDestination, ConfigurationSource } from '../../models-manager/configuration-service.model';
 
 type ExpectedTargets = {
     HL7: string[];

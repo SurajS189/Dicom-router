@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { PatientModel } from '../../../../../../../modelsManager';
+import { PatientModel } from '../../../../../../../models-manager';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../../utilities';
 import { getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';

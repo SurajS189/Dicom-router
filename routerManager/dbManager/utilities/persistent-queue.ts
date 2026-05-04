@@ -8,7 +8,7 @@ import PQueue from 'p-queue';
 import { ENVIRONMENT } from '../../configurationManager';
 import { CONSTANT, loggerService, safeStringify } from '../../utilities';
 import crypto from 'crypto';
-import { PersistentQueueItem } from '../../modelsManager';
+import { PersistentQueueItem } from '../../models-manager';
 import { runWithRetry } from './run-with-retry';
 import knex from '../knex';
 

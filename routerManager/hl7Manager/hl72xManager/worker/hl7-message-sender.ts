@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
-import { HL7DirectSendPayload } from '../../../modelsManager';
+import { HL7DirectSendPayload } from '../../../models-manager';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { Client, Message } from 'node-hl7-client';
 

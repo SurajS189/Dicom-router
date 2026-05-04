@@ -6,7 +6,7 @@
 
 import { Patient } from 'fhir/r4';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../utilities';
-import { PatientModel } from '../../../../../../modelsManager';
+import { PatientModel } from '../../../../../../models-manager';
 import { findSourceAndDestinations } from '../../../../../../utilities/find-source-destination';
 
 const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;

@@ -1,5 +1,5 @@
 import { formatDateToDA, formatDicomName } from '../../../utilities/dicom-formatting';
-import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
+import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
 
 export interface EncapsulatedKArgsInput {
     payload: ReportResponseItem;

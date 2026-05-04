@@ -10,7 +10,7 @@ import { validateServiceRequestResource } from '../../utils/validator/serviceReq
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
 import { WorklistService } from '../../../../../dbManager/services';
 import { inspect } from 'util';
-import { FHIRQueuePayload } from '../../../../../modelsManager/fhir-queue.model';
+import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
 
 const { STATUS_CODE } = CONSTANT;

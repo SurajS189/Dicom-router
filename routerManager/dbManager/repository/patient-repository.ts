@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { PatientModel } from '../../modelsManager';
+import { PatientModel } from '../../models-manager';
 import crypto from 'crypto';
 import { loggerService } from '../../utilities';
 import { inspect } from 'util';

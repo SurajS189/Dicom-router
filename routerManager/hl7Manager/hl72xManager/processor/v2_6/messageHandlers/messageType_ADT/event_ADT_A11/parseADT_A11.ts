@@ -7,7 +7,7 @@
 import { getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
 import { CONSTANT } from '../../../../../../../utilities';
-import { CancelVisitModel } from '../../../../../../../modelsManager/patient-visit.model';
+import { CancelVisitModel } from '../../../../../../../models-manager/patient-visit.model';
 
 const { CANCEL_VISIT } = CONSTANT.HL7.V2_6;
 

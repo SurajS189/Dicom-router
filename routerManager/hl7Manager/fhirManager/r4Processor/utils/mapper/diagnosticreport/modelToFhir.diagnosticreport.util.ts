@@ -5,8 +5,8 @@
  */
 
 import { DiagnosticReport } from 'fhir/r4';
-import { DiagnosticReportModel } from '../../../../../../modelsManager';
-import { ReportResponseItem } from '../../../../../../modelsManager/report-payload.modal';
+import { DiagnosticReportModel } from '../../../../../../models-manager';
+import { ReportResponseItem } from '../../../../../../models-manager/report-payload.modal';
 import crypto from 'crypto';
 
 /**

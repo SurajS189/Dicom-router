@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { WorklistQueueItem } from '../../../modelsManager/worklist.model';
+import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { PersistentQueue } from '../../../dbManager/utilities';
 import { loggerService } from '../../../utilities';
 import { inspect } from 'util';

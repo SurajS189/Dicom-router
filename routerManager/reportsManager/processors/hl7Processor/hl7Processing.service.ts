@@ -1,9 +1,9 @@
 import { ENVIRONMENT } from '../../../configurationManager';
 import { handleORU_R01 } from '../../../hl7Manager/hl72xManager/processor/v2_6/messageBuilders/messageType_ORU/event_ORU_R01/handleORU_R01';
 import { sendHL7MessageDirectly } from '../../../hl7Manager/hl72xManager/worker/hl7-message-sender';
-import { HL7ProcessingResult, HL7Target } from '../../../modelsManager';
-import { ConfigurationDestination, ConfigurationSource } from '../../../modelsManager/configuration-service.model';
-import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
+import { HL7ProcessingResult, HL7Target } from '../../../models-manager';
+import { ConfigurationDestination, ConfigurationSource } from '../../../models-manager/configuration-service.model';
+import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
 import { loggerService } from '../../../utilities';
 
 export async function processHL7Report(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<HL7ProcessingResult | null> {

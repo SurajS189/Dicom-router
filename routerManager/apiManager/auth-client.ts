@@ -7,7 +7,7 @@
 import axios from 'axios';
 import { ENVIRONMENT } from '../configurationManager';
 import { CONSTANT, loggerService, withRetry } from '../utilities';
-import { AuthResponse } from '../modelsManager';
+import { AuthResponse } from '../models-manager';
 import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;

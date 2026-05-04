@@ -10,8 +10,8 @@ import { CONSTANT, loggerService } from '../../utilities';
 import { ReportIntervalRepository } from '../repository';
 import { reportProcessingQueue } from '../../reportsManager/queues/retrieve-reports.queue';
 import { ENVIRONMENT } from '../../configurationManager';
-import { ReportsResponsePayload } from '../../modelsManager/report-payload.modal';
-import { WorklistUpdateModel } from '../../modelsManager/worklist.model';
+import { ReportsResponsePayload } from '../../models-manager/report-payload.modal';
+import { WorklistUpdateModel } from '../../models-manager/worklist.model';
 
 class ReportService {
     async fetchReports(): Promise<void> {

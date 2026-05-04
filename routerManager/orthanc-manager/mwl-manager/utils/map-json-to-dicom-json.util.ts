@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
-import { WorklistQueueItem } from '../../../modelsManager/worklist.model';
+import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { formatAge, formatDateToDA, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
 import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
 

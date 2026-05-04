@@ -5,8 +5,8 @@
  */
 import { WorklistClient } from '../../apiManager';
 import { PersistentQueue } from '../../dbManager/utilities';
-import { ReportResponseItem } from '../../modelsManager/report-payload.modal';
-import { WorklistUpdateModel } from '../../modelsManager/worklist.model';
+import { ReportResponseItem } from '../../models-manager/report-payload.modal';
+import { WorklistUpdateModel } from '../../models-manager/worklist.model';
 import { CONSTANT, loggerService } from '../../utilities';
 import { findSourceAndDestinationsById } from '../../utilities/find-source-destination';
 import { processDCMReport } from '../processors/dcmProcessor/dcmProcessing.service';

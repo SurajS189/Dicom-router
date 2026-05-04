@@ -6,9 +6,9 @@
 
 import { inspect } from 'util';
 import { ENVIRONMENT } from '../configurationManager';
-import { ServiceRequestModel, WorklistModel } from '../modelsManager';
+import { ServiceRequestModel, WorklistModel } from '../models-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
-import { WorklistUpdateModel } from '../modelsManager/worklist.model';
+import { WorklistUpdateModel } from '../models-manager/worklist.model';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 

@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
-import { ServiceRequestModel } from '../../../../../../../modelsManager';
-import { WorklistCancelModel } from '../../../../../../../modelsManager/worklist.model';
+import { ServiceRequestModel } from '../../../../../../../models-manager';
+import { WorklistCancelModel } from '../../../../../../../models-manager/worklist.model';
 import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../../utilities';
 import { findSourceAndDestinations } from '../../../../../../../utilities/find-source-destination';
 import { getHl7DateElement, getHl7Element } from '../../../../../utils';

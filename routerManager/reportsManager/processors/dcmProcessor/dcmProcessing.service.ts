@@ -1,8 +1,8 @@
-import { ReportResponseItem } from '../../../modelsManager/report-payload.modal';
+import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
 import { loggerService } from '../../../utilities';
-import { ConfigurationDestination, ConfigurationSource } from '../../../modelsManager/configuration-service.model';
+import { ConfigurationDestination, ConfigurationSource } from '../../../models-manager/configuration-service.model';
 import { DICOMSender } from '../../../orthanc-manager/dicom-sender/send-dicom';
-import { DCMProcessingResult, DCMSentTarget, DCMTarget } from '../../../modelsManager/dicom-send.model';
+import { DCMProcessingResult, DCMSentTarget, DCMTarget } from '../../../models-manager/dicom-send.model';
 
 export async function processDCMReport(payload: ReportResponseItem, source: ConfigurationSource, destinations: ConfigurationDestination[]): Promise<DCMProcessingResult | null> {
     const dicomTargetMap = new Map<string, DCMTarget>();

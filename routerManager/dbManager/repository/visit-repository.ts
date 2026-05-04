@@ -3,7 +3,7 @@
  * @description DB operations on tb_visit table
  */
 
-import { PatientVisitModel, VisitModel } from '../../modelsManager';
+import { PatientVisitModel, VisitModel } from '../../models-manager';
 import crypto from 'crypto';
 import { loggerService } from '../../utilities';
 import { inspect } from 'util';

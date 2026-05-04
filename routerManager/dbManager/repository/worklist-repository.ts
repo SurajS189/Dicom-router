@@ -4,7 +4,7 @@
  */
 
 import { runWithRetry } from '../utilities/run-with-retry';
-import { WorklistModel, ServiceRequestModel } from '../../modelsManager';
+import { WorklistModel, ServiceRequestModel } from '../../models-manager';
 import crypto from 'crypto';
 import { loggerService, CONSTANT } from '../../utilities';
 import knex from '../knex';

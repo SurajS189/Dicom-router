@@ -6,7 +6,7 @@
 
 import { CONSTANT, loggerService } from '../../../utilities';
 import { PersistentQueue } from '../../../dbManager/utilities';
-import { FHIRQueuePayload } from '../../../modelsManager/fhir-queue.model';
+import { FHIRQueuePayload } from '../../../models-manager/fhir-queue.model';
 import { processBundle as processBundleR4 } from '../r4Processor/controller/bundle/bundle.controller';
 import { processPatient as processPatientR4 } from '../r4Processor/controller/patient/create.patient.controller';
 import { processServiceRequest as processServiceRequestR4 } from '../r4Processor/controller/servicerequest/create.servicerequest.controller';
