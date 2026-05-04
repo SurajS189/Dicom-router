@@ -5,7 +5,7 @@
  */
 
 import express, { Request, Response } from 'express';
-import { createServiceRequestController } from '../../controller/servicerequest';
+import { createServiceRequestController } from '../../controller/service-request';
 
 const createServiceRequestRouter = express.Router();
 
