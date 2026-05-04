@@ -1,5 +1,5 @@
 /**
- * @file parseQRY_R02.ts
+ * @file parse-qry-r02.ts
  * @description Parses HL7 QRY^R02 message and extracts patient data.
  * @author Quest-Global
  */

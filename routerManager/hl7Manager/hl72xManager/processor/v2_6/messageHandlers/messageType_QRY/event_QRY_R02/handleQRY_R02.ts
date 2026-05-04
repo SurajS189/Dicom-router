@@ -5,7 +5,7 @@
  */
 
 import { Message } from 'node-hl7-client';
-import { parseQRY_R02 } from './parseQRY_R02';
+import { parseQRY_R02 } from './parse-qry-r02';
 
 /**
  * Parses QRY^R02 message object into a patient data.
