@@ -8,7 +8,7 @@ import { inspect } from 'util';
 import { ReportClient, WorklistClient } from '../../api-manager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { ReportIntervalRepository } from '../repository';
-import { reportProcessingQueue } from '../../reportsManager/queues/retrieve-reports.queue';
+import { reportProcessingQueue } from '../../reports-manager/queues/retrieve-reports.queue';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { ReportsResponsePayload } from '../../models-manager/report-payload.modal';
 import { WorklistUpdateModel } from '../../models-manager/worklist.model';

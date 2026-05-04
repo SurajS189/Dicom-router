@@ -13,7 +13,7 @@ import FHIRMessageQueue from './routerManager/hl7Manager/fhirManager/worker/fhir
 import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './routerManager/orthanc-manager/s3-manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
-import { reportProcessingQueue } from './routerManager/reportsManager/queues/retrieve-reports.queue';
+import { reportProcessingQueue } from './routerManager/reports-manager/queues/retrieve-reports.queue';
 import { initDb } from './routerManager/db-manager/knex';
 
 async function InitializingDB() {
