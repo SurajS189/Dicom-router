@@ -4,7 +4,7 @@
  */
 
 import { inspect } from 'util';
-import { WorklistClient } from '../../apiManager';
+import { WorklistClient } from '../../api-manager';
 import { PatientVisitModel, ServiceRequestModel } from '../../models-manager';
 import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';

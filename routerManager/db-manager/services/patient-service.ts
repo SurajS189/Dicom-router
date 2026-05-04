@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { PatientClient } from '../../apiManager';
+import { PatientClient } from '../../api-manager';
 import { PatientRepository } from '../repository';
 import { formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientModel } from '../../models-manager';

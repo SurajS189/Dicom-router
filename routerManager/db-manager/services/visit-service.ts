@@ -4,7 +4,7 @@
  */
 
 import { inspect } from 'util';
-import { PatientClient } from '../../apiManager';
+import { PatientClient } from '../../api-manager';
 import { PatientModel, PatientVisitModel } from '../../models-manager';
 import { formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository } from '../repository';

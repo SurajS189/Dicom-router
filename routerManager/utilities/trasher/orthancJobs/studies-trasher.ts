@@ -5,7 +5,7 @@
  */
 
 import { CONSTANT, loggerService, parseDate } from '../..';
-import { OrthancClient } from '../../../apiManager';
+import { OrthancClient } from '../../../api-manager';
 import { ENVIRONMENT } from '../../../configuration-manager';
 import { TrasherModel } from '../../../models-manager';
 

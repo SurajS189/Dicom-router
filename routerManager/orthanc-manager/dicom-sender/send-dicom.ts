@@ -6,7 +6,7 @@
 
 import { attachmentsAsBinary } from '../../utilities/report-util';
 import { generateDicomUid } from '../utils/generate-dicom-uid.util';
-import { ReportClient } from '../../apiManager';
+import { ReportClient } from '../../api-manager';
 import { loggerService } from '../../utilities';
 import { SendDCMArgs, SendDCMResult } from '../../models-manager/dicom-send.model';
 import { sendFileViaStorescu } from './send-file-via-storescu';

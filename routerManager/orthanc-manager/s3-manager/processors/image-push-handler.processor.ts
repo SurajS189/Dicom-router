@@ -7,7 +7,7 @@
 import path from 'path';
 import fsPromises from 'fs/promises';
 import { CONSTANT, loggerService } from '../../../utilities';
-import { S3Client, WorklistClient } from '../../../apiManager';
+import { S3Client, WorklistClient } from '../../../api-manager';
 import { StableSeriesData, UploadSeriesInfo } from '../../../models-manager';
 import { inspect } from 'util';
 import { deleteCompletedWorklists } from '../../mwl-manager/controllers/mwl.controller';

@@ -5,7 +5,7 @@
  */
 
 import { inspect } from 'util';
-import { ReportClient, WorklistClient } from '../../apiManager';
+import { ReportClient, WorklistClient } from '../../api-manager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { ReportIntervalRepository } from '../repository';
 import { reportProcessingQueue } from '../../reportsManager/queues/retrieve-reports.queue';

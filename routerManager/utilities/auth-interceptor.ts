@@ -5,7 +5,7 @@
  */
 
 import { AxiosInstance, InternalAxiosRequestConfig, AxiosError } from 'axios';
-import { AuthClient } from '../apiManager';
+import { AuthClient } from '../api-manager';
 
 /**
  * Attaches an authentication interceptor to the provided Axios instance.

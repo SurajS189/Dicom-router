@@ -9,7 +9,7 @@ import { exec, spawn } from 'child_process';
 import path from 'path';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { getDefaultOrthancStartCommandPath } from '../../configuration-manager/path-utils';
-import { OrthancClient } from '../../apiManager';
+import { OrthancClient } from '../../api-manager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { initOrthanc } from '../init-orthanc';
 import { inspect } from 'util';

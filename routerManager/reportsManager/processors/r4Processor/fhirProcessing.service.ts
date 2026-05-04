@@ -1,4 +1,4 @@
-import { ReportClient } from '../../../apiManager';
+import { ReportClient } from '../../../api-manager';
 import { sendDiagnosticReport } from '../../../hl7Manager/fhirManager/r4Processor/controller/diagnosticreport/send.diagnosticreport.controller';
 import { ConfigurationDestination, ConfigurationSource } from '../../../models-manager/configuration-service.model';
 import { ReportResponseItem } from '../../../models-manager/report-payload.modal';

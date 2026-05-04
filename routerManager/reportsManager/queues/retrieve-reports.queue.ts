@@ -3,7 +3,7 @@
  * @description To retrieve data from db queue and process reports.
  * @author Quest-Global
  */
-import { WorklistClient } from '../../apiManager';
+import { WorklistClient } from '../../api-manager';
 import { PersistentQueue } from '../../db-manager/utilities';
 import { ReportResponseItem } from '../../models-manager/report-payload.modal';
 import { WorklistUpdateModel } from '../../models-manager/worklist.model';

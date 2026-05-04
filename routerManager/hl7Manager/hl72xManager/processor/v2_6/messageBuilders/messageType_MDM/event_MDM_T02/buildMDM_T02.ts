@@ -7,7 +7,7 @@
 import { Message, randomString } from 'node-hl7-client';
 import { inspect } from 'util';
 import { DownloadUrlResponse, ReportResponseItem } from '../../../../../../../models-manager/report-payload.modal';
-import { ReportClient } from '../../../../../../../apiManager';
+import { ReportClient } from '../../../../../../../api-manager';
 import { convertAttachmentsToBase64 } from '../../../../../../../utilities/report-util';
 import { loggerService } from '../../../../../../../utilities';
 import { HL7MetaData } from '../../../../../../../models-manager';

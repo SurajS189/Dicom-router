@@ -6,7 +6,7 @@
 import { Message, randomString } from 'node-hl7-client';
 import { inspect } from 'util';
 import { ReportResponseItem } from '../../../../../../../models-manager/report-payload.modal';
-import { ReportClient } from '../../../../../../../apiManager';
+import { ReportClient } from '../../../../../../../api-manager';
 import { CONSTANT, loggerService } from '../../../../../../../utilities';
 import { HL7MetaData } from '../../../../../../../models-manager';
 
