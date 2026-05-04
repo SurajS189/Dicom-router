@@ -12,7 +12,7 @@ import { mapJsonToDicomJson } from '../utils/mapJsonToDicomJson.util';
 import * as fsp from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { CONSTANT, loggerService } from '../../../utilities';
-import { getDump2dcmPath } from '../../initOrthanc';
+import { getDump2dcmPath } from '../../init-orthanc';
 import { inspect } from 'util';
 import { worklistMapRepository } from '../../../dbManager/repository';
 import { WorklistQueueItem } from '../../../modelsManager/worklist.model';

@@ -11,7 +11,7 @@ import { ENVIRONMENT } from '../../configurationManager';
 import { getDefaultOrthancStartCommandPath } from '../../configurationManager/path-utils';
 import { OrthancClient } from '../../apiManager';
 import { CONSTANT, loggerService } from '../../utilities';
-import { initOrthanc } from '../initOrthanc';
+import { initOrthanc } from '../init-orthanc';
 import { inspect } from 'util';
 import { OrthancStableSeriesQueue } from '../S3Manager/workers/stable-series.queue';
 

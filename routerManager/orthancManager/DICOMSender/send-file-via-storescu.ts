@@ -8,7 +8,7 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { getDcmencapPath, getDicomDictPath, getStorescuPath } from '../initOrthanc';
+import { getDcmencapPath, getDicomDictPath, getStorescuPath } from '../init-orthanc';
 import { loggerService } from '../../utilities';
 
 export async function sendFileViaStorescu(content: Uint8Array | string, fileExtension: 'pdf' | 'txt', kArgs: string[], ip: string, port: number, aeTitle?: string): Promise<void> {
