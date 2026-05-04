@@ -1,5 +1,5 @@
 /**
- * @file handleORM_O01.ts
+ * @file handle-orm-o01.ts
  * @description Parses HL7 message object into a order data object and creates worklist in DB.
  * @author Quest-Global
  */
