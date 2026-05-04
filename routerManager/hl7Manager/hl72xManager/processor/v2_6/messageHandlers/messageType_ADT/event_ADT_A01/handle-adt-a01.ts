@@ -1,5 +1,5 @@
 /**
- * @file handleADT_A01.ts
+ * @file handle-adt-a01.ts
  * @description Parses HL7 message object into a visit data object and creates visit in DB.
  * @author Quest-Global
  */
