@@ -5,7 +5,7 @@
  */
 
 import express from 'express';
-import createServiceRequestRouter from './create.servicerequest.route';
+import createServiceRequestRouter from './create.service-request.route';
 
 const router = express.Router();
 export default router
