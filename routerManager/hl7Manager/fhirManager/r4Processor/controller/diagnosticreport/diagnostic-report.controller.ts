@@ -1,5 +1,5 @@
 /**
- * @file  diagnosticreport.controller.ts
+ * @file  diagnostic-report.controller.ts
  * @description The controller file for creating a diagnostic report.
  * @author Quest-Global
  */

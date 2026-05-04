@@ -1,5 +1,5 @@
 /**
- * @file  send.diagnosticreport.controller.ts
+ * @file  send.diagnostic-report.controller.ts
  * @description The controller file for sending a diagnostic report.
  * @author Quest-Global
  */

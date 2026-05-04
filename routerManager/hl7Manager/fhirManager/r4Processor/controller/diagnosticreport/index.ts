@@ -4,4 +4,4 @@
  * @author Quest-Global
  */
 
-export * as diagnosticReportController from './diagnosticreport.controller';
+export * as diagnosticReportController from './diagnostic-report.controller';
