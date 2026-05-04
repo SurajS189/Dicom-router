@@ -9,7 +9,7 @@ import { TrasherModel } from '../../models-manager';
 import { generateDbTrasherJobs } from './dbJobs/table-trasher';
 import { LogsTrasherJob } from './fileJobs/log-trasher';
 import { OldWorklistFilesTrasherJob } from './fileJobs/worklist-trasher';
-import { OrthancStudyTrasherJob } from './orthancJobs/studies-trasher';
+import { OrthancStudyTrasherJob } from './orthanc-jobs/studies-trasher';
 import { trasherQueue } from './trasher-queue';
 import cron from 'node-cron';
 
