@@ -1,5 +1,5 @@
 /**
- * @file handleQRY_R02.ts
+ * @file handle-qry-r02.ts
  * @description Parses HL7 message object into a patient data.
  * @author Quest-Global
  */

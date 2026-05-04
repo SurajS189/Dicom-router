@@ -10,7 +10,7 @@ import { handleADT_A04 } from './messageHandlers/messageType_ADT/event_ADT_A04/h
 import { CONSTANT, loggerService } from '../../../../utilities';
 import { createRSPK11Response } from './response-handlers/response-rsp/event-rsp-k11/create-rsp-k11';
 import { handleQBP_Q11 } from './messageHandlers/messageType_QBP/event_QBP_Q11/handleQBP_Q11';
-import { handleQRY_R02 } from './messageHandlers/messageType_QRY/event_QRY_R02/handleQRY_R02';
+import { handleQRY_R02 } from './messageHandlers/messageType_QRY/event_QRY_R02/handle-qry-r02';
 import { createORFR04Response } from './response-handlers/response-orf/event-orf-r04/create-orf-r04';
 import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01';
 import { handleORM_O01 } from './messageHandlers/messageType_ORM/event_ORM_O01/handleORM_O01';
