@@ -6,9 +6,9 @@
 
 import express from 'express';
 import orthancImageHandlerRoutes from './ImageHandler/routes/index';
-import orthancMWLManagerRoutes from './MWLManager/routes/index';
+import orthancMWLManagerRoutes from './mwl-manager/routes/index';
 import './orthanc-starter-stop/starter-stoper';
-import './MWLManager/workers/retrieve-worklist-data.worker';
+import './mwl-manager/workers/retrieve-worklist-data.worker';
 import '../reportsManager/workers/retrieve-reports.worker';
 import { ENVIRONMENT } from '../configurationManager';
 import { CONSTANT, loggerService } from '../utilities';

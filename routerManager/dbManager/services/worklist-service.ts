@@ -9,7 +9,7 @@ import { PatientVisitModel, ServiceRequestModel } from '../../modelsManager';
 import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
 import { ENVIRONMENT } from '../../configurationManager';
-import { WorklistDataQueue } from '../../orthancManager/MWLManager/queues/worklist-data.queue';
+import { WorklistDataQueue } from '../../orthancManager/mwl-manager/queues/worklist-data.queue';
 import { WorklistCancelModel, WorklistQueueItem } from '../../modelsManager/worklist.model';
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {

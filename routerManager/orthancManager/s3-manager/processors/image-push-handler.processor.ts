@@ -10,7 +10,7 @@ import { CONSTANT, loggerService } from '../../../utilities';
 import { S3Client, WorklistClient } from '../../../apiManager';
 import { StableSeriesData, UploadSeriesInfo } from '../../../modelsManager';
 import { inspect } from 'util';
-import { deleteCompletedWorklists } from '../../MWLManager/controllers/mwl.controller';
+import { deleteCompletedWorklists } from '../../mwl-manager/controllers/mwl.controller';
 import { WorklistUpdateModel } from '../../../modelsManager/worklist.model';
 
 /**
