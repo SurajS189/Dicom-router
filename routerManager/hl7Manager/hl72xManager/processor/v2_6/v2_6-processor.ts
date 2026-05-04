@@ -1,5 +1,5 @@
 /**
- * @file v2_6_processor.ts
+ * @file v2_6-processor.ts
  * @description HL7 message processor for v2.6
  * @author Quest
  */
