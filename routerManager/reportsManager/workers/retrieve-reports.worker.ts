@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../../configurationManager';
-import { ReportService } from '../../dbManager/services';
+import { ReportService } from '../../db-manager/services';
 import { loggerService } from '../../utilities';
 import { inspect } from 'util';
 

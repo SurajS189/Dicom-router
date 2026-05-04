@@ -8,7 +8,7 @@ import { Patient } from 'fhir/r4';
 import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhirToModel.patient.util';
 import { validatePatientResource } from '../../utils/validator/patient/patient.validator';
 import { CONSTANT, loggerService } from '../../../../../utilities';
-import { PatientService } from '../../../../../dbManager/services';
+import { PatientService } from '../../../../../db-manager/services';
 import { inspect } from 'util';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';

@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
-import { tableCleanup } from '../../../dbManager/utilities';
+import { tableCleanup } from '../../../db-manager/utilities';
 import { TrasherModel } from '../../../models-manager';
 import { DB_TABLE_RETENTION } from './table-trasher-config';
 

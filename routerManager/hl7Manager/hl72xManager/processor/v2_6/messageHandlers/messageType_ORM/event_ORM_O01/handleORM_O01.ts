@@ -6,7 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import { parseORM_O01 } from './parseORM_O01';
-import { WorklistService } from '../../../../../../../dbManager/services';
+import { WorklistService } from '../../../../../../../db-manager/services';
 
 /**
  * Parses HL7 message object and creates worklist in DB.

@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 import { WorklistClient } from '../../apiManager';
-import { PersistentQueue } from '../../dbManager/utilities';
+import { PersistentQueue } from '../../db-manager/utilities';
 import { ReportResponseItem } from '../../models-manager/report-payload.modal';
 import { WorklistUpdateModel } from '../../models-manager/worklist.model';
 import { CONSTANT, loggerService } from '../../utilities';

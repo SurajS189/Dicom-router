@@ -6,7 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import { parseADT_A11 } from './parseADT_A11';
-import { VisitService } from '../../../../../../../dbManager/services';
+import { VisitService } from '../../../../../../../db-manager/services';
 
 /**
  * Parses HL7 message object and cancels a visit in DB.

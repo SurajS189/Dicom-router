@@ -6,7 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import { parseADT_A04 } from './parseADT_A04';
-import { PatientService } from '../../../../../../../dbManager/services';
+import { PatientService } from '../../../../../../../db-manager/services';
 
 /**
  * Parses HL7 message object into a patient data object and creates patient in DB.

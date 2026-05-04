@@ -5,13 +5,13 @@
  */
 
 import { OrthancPayload, ServiceRequestModel } from '../../../models-manager';
-import { PersistentQueue } from '../../../dbManager/utilities';
+import { PersistentQueue } from '../../../db-manager/utilities';
 import { CONSTANT, loggerService, parseDate } from '../../../utilities';
 import { imagePushHandler } from '../processors/image-push-handler.processor';
 import { inspect } from 'util';
-import { WorklistService } from '../../../dbManager/services';
+import { WorklistService } from '../../../db-manager/services';
 import { normalizePatientAge } from '../../../utilities/normalize-age';
-import { worklistMapRepository } from '../../../dbManager/repository';
+import { worklistMapRepository } from '../../../db-manager/repository';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel

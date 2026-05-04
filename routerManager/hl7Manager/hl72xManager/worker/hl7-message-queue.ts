@@ -6,7 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import { CONSTANT, loggerService } from '../../../utilities';
-import { PersistentQueue } from '../../../dbManager/utilities';
+import { PersistentQueue } from '../../../db-manager/utilities';
 import { getProcessorByVersion } from '../utils/getProcessorByVersion';
 import { ENVIRONMENT } from '../../../configurationManager';
 

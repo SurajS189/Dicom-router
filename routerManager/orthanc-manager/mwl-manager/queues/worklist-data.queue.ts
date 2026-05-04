@@ -5,7 +5,7 @@
  */
 
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
-import { PersistentQueue } from '../../../dbManager/utilities';
+import { PersistentQueue } from '../../../db-manager/utilities';
 import { loggerService } from '../../../utilities';
 import { inspect } from 'util';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';

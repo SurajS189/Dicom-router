@@ -6,7 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import { parseADT_A01 } from './parseADT_A01';
-import { VisitService } from '../../../../../../../dbManager/services';
+import { VisitService } from '../../../../../../../db-manager/services';
 
 /**
  * Inserts a new patient visit record into the database.

@@ -5,7 +5,7 @@
  */
 
 import { CONSTANT, loggerService } from '../../../../../utilities';
-import { WorklistService } from '../../../../../dbManager/services';
+import { WorklistService } from '../../../../../db-manager/services';
 import { Bundle } from 'fhir/r4';
 import { validateBundleRequestResource } from '../../utils/validator/bundle/bundle.validator';
 import { fhirToModelBundleCreation } from '../../utils/mapper/bundle/fhirToModel.bundle.util';

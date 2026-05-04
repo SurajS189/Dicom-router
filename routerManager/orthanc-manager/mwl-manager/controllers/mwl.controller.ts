@@ -14,7 +14,7 @@ import { constants } from 'node:fs';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { getDump2dcmPath } from '../../init-orthanc';
 import { inspect } from 'util';
-import { worklistMapRepository } from '../../../dbManager/repository';
+import { worklistMapRepository } from '../../../db-manager/repository';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;

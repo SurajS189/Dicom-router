@@ -5,7 +5,7 @@
  */
 
 import { ENVIRONMENT } from '../../../configurationManager';
-import worklistService from '../../../dbManager/services/worklist-service';
+import worklistService from '../../../db-manager/services/worklist-service';
 import { inspect } from 'util';
 import { loggerService } from '../../../utilities';
 import path from 'path';

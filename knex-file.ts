@@ -6,7 +6,7 @@
  */
 
 import path from 'path';
-import { getDataDir } from './routerManager/dbManager/utilities/path';
+import { getDataDir } from './routerManager/db-manager/utilities/path';
 import { CONSTANT } from './routerManager/utilities';
 
 const DB_DIR = getDataDir(CONSTANT.LOCAL_DB.DEFAULT_DIR_NAME);
