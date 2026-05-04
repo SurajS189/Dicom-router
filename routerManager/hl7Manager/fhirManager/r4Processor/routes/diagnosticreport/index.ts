@@ -5,7 +5,7 @@
  */
 
 import express from 'express';
-import diagnosticReportRouter from './diagnosticreport.route';
+import diagnosticReportRouter from './diagnostic-report.route';
 
 const router = express.Router();
 export default router

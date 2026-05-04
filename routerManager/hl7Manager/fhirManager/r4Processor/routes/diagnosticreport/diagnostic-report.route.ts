@@ -1,5 +1,5 @@
 /**
- * @file  diagnosticreport.route.ts
+ * @file  diagnostic-report.route.ts
  * @description The router for the diagnostic report
  * @author Quest-Global
  */
