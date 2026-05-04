@@ -1,5 +1,5 @@
 /**
- * @file  [imagePushHandler.processor.ts]
+ * @file  [image-push-handler.processor.ts]
  * @description Orthanc service to upload zip to external server.
  * @author Quest-Global
  */

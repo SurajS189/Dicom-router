@@ -7,7 +7,7 @@
 import { OrthancPayload, ServiceRequestModel } from '../../../modelsManager';
 import { PersistentQueue } from '../../../dbManager/utilities';
 import { CONSTANT, loggerService, parseDate } from '../../../utilities';
-import { imagePushHandler } from '../processors/imagePushHandler.processor';
+import { imagePushHandler } from '../processors/image-push-handler.processor';
 import { inspect } from 'util';
 import { WorklistService } from '../../../dbManager/services';
 import { normalizePatientAge } from '../../../utilities/normalize-age';
