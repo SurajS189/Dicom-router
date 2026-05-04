@@ -1,5 +1,5 @@
 /**
- * @file  fhirToModel.serviceRequest.util.ts
+ * @file  fhir-to-model.service-request.util.ts
  * @description To parse the FHIR Json to model.
  * @author Quest-Global
  */
