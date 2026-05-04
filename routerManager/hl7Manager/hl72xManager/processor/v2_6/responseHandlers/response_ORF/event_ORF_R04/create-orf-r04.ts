@@ -1,5 +1,5 @@
 /**
- * @file createORF_RO4.ts
+ * @file create-orf-r04.ts
  * @description Create HL7 response message from received data.
  * @author Quest-Global
  */
