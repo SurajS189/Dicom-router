@@ -7,7 +7,7 @@
 import { Encounter } from 'fhir/r4';
 import { CONSTANT, loggerService } from '../../../../../utilities';
 import { validateVisitResource } from '../../utils/validator/visit/visit.validator';
-import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhirToModel.visit.util';
+import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhir-to-model.visit.util';
 import { VisitService } from '../../../../../db-manager/services';
 import { inspect } from 'util';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
