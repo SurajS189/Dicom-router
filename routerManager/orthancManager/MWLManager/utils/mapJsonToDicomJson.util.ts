@@ -7,7 +7,7 @@
 import { ENVIRONMENT } from '../../../configurationManager';
 import { WorklistQueueItem } from '../../../modelsManager/worklist.model';
 import { formatAge, formatDateToDA, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
-import { generateDicomUid } from '../../utils/generateDicomUid.util';
+import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
 
 /**
  * Maps raw JSON data into a DICOM JSON dataset, following appropriate VRs (Value Representations)

@@ -5,7 +5,7 @@
  */
 
 import { attachmentsAsBinary } from '../../utilities/report-util';
-import { generateDicomUid } from '../utils/generateDicomUid.util';
+import { generateDicomUid } from '../utils/generate-dicom-uid.util';
 import { ReportClient } from '../../apiManager';
 import { loggerService } from '../../utilities';
 import { SendDCMArgs, SendDCMResult } from '../../modelsManager/dicom-send.model';
