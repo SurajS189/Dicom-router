@@ -1,5 +1,5 @@
 /**
- * @file handleADT_A11.ts
+ * @file handle-adt-a11.ts
  * @description Parses HL7 message object and cancels an existing visit in DB.
  * @author Quest-Global
  */

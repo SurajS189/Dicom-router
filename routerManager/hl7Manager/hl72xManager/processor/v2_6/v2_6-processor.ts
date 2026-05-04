@@ -15,7 +15,7 @@ import { createORFR04Response } from './response-handlers/response-orf/event-orf
 import { handleADT_A01 } from './messageHandlers/messageType_ADT/event_ADT_A01/handleADT_A01';
 import { handleORM_O01 } from './messageHandlers/message-type-orm/event-orm-o01/handle-orm-o01';
 import { inspect } from 'util';
-import { handleADT_A11 } from './messageHandlers/messageType_ADT/event_ADT_A11/handleADT_A11';
+import { handleADT_A11 } from './messageHandlers/messageType_ADT/event_ADT_A11/handle-adt-a11';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const { V2_6 } = CONSTANT.HL7;
