@@ -6,16 +6,16 @@
 
 import { Message } from 'node-hl7-client';
 import BaseHL7Processor from '../base-processor';
-import { handleADT_A04 } from './messageHandlers/message-type-adt/event-adt-a04/handle-adt-a04';
+import { handleADT_A04 } from './message-handlers/message-type-adt/event-adt-a04/handle-adt-a04';
 import { CONSTANT, loggerService } from '../../../../utilities';
 import { createRSPK11Response } from './response-handlers/response-rsp/event-rsp-k11/create-rsp-k11';
-import { handleQBP_Q11 } from './messageHandlers/message-type-qbp/event-qbp-q11/handle-qbp-q11';
-import { handleQRY_R02 } from './messageHandlers/message-type-qry/event-qry-r02/handle-qry-r02';
+import { handleQBP_Q11 } from './message-handlers/message-type-qbp/event-qbp-q11/handle-qbp-q11';
+import { handleQRY_R02 } from './message-handlers/message-type-qry/event-qry-r02/handle-qry-r02';
 import { createORFR04Response } from './response-handlers/response-orf/event-orf-r04/create-orf-r04';
-import { handleADT_A01 } from './messageHandlers/message-type-adt/event-adt-a01/handle-adt-a01';
-import { handleORM_O01 } from './messageHandlers/message-type-orm/event-orm-o01/handle-orm-o01';
+import { handleADT_A01 } from './message-handlers/message-type-adt/event-adt-a01/handle-adt-a01';
+import { handleORM_O01 } from './message-handlers/message-type-orm/event-orm-o01/handle-orm-o01';
 import { inspect } from 'util';
-import { handleADT_A11 } from './messageHandlers/message-type-adt/event-adt-a11/handle-adt-a11';
+import { handleADT_A11 } from './message-handlers/message-type-adt/event-adt-a11/handle-adt-a11';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 const { V2_6 } = CONSTANT.HL7;
