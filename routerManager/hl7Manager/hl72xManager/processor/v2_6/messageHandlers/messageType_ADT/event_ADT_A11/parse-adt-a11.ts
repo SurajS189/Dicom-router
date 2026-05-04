@@ -1,5 +1,5 @@
 /**
- * @file parseADT_A11.ts
+ * @file parse-adt-a11.ts
  * @description Parses HL7 ADT^A11 message and extracts visit ID.
  * @author Quest-Global
  */
