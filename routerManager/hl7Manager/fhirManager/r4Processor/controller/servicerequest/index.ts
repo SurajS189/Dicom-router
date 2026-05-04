@@ -4,4 +4,4 @@
  * @author Quest-Global
  */
 
-export * as createServiceRequestController from './create.servicerequest.controller';
+export * as createServiceRequestController from './create.service-request.controller';
