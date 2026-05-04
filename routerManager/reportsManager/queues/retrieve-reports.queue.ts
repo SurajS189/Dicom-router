@@ -9,7 +9,7 @@ import { ReportResponseItem } from '../../models-manager/report-payload.modal';
 import { WorklistUpdateModel } from '../../models-manager/worklist.model';
 import { CONSTANT, loggerService } from '../../utilities';
 import { findSourceAndDestinationsById } from '../../utilities/find-source-destination';
-import { processDCMReport } from '../processors/dcmProcessor/dcmProcessing.service';
+import { processDCMReport } from '../processors/dcmProcessor/dcm-processing.service';
 import { processHL7Report } from '../processors/hl7Processor/hl7-processing.service';
 import { processFHIRReport } from '../processors/r4Processor/fhir-processing.service';
 import { getAllExpectedTargets, isFullyDelivered } from '../utils/report-send-checker.util';
