@@ -1,5 +1,5 @@
 /**
- * @file  [dicomJson.type.ts]
+ * @file  [dicom-json.type.ts]
  * @description The type for the dicomJson [Structure is defined at https://dicom.nema.org/medical/dicom/current/output/chtml/part18/sect_F.2.2.html]
  * @author Quest-Global
  */

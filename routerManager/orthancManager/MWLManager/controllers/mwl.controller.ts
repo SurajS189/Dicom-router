@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { DicomJsonDataset, DicomPersonName, DicomSequenceItem, VR } from '../types/dicomJson.type';
+import { DicomJsonDataset, DicomPersonName, DicomSequenceItem, VR } from '../types/dicom-json.type';
 import path from 'path';
 import { execSaveFile } from '../utils/exec-save-file.util';
 import { ENVIRONMENT } from '../../../configurationManager';
