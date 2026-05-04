@@ -9,7 +9,7 @@ import { loggerService } from '../../../../../../../utilities';
 import { inspect } from 'util';
 import { Message } from 'node-hl7-client';
 import { HL7MetaData } from '../../../../../../../models-manager';
-import { buildORU_R01 } from './buildORU_R01';
+import { buildORU_R01 } from './build-oru-r01';
 
 
 export async function handleORU_R01(

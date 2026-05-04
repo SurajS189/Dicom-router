@@ -1,5 +1,5 @@
 /**
- * @file buildORU_R01.ts
+ * @file build-oru-r01.ts
  * @description Build HL7 ORU^R01 message
  */
 
