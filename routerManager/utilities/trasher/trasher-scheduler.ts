@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 import { TrasherModel } from '../../models-manager';
 import { generateDbTrasherJobs } from './dbJobs/table-trasher';
 import { LogsTrasherJob } from './fileJobs/log-trasher';

@@ -6,7 +6,7 @@
 
 import axios from 'axios';
 import https from 'https';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { inspect } from 'util';
 

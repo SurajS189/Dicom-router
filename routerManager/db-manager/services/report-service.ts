@@ -9,7 +9,7 @@ import { ReportClient, WorklistClient } from '../../apiManager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { ReportIntervalRepository } from '../repository';
 import { reportProcessingQueue } from '../../reportsManager/queues/retrieve-reports.queue';
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 import { ReportsResponsePayload } from '../../models-manager/report-payload.modal';
 import { WorklistUpdateModel } from '../../models-manager/worklist.model';
 

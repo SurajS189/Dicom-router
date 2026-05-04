@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../../configurationManager';
+import { ENVIRONMENT } from '../../../configuration-manager';
 import { TrasherModel } from '../../../models-manager';
 import loggerService from '../../logger';
 

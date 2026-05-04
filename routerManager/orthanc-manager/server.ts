@@ -10,7 +10,7 @@ import orthancMWLManagerRoutes from './mwl-manager/routes/index';
 import './orthanc-starter-stop/starter-stoper';
 import './mwl-manager/workers/retrieve-worklist-data.worker';
 import '../reportsManager/workers/retrieve-reports.worker';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { CONSTANT, loggerService } from '../utilities';
 
 const app = express();

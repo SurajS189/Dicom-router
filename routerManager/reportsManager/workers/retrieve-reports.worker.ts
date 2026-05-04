@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 import { ReportService } from '../../db-manager/services';
 import { loggerService } from '../../utilities';
 import { inspect } from 'util';

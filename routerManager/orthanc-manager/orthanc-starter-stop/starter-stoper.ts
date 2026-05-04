@@ -7,8 +7,8 @@
 import axios from 'axios';
 import { exec, spawn } from 'child_process';
 import path from 'path';
-import { ENVIRONMENT } from '../../configurationManager';
-import { getDefaultOrthancStartCommandPath } from '../../configurationManager/path-utils';
+import { ENVIRONMENT } from '../../configuration-manager';
+import { getDefaultOrthancStartCommandPath } from '../../configuration-manager/path-utils';
 import { OrthancClient } from '../../apiManager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { initOrthanc } from '../init-orthanc';

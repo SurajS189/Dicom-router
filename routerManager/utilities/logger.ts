@@ -8,7 +8,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { CONSTANT } from '.';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import * as fsp from 'node:fs/promises';
 
 const STARTUP_TIMESTAMP = new Date()

@@ -8,7 +8,7 @@ import { WorklistClient } from '../../apiManager';
 import { PatientVisitModel, ServiceRequestModel } from '../../models-manager';
 import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 import { WorklistDataQueue } from '../../orthanc-manager/mwl-manager/queues/worklist-data.queue';
 import { WorklistCancelModel, WorklistQueueItem } from '../../models-manager/worklist.model';
 class WorklistService {

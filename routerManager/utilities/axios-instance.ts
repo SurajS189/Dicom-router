@@ -6,7 +6,7 @@
 
 import axios, { AxiosInstance } from 'axios';
 import { attachAuthInterceptor } from './auth-interceptor';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { ProxyAgent } from 'proxy-agent';
 import CONSTANT from './constant';
 

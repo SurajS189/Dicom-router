@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../../configurationManager';
+import { ENVIRONMENT } from '../../../configuration-manager';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { formatAge, formatDateToDA, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
 import { generateDicomUid } from '../../utils/generate-dicom-uid.util';

@@ -6,7 +6,7 @@
 
 import axios from 'axios';
 import { CONSTANT, loggerService } from '../utilities';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { inspect } from 'util';
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL ?? CONSTANT.ORTHANC.STATUS_URL;

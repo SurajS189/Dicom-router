@@ -7,7 +7,7 @@
 import { Server, InboundRequest } from 'node-hl7-server';
 import { getProcessorByVersion } from './utils/getProcessorByVersion';
 import { CONSTANT, loggerService } from '../../utilities';
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 import { inspect } from 'util';
 import HL7MessageQueue from './worker/hl7-message-queue';
 

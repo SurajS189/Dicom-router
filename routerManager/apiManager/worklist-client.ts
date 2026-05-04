@@ -5,7 +5,7 @@
  */
 
 import { inspect } from 'util';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { ServiceRequestModel, WorklistModel } from '../models-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { WorklistUpdateModel } from '../models-manager/worklist.model';

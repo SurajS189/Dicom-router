@@ -5,7 +5,7 @@
  */
 
 import PQueue from 'p-queue';
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 import { CONSTANT, loggerService, safeStringify } from '../../utilities';
 import crypto from 'crypto';
 import { PersistentQueueItem } from '../../models-manager';

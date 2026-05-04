@@ -5,7 +5,7 @@
  */
 
 import { inspect } from 'util';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { DiagnosticReport } from 'fhir/r4';
 import { axiosInstanceWithoutAuth } from '../utilities/axios-instance';

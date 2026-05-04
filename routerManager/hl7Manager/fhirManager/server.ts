@@ -6,7 +6,7 @@
 
 import express from 'express';
 import commonFhirRoutes from './routes/common.route';
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { inspect } from 'util';
 

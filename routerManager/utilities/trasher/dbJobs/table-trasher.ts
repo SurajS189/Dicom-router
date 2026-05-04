@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../../configurationManager';
+import { ENVIRONMENT } from '../../../configuration-manager';
 import { tableCleanup } from '../../../db-manager/utilities';
 import { TrasherModel } from '../../../models-manager';
 import { DB_TABLE_RETENTION } from './table-trasher-config';

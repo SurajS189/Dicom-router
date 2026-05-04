@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { PatientModel, PatientVisitModel } from '../models-manager';
 import { inspect } from 'util';

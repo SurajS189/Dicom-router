@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { ConfigurationDestination, ConfigurationSource } from '../models-manager/configuration-service.model';
 
 export function findSourceAndDestinations(value: string): { source: ConfigurationSource; destinations: ConfigurationDestination[] } | null {

@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../../configurationManager';
+import { ENVIRONMENT } from '../../../configuration-manager';
 import { HL7DirectSendPayload } from '../../../models-manager';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { Client, Message } from 'node-hl7-client';

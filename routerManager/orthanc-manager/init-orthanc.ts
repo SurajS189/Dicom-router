@@ -2,7 +2,7 @@ import path from 'path';
 import os from 'os';
 import { promises as fs } from 'fs';
 import { CONSTANT, loggerService } from '../utilities';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { updateOrthancJson } from './utils/update-orthanc-json.util';
 
 const { copyFile, chmod, mkdir, stat } = fs;

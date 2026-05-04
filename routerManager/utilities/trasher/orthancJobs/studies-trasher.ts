@@ -6,7 +6,7 @@
 
 import { CONSTANT, loggerService, parseDate } from '../..';
 import { OrthancClient } from '../../../apiManager';
-import { ENVIRONMENT } from '../../../configurationManager';
+import { ENVIRONMENT } from '../../../configuration-manager';
 import { TrasherModel } from '../../../models-manager';
 
 export const OrthancStudyTrasherJob: TrasherModel = {

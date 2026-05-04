@@ -5,7 +5,7 @@
  */
 
 import { CONSTANT } from '../..';
-import { ENVIRONMENT } from '../../../configurationManager';
+import { ENVIRONMENT } from '../../../configuration-manager';
 
 export const DB_TABLE_RETENTION = [
     {

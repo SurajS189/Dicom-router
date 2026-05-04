@@ -7,7 +7,7 @@
 import { DicomJsonDataset, DicomPersonName, DicomSequenceItem, VR } from '../types/dicom-json.type';
 import path from 'path';
 import { execSaveFile } from '../utils/exec-save-file.util';
-import { ENVIRONMENT } from '../../../configurationManager';
+import { ENVIRONMENT } from '../../../configuration-manager';
 import { mapJsonToDicomJson } from '../utils/map-json-to-dicom-json.util';
 import * as fsp from 'node:fs/promises';
 import { constants } from 'node:fs';

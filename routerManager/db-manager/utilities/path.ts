@@ -7,7 +7,7 @@
 import os from 'os';
 import path from 'path';
 import { CONSTANT } from '../../utilities';
-import { ENVIRONMENT } from '../../configurationManager';
+import { ENVIRONMENT } from '../../configuration-manager';
 
 const LOCAL_DB_PATH = ENVIRONMENT.LOCAL_DB_PATH?.trim();
 

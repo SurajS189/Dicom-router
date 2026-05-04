@@ -5,7 +5,7 @@
  */
 
 import axios from 'axios';
-import { ENVIRONMENT } from '../configurationManager';
+import { ENVIRONMENT } from '../configuration-manager';
 import { CONSTANT, loggerService, withRetry } from '../utilities';
 import { AuthResponse } from '../models-manager';
 import { inspect } from 'util';
