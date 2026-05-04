@@ -5,7 +5,7 @@
  */
 
 import express, { Request, Response } from 'express';
-import stableSeriesRoute from './stableSeries.route';
+import stableSeriesRoute from './stable-series.route';
 import { loggerService } from '../../../utilities';
 const indexRouter = express.Router();
 

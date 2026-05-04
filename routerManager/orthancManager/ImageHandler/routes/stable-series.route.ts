@@ -1,5 +1,5 @@
 /**
- * @file  [stableseries.route.ts]
+ * @file  [stable-series.route.ts]
  * @description The router for getting stable series
  * @author Quest-Global
  */
