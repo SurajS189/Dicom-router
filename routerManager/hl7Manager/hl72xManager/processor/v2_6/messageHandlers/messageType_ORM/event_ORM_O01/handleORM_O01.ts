@@ -5,7 +5,7 @@
  */
 
 import { Message } from 'node-hl7-client';
-import { parseORM_O01 } from './parseORM_O01';
+import { parseORM_O01 } from './parse-orm-o01';
 import { WorklistService } from '../../../../../../../db-manager/services';
 
 /**

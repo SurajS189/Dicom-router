@@ -1,5 +1,5 @@
 /**
- * @file parseORM_O01.ts
+ * @file parse-orm-o01.ts
  * @description Parses HL7 ORM^O01 message and extracts order data object.
  * @author Quest-Global
  */
