@@ -1,5 +1,5 @@
 /**
- * @file parseQBP_Q11.ts
+ * @file parse-qbp-q11.ts
  * @description Parses HL7 QBP^Q11 message and extracts patient data.
  * @author Quest-Global
  */

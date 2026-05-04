@@ -5,7 +5,7 @@
  */
 
 import { Message } from 'node-hl7-client';
-import { parseQBP_Q11 } from './parseQBP_Q11';
+import { parseQBP_Q11 } from './parse-qbp-q11';
 
 /**
  * Parses QBP^Q11 message object  into a patient data.
