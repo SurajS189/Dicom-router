@@ -1,5 +1,5 @@
 /**
- * @file handleADT_A04.ts
+ * @file handle-adt-a04.ts
  * @description Parses HL7 message object into a patient data object and creates patient in DB.
  * @author Quest-Global
  */

@@ -6,7 +6,7 @@
 
 import { Message } from 'node-hl7-client';
 import BaseHL7Processor from '../base-processor';
-import { handleADT_A04 } from './messageHandlers/messageType_ADT/event_ADT_A04/handleADT_A04';
+import { handleADT_A04 } from './messageHandlers/messageType_ADT/event_ADT_A04/handle-adt-a04';
 import { CONSTANT, loggerService } from '../../../../utilities';
 import { createRSPK11Response } from './response-handlers/response-rsp/event-rsp-k11/create-rsp-k11';
 import { handleQBP_Q11 } from './messageHandlers/message-type-qbp/event-qbp-q11/handle-qbp-q11';
