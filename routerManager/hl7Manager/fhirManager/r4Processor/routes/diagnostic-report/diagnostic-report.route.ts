@@ -5,7 +5,7 @@
  */
 
 import express from 'express';
-import { diagnosticReportController } from '../../controller/diagnosticreport';
+import { diagnosticReportController } from '../../controller/diagnostic-report';
 
 const diagnosticReportRouter = express.Router();
 /**
