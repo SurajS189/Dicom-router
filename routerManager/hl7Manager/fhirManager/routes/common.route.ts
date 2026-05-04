@@ -6,7 +6,7 @@
 
 import express from 'express';
 import patientR4Router from '../r4Processor/routes/patient/index';
-import diagnosticReportRouter from '../r4Processor/routes/diagnosticreport/index';
+import diagnosticReportRouter from '../r4Processor/routes/diagnostic-report/index';
 import visitRouter from '../r4Processor/routes/visit/index';
 import serviceRequestRouter from '../r4Processor/routes/service-request/index';
 import bundleRouter from '../r4Processor/routes/bundle/index';
