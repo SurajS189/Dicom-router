@@ -8,7 +8,7 @@ import { DownloadUrlResponse, ReportResponseItem } from '../../../../../models-m
 import { loggerService } from '../../../../../utilities';
 import { inspect } from 'util';
 import { convertAttachmentsToBase64 } from '../../../../../utilities/report-util';
-import { buildDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
+import { buildDiagnosticReport } from '../../utils/mapper/diagnosticreport/model-to-fhir.diagnostic-report.util';
 import { validateDiagnosticReportResource } from '../../utils/validator/diagnostic-report/diagnostic-report.validator';
 import { ReportClient } from '../../../../../api-manager';
 import { DiagnosticReport } from 'fhir/r4';

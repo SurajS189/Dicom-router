@@ -7,7 +7,7 @@
 import { inspect } from 'util';
 import { DiagnosticReportModel } from '../../../../../models-manager';
 import { CONSTANT, loggerService } from '../../../../../utilities';
-import { modelToFhirGetDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
+import { modelToFhirGetDiagnosticReport } from '../../utils/mapper/diagnosticreport/model-to-fhir.diagnostic-report.util';
 
 const { STATUS_CODE } = CONSTANT;
 

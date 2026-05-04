@@ -1,5 +1,5 @@
 /**
- * @file  modelToFhir.diagnosticreport.util.ts
+ * @file  model-to-fhir.diagnostic-report.util.ts
  * @description To parse the FHIR Json for report to model.
  * @author Quest-Global
  */
