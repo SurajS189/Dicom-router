@@ -4,7 +4,7 @@
  */
 
 import { CONSTANT, loggerService } from '../../../utilities';
-import BaseHL7Processor from '../processor/base_processor';
+import BaseHL7Processor from '../processor/base-processor';
 import { V2_6_Processor } from '../processor/v2_6/v2_6_processor';
 
 /**

@@ -1,5 +1,5 @@
 /**
- * @file base_processor.ts
+ * @file base-processor.ts
  * @description HL7 message base processor
  * @author Quest-Global
  */
