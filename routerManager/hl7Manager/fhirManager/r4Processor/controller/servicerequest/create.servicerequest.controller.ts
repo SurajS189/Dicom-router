@@ -6,7 +6,7 @@
 
 import { ServiceRequest } from 'fhir/r4';
 import { CONSTANT, loggerService } from '../../../../../utilities';
-import { validateServiceRequestResource } from '../../utils/validator/serviceRequest/service-request.validator';
+import { validateServiceRequestResource } from '../../utils/validator/service-request/service-request.validator';
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
 import { WorklistService } from '../../../../../db-manager/services';
 import { inspect } from 'util';
