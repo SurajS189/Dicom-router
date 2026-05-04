@@ -6,7 +6,7 @@
 
 import { CONSTANT } from '../../../../../../utilities';
 import { makeAjv } from '../../ajv.setup';
-import fhirSchema from '../../../../fhirschemas/fhir-r4.schema.json';
+import fhirSchema from '../../../../fhir-schemas/fhir-r4.schema.json';
 
 const jsonValidator = makeAjv();
 jsonValidator.addSchema(fhirSchema as any, 'fhir.schema.json');
