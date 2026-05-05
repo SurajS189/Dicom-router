@@ -4,7 +4,7 @@
  * @author Quest-Global
  */
 
-import { generateMessageId } from './generateMessageId';
+import { generateMessageId } from './generate-message-id';
 import { getHl7DateElement } from './getHl7DateElement';
 import { getHl7Element } from './getHl7Element';
 import { getHl7Timestamp } from './getHl7Timestamp';
