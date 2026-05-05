@@ -5,12 +5,12 @@
  */
 
 import { startFHIRServer } from './routerManager/hl7Manager/fhir-manager/server';
-import { startHL7Server } from './routerManager/hl7Manager/hl72xManager/server';
+import { startHL7Server } from './routerManager/hl7Manager/hl7-2x-manager/server';
 import { startOrthancServer } from './routerManager/orthanc-manager/server';
 import { inspect } from 'util';
 import { loggerService } from './routerManager/utilities';
 import FHIRMessageQueue from './routerManager/hl7Manager/fhir-manager/worker/fhir-message-queue';
-import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
+import HL7MessageQueue from './routerManager/hl7Manager/hl7-2x-manager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './routerManager/orthanc-manager/s3-manager/workers/stable-series.queue';
 import { startTrasherSystem } from './routerManager/utilities/trasher';
 import { reportProcessingQueue } from './routerManager/reports-manager/queues/retrieve-reports.queue';
