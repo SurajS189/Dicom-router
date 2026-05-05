@@ -10,11 +10,11 @@ import * as fs from 'fs';
 import { spawn } from 'child_process';
 import cron from 'node-cron';
 
-import { loadConfigFile } from '../routerManager/configuration-manager/environment';
-import { CONSTANT } from '../routerManager/utilities';
-import { Logger } from '../routerManager/utilities/logger';
-import { EnvironmentConfig } from '../routerManager/models-manager';
-import { ENVIRONMENT } from '../routerManager/configuration-manager';
+import { loadConfigFile } from '../router-manager/configuration-manager/environment';
+import { CONSTANT } from '../router-manager/utilities';
+import { Logger } from '../router-manager/utilities/logger';
+import { EnvironmentConfig } from '../router-manager/models-manager';
+import { ENVIRONMENT } from '../router-manager/configuration-manager';
 
 const { HEALTH_ENDPOINT, HEALTH_CHECK_TIMEOUT_MS } = CONSTANT.ROUTER_HEALTH_CHECK;
 const logger = new Logger('logs-health-check', ENVIRONMENT.HEALTH_CHECK_MAXIMUM_LOG_FILES); // Keep last 5 log files
