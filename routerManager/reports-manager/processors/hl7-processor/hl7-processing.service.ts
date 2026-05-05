@@ -1,6 +1,6 @@
 import { ENVIRONMENT } from '../../../configuration-manager';
-import { handleORU_R01 } from '../../../hl7Manager/hl7-2x-manager/processor/v2_6/message-builders/message-type-oru/event-oru-r01/handle-oru-r01';
-import { sendHL7MessageDirectly } from '../../../hl7Manager/hl7-2x-manager/worker/hl7-message-sender';
+import { handleORU_R01 } from '../../../hl7-manager/hl7-2x-manager/processor/v2_6/message-builders/message-type-oru/event-oru-r01/handle-oru-r01';
+import { sendHL7MessageDirectly } from '../../../hl7-manager/hl7-2x-manager/worker/hl7-message-sender';
 import { HL7ProcessingResult, HL7Target } from '../../../models-manager';
 import { ConfigurationDestination, ConfigurationSource } from '../../../models-manager/configuration-service.model';
 import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
