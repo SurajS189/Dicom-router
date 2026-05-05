@@ -5,7 +5,7 @@
  * @author Quest-Global
  */
 
-import { getHl7Element } from './getHl7Element';
+import { getHl7Element } from './hl7-element';
 
 /**
  * To get the corresponding date element from HL7 message.
