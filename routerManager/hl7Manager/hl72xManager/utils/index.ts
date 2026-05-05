@@ -7,7 +7,7 @@
 import { generateMessageId } from './generate-message-id';
 import { getHl7DateElement } from './hl7-date-element';
 import { getHl7Element } from './hl7-element';
-import { getHl7Timestamp } from './getHl7Timestamp';
+import { getHl7Timestamp } from './hl7-timestamp';
 
 export {
     generateMessageId,
