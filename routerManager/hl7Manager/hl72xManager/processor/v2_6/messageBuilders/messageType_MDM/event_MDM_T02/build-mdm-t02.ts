@@ -1,5 +1,5 @@
 /**
- * @file buildMDM_T02.ts
+ * @file build-mdm-t02.ts
  * @description Build HL7 MDM^T02 message
  * @author Quest-Global
  */
