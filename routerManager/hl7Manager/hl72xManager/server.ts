@@ -5,7 +5,7 @@
  */
 
 import { Server, InboundRequest } from 'node-hl7-server';
-import { getProcessorByVersion } from './utils/getProcessorByVersion';
+import { getProcessorByVersion } from './utils/processor-by-version';
 import { CONSTANT, loggerService } from '../../utilities';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { inspect } from 'util';

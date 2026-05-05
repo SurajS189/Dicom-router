@@ -7,7 +7,7 @@
 import { Message } from 'node-hl7-client';
 import { CONSTANT, loggerService } from '../../../utilities';
 import { PersistentQueue } from '../../../db-manager/utilities';
-import { getProcessorByVersion } from '../utils/getProcessorByVersion';
+import { getProcessorByVersion } from '../utils/processor-by-version';
 import { ENVIRONMENT } from '../../../configuration-manager';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
