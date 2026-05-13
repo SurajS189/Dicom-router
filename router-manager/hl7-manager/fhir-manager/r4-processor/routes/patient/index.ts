@@ -6,7 +6,7 @@
 
 import express from 'express';
 import createPatientRouter from './create.patient.route';
-import getByIdPatientRouter from './getById.patient.route';
+import getByIdPatientRouter from './get-by-id.patient.route';
 
 const router = express.Router();
 export default router
