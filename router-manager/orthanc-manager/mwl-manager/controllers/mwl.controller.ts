@@ -186,8 +186,8 @@ export async function convertTxtToWL(inputFilePath: string, outputFolder: string
  */
 export async function convertJsonToDicomJson(jsonData: WorklistQueueItem, name: string): Promise<void> {
     const dicomJson = mapJsonToDicomJson(jsonData);
-    const resp = await convertAndSaveDicomToTxt(dicomJson, name);
-    return resp;
+    dicomJson ? await convertAndSaveDicomToTxt(dicomJson, name) : undefined;
+    return;
 }
 
 /**

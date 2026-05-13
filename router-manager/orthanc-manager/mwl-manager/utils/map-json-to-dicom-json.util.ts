@@ -6,6 +6,7 @@
 
 import { ENVIRONMENT } from '../../../configuration-manager';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
+import { loggerService } from '../../../utilities';
 import { formatAge, formatDateToDA, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
 import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
 
@@ -19,12 +20,22 @@ import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
  */
 export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
 
+    const accessionNumber = jsonData.ascension_number;
+    // Return null if accession number is invalid
+    if (
+        accessionNumber == null ||
+        String(accessionNumber).trim() === '' ||
+        String(accessionNumber).trim().toLowerCase() === 'null'
+    ) {
+        loggerService.warn(`[mapJsonToDicomJson]: Invalid accession number: ${accessionNumber}. Skipping worklist item with id: ${jsonData.id} ~ ${jsonData.patient_name}`);
+        return null;
+    }
     const formattedSex = formatPatientSex(jsonData.patient_sex);
 
     const dicomJson: any = {
         '00080005': { 'vr': 'CS', 'Value': ['ISO_IR 100'] },                                        // Character Set
         '00080020': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.study_date)] },                 // Study Date
-        '00080050': { 'vr': 'SH', 'Value': [`${jsonData.ascension_number}`] },                                         // Accession Number
+        '00080050': { 'vr': 'SH', 'Value': [`${accessionNumber}`] },                                         // Accession Number
         '00080060': { 'vr': 'CS', 'Value': [jsonData.modality] },                                   // Modality (top-level)
         '00081030': { 'vr': 'LO', 'Value': [jsonData.study_description] },                          // Study Description
         '00321060': { 'vr': 'LO', 'Value': [jsonData.study_description] },
