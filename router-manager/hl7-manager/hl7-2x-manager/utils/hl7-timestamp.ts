@@ -1,5 +1,5 @@
 /**
- * @file getHl7Timestamp.ts
+ * @file hl7-timestamp.ts
  * @description To generate HL7 timestamp.
  * @author Quest-Global
  */

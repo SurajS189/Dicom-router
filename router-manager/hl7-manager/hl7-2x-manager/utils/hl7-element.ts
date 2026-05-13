@@ -1,5 +1,5 @@
 /**
- * @file getHl7Element.ts
+ * @file hl7-element.ts
  * @description To get the corresponding element from HL7 message.
  * @author Quest-Global
  */

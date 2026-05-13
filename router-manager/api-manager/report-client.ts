@@ -1,5 +1,5 @@
 /**
- * @file  REPORT-client.ts
+ * @file  report-client.ts
  * @description Utilities like API wrappers for report APIs.
  * @author Quest-Global
  */

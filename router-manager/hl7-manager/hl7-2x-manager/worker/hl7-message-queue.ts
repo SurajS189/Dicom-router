@@ -1,5 +1,5 @@
 /**
- * @file hl7_message_queue.ts
+ * @file hl7-message-queue.ts
  * @description HL7 MessageQueue using shared Persistent queue implementation.
  * @author Quest-Global
  */

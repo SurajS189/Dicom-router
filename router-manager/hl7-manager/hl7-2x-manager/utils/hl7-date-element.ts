@@ -1,6 +1,6 @@
 
 /**
- * @file [getHl7DateElement.ts]
+ * @file [hl7-date-element.ts]
  * @description To get the corresponding date element from HL7 message.
  * @author Quest-Global
  */

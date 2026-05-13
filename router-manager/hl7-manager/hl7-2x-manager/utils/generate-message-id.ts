@@ -1,5 +1,5 @@
 /**
- * @file generateMessageId.ts
+ * @file generate-message-id.ts
  * @description To generate a message Id.
  * @author Quest-Global
  */

@@ -1,5 +1,5 @@
 /**
- * @file getProcessorByVersion.ts
+ * @file processor-by-version.ts
  * @description Returns the processor instance for a given HL7 version string.
  */
 
