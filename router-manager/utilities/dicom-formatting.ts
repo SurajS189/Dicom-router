@@ -38,25 +38,37 @@ export function formatDicomName(name?: string | null): string {
     */
 }
 
-// To convert the date present in db to the VR (value representation) of DA (Date format: YYYYMMDD)
-export function formatDateToDA(dateString?: string | null): string {
+// To convert the date to DT (Date and Time format: YYYYMMDDHHMMSS).
+export function formatDatetoDT(dateString?: string | null, convertToLocalTime: boolean = true): string {
     if (!dateString) return '';
 
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return '';
 
-    return date.toISOString().slice(0, 10).replace(/-/g, '');
+    const { year, month, day, hours, minutes, seconds } = getDateParts(date, convertToLocalTime);
+    return `${year}${month}${day}${hours}${minutes}${seconds}`;
 }
 
-// To convert the date present in db to the VR (value representation) of TM (Time format: HHMMSS)
-export function formatTimeToTM(dateString?: string | null): string {
+// To convert the date present in db to the VR (value representation) of DA (Date format: YYYYMMDD)
+export function formatDateToDA(dateString?: string | null, convertToLocalTime: boolean = true): string {
     if (!dateString) return '';
 
     const date = new Date(dateString);
-    if (isNaN(date.getTime())) {
-        return '';
-    }
-    return `${String(date.getUTCHours()).padStart(2, '0')}${String(date.getUTCMinutes()).padStart(2, '0')}${String(date.getUTCSeconds()).padStart(2, '0')}`;
+    if (isNaN(date.getTime())) return '';
+
+    const { year, month, day } = getDateParts(date, convertToLocalTime);
+    return `${year}${month}${day}`;
+}
+
+// To convert the date present in db to the VR (value representation) of TM (Time format: HHMMSS)
+export function formatTimeToTM(dateString?: string | null, convertToLocalTime: boolean = true): string {
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '';
+
+    const { hours, minutes, seconds } = getDateParts(date, convertToLocalTime);
+    return `${hours}${minutes}${seconds}`;
 }
 
 export function formatAge(ageStr?: string | null): string {
@@ -83,4 +95,15 @@ export function formatPatientSex(sex?: string | null): 'M' | 'F' | 'O' | null {
     if (sexValue === 'OTHER' || sexValue === 'O') return 'O';
 
     return null;
+}
+
+function getDateParts(date: Date, local: boolean) {
+    return {
+        year: local ? date.getFullYear() : date.getUTCFullYear(),
+        month: String((local ? date.getMonth() : date.getUTCMonth()) + 1).padStart(2, '0'),
+        day: String(local ? date.getDate() : date.getUTCDate()).padStart(2, '0'),
+        hours: String(local ? date.getHours() : date.getUTCHours()).padStart(2, '0'),
+        minutes: String(local ? date.getMinutes() : date.getUTCMinutes()).padStart(2, '0'),
+        seconds: String(local ? date.getSeconds() : date.getUTCSeconds()).padStart(2, '0'),
+    };
 }

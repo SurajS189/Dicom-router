@@ -7,7 +7,7 @@
 import { ENVIRONMENT } from '../../../configuration-manager';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { loggerService } from '../../../utilities';
-import { formatAge, formatDateToDA, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
+import { formatAge, formatDateToDA, formatDatetoDT, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
 import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
 
 /**
@@ -35,6 +35,7 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
     const dicomJson: any = {
         '00080005': { 'vr': 'CS', 'Value': ['ISO_IR 100'] },                                        // Character Set
         '00080020': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.study_date)] },                 // Study Date
+        '0008002A': { 'vr': 'DT', 'Value': [formatDatetoDT(jsonData.study_date)] },                 // Study Date and Time
         '00080050': { 'vr': 'SH', 'Value': [`${accessionNumber}`] },                                         // Accession Number
         '00080060': { 'vr': 'CS', 'Value': [jsonData.modality] },                                   // Modality (top-level)
         '00081030': { 'vr': 'LO', 'Value': [jsonData.study_description] },                          // Study Description
@@ -51,10 +52,10 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
             ]
         },                                                                                          // Patient Name
         '00100020': { 'vr': 'LO', 'Value': [jsonData.patient_id] },                                 // Patient ID
-        '00100030': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta?.dob)]},                         // DOB
+        '00100030': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta?.dob, false)]},                         // DOB
         '00100040': { 'vr': 'CS', 'Value': formattedSex ? [formattedSex] : [] },                    // Patient Sex
         '00101010': { 'vr': 'AS', 'Value': [formatAge(jsonData.patient_age)] },                     // Patient Age
-        '001021D0': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta?.menstrual_period)]},            // Last Menstrual Period
+        '001021D0': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta?.menstrual_period, false)]},            // Last Menstrual Period
         '00200010': { 'vr': 'SH', 'Value': [jsonData.study_number] },                               // Study ID
         '00080090': { 'vr': 'LO', 'Value': [jsonData.referring_physician] },                        // Referring Physician
         '00400100': {
