@@ -4,17 +4,17 @@
  * @author Quest-Global
  */
 
-import { startFHIRServer } from './routerManager/hl7Manager/fhirManager/server';
-import { startHL7Server } from './routerManager/hl7Manager/hl72xManager/server';
-import { startOrthancServer } from './routerManager/orthancManager/server';
+import { startFHIRServer } from './router-manager/hl7-manager/fhir-manager/server';
+import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/server';
+import { startOrthancServer } from './router-manager/orthanc-manager/server';
 import { inspect } from 'util';
-import { loggerService } from './routerManager/utilities';
-import FHIRMessageQueue from './routerManager/hl7Manager/fhirManager/worker/fhir-message-queue';
-import HL7MessageQueue from './routerManager/hl7Manager/hl72xManager/worker/hl7-message-queue';
-import { OrthancStableSeriesQueue } from './routerManager/orthancManager/S3Manager/workers/stable-series.queue';
-import { startTrasherSystem } from './routerManager/utilities/trasher';
-import { reportProcessingQueue } from './routerManager/reportsManager/queues/retrieve-reports.queue';
-import { initDb } from './routerManager/dbManager/knex';
+import { loggerService } from './router-manager/utilities';
+import FHIRMessageQueue from './router-manager/hl7-manager/fhir-manager/worker/fhir-message-queue';
+import HL7MessageQueue from './router-manager/hl7-manager/hl7-2x-manager/worker/hl7-message-queue';
+import { OrthancStableSeriesQueue } from './router-manager/orthanc-manager/s3-manager/workers/stable-series.queue';
+import { startTrasherSystem } from './router-manager/utilities/trasher';
+import { reportProcessingQueue } from './router-manager/reports-manager/queues/retrieve-reports.queue';
+import { initDb } from './router-manager/db-manager/knex';
 
 async function InitializingDB() {
     try {

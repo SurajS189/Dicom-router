@@ -6,8 +6,8 @@
  */
 
 import path from 'path';
-import { getDataDir } from './routerManager/dbManager/utilities/path';
-import { CONSTANT } from './routerManager/utilities';
+import { getDataDir } from './router-manager/db-manager/utilities/path';
+import { CONSTANT } from './router-manager/utilities';
 
 const DB_DIR = getDataDir(CONSTANT.LOCAL_DB.DEFAULT_DIR_NAME);
 const DB_PATH = path.join(DB_DIR, `${CONSTANT.LOCAL_DB.NAME}.sqlite`);
