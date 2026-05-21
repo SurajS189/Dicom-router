@@ -206,7 +206,7 @@ export default {
         FOLDER_NAME: 'Orthanc',
         PORT: 3500,
         DEVICE: 'ORTHANC',
-        DICOM_AETITLE: 'SPARK-01',
+        DICOM_AETITLE: 'SPARK',
         DICOM_PORT: 4242,
         TYPE: 'AUTO',
         WORKLIST_FOLDER_NAME: 'Worklists',

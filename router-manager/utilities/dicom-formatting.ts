@@ -39,7 +39,7 @@ export function formatDicomName(name?: string | null): string {
 }
 
 // To convert the date to DT (Date and Time format: YYYYMMDDHHMMSS).
-export function formatDatetoDT(dateString?: string | null, convertToLocalTime: boolean = true): string {
+export function formatDateToDT(dateString?: string | null, convertToLocalTime: boolean = true): string {
     if (!dateString) return '';
 
     const date = new Date(dateString);
