@@ -148,6 +148,158 @@ local function isStructuredReport(itags)
   return false
 end
 
+----------------------------------------------------------------
+-- Recursively search SR content tree for referenced SOP Instance UID
+----------------------------------------------------------------
+local function findReferencedSOPInstanceUID(node)
+  if type(node) ~= "table" then
+    return nil
+  end
+
+  ----------------------------------------------------------------
+  -- Direct ReferencedSOPSequence
+  ----------------------------------------------------------------
+  local refSeq = node.ReferencedSOPSequence
+
+  if type(refSeq) == "table" then
+    for _, item in ipairs(refSeq) do
+      if type(item) == "table" and item.ReferencedSOPInstanceUID then
+        return item.ReferencedSOPInstanceUID
+      end
+    end
+  end
+
+  ----------------------------------------------------------------
+  -- ReferencedInstanceSequence
+  ----------------------------------------------------------------
+  local refInstanceSeq = node.ReferencedInstanceSequence
+
+  if type(refInstanceSeq) == "table" then
+    for _, item in ipairs(refInstanceSeq) do
+      if type(item) == "table" and item.ReferencedSOPInstanceUID then
+        return item.ReferencedSOPInstanceUID
+      end
+    end
+  end
+
+  ----------------------------------------------------------------
+  -- SourceImageSequence
+  ----------------------------------------------------------------
+  local sourceImageSeq = node.SourceImageSequence
+
+  if type(sourceImageSeq) == "table" then
+    for _, item in ipairs(sourceImageSeq) do
+      if type(item) == "table" and item.ReferencedSOPInstanceUID then
+        return item.ReferencedSOPInstanceUID
+      end
+    end
+  end
+
+  ----------------------------------------------------------------
+  -- Traverse SR content tree recursively
+  -- (Basic SR, Enhanced SR, Comprehensive SR)
+  ----------------------------------------------------------------
+  local contentSeq = node.ContentSequence
+
+  if type(contentSeq) == "table" then
+    for _, item in ipairs(contentSeq) do
+      local uid = findReferencedSOPInstanceUID(item)
+      if uid then return uid end
+    end
+  end
+
+  ----------------------------------------------------------------
+  -- Comprehensive SR evidence references
+  ----------------------------------------------------------------
+  local evidenceSeq = node.CurrentRequestedProcedureEvidenceSequence
+
+  if type(evidenceSeq) == "table" then
+    for _, evidenceItem in ipairs(evidenceSeq) do
+      local seriesSeq = type(evidenceItem) == "table" and evidenceItem.ReferencedSeriesSequence
+      if type(seriesSeq) == "table" then
+        for _, seriesItem in ipairs(seriesSeq) do
+          local uid = findReferencedSOPInstanceUID(seriesItem)
+          if uid then return uid end
+        end
+      end
+    end
+  end
+
+  return nil
+end
+
+----------------------------------------------------------------
+-- Helper: Extract modality referenced by an SR instance
+----------------------------------------------------------------
+local function getReferencedModality(srInstanceId)
+
+  ----------------------------------------------------------------
+  -- Load SR simplified tags
+  ----------------------------------------------------------------
+  local ok, srTags = pcall(function()
+    return ParseJson(
+      RestApiGet('/instances/' .. srInstanceId .. '/simplified-tags')
+    )
+  end)
+
+  if not ok or not srTags then
+    return ""
+  end
+
+  ----------------------------------------------------------------
+  -- Find referenced SOP Instance UID recursively
+  ----------------------------------------------------------------
+  local refSOPInstanceUID = findReferencedSOPInstanceUID(srTags)
+
+  if not refSOPInstanceUID then
+    return ""
+  end
+
+  ----------------------------------------------------------------
+  -- Find referenced instance in Orthanc
+  ----------------------------------------------------------------
+  local searchOk, result = pcall(function()
+    return ParseJson(
+      RestApiPost('/tools/find', DumpJson({
+        Level = "Instance",
+        Query = {
+          SOPInstanceUID = refSOPInstanceUID
+        }
+      }))
+    )
+  end)
+
+  if not searchOk
+      or type(result) ~= "table"
+      or #result == 0 then
+    return ""
+  end
+
+  local referencedOrthancId = result[1]
+
+  ----------------------------------------------------------------
+  -- Load referenced instance tags
+  ----------------------------------------------------------------
+  local refOk, refTags = pcall(function()
+    return ParseJson(
+      RestApiGet('/instances/' .. referencedOrthancId .. '/simplified-tags')
+    )
+  end)
+
+  if not refOk or not refTags then
+    return ""
+  end
+
+  ----------------------------------------------------------------
+  -- Return modality
+  ----------------------------------------------------------------
+  if refTags.Modality then
+    return tostring(refTags.Modality):upper()
+  end
+
+  return ""
+end
+
 -- Create a quick ZIP containing a single DICOM instance (SR case)
 local function CreateSingleSRZip(instanceId, exportFolder, timestamp)
   local tags = ParseJson(RestApiGet('/instances/' .. instanceId .. '/tags?simplify'))
@@ -204,6 +356,12 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
 
     print("SR Export ZIP created: " .. tostring(zipPath))
 
+    -- Get the modality of the referenced instance
+    local refModality = getReferencedModality(iid)
+
+    -- Use referenced modality if available, otherwise fallback to SR
+    local finalModality = (refModality ~= nil and refModality ~= "") and refModality or "SR"
+
     -- Build webhook payload
     local payload = {
       event = "OnStableSeries",
@@ -214,7 +372,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         zipPath = zipPath,
         seriesFolder = seriesFolder,
         exportFolder = exportFolder,
-        modality = "SR",
+        modality = finalModality,
         retries = 0,
         priority = 2,
       },
@@ -225,7 +383,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         studyDate = itags.StudyDate or "",
         studyNumber = itags.StudyID or "",
         studyDescription = itags.StudyDescription or "",
-        modality = "SR",
+        modality = finalModality,
         anatomy = "",
         referringPhysician = itags.ReferringPhysicianName or "",
         reportingDoctor = "",
