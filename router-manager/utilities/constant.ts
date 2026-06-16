@@ -109,31 +109,6 @@ export default {
                 VISIT_ID: 'PV1.19.1',
                 PATIENT_ID: 'PID.3.1',
             },
-            QUERY_REPORT: {
-                REPORT: 'SCAN_REPORT_QUERY',
-                MESSAGE_TYPE: 'QBP',
-                TRIGGER_EVENT: 'Q11',
-                QUERY: 'QPD',
-                QUERY_NAME: 'QPD.1',
-                QUERY_TAG: 'QPD.2',
-                PATIENT_ID: 'QPD.3.1',
-                RESPONSE: {
-                    MESSAGE_TYPE: 'RSP',
-                    TRIGGER_EVENT: 'K11',
-                },
-            },
-            QUERY_REPORT_LEGACY: {
-                REPORT: 'REPORT',
-                MESSAGE_TYPE: 'QRY',
-                TRIGGER_EVENT: 'R02',
-                QUERY: 'QRD',
-                PATIENT_ID: 'QRD.8.1',
-                DEPARTMENT_DATA_CODE: 'QRD.10',
-                RESPONSE: {
-                    MESSAGE_TYPE: 'ORF',
-                    TRIGGER_EVENT: 'R04',
-                },
-            },
             ADMIT_VISIT: {
                 MESSAGE_TYPE: 'ADT',
                 TRIGGER_EVENT: 'A01',

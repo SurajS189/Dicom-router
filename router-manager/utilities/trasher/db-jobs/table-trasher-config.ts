@@ -28,4 +28,9 @@ export const DB_TABLE_RETENTION = [
         column: 'created_at',
         days: ENVIRONMENT.LOCAL_DB_RETENTION_DAYS || CONSTANT.LOCAL_DB.RETENTION_DAYS,
     },
+    {
+        table: 'tb_worklist_map',
+        column: 'updated_at',
+        days: ENVIRONMENT.LOCAL_DB_RETENTION_DAYS || CONSTANT.LOCAL_DB.RETENTION_DAYS,
+    },
 ];

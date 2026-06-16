@@ -8,10 +8,6 @@ import { Message } from 'node-hl7-client';
 import BaseHL7Processor from '../base-processor';
 import { handleADT_A04 } from './message-handlers/message-type-adt/event-adt-a04/handle-adt-a04';
 import { CONSTANT, loggerService } from '../../../../utilities';
-import { createRSPK11Response } from './response-handlers/response-rsp/event-rsp-k11/create-rsp-k11';
-import { handleQBP_Q11 } from './message-handlers/message-type-qbp/event-qbp-q11/handle-qbp-q11';
-import { handleQRY_R02 } from './message-handlers/message-type-qry/event-qry-r02/handle-qry-r02';
-import { createORFR04Response } from './response-handlers/response-orf/event-orf-r04/create-orf-r04';
 import { handleADT_A01 } from './message-handlers/message-type-adt/event-adt-a01/handle-adt-a01';
 import { handleORM_O01 } from './message-handlers/message-type-orm/event-orm-o01/handle-orm-o01';
 import { inspect } from 'util';
@@ -71,18 +67,6 @@ export class V2_6_Processor extends BaseHL7Processor {
                 const patientDataADT = await handleADT_A04(parsedMessage);
                 loggerService.info(`v2.6_Processor: Received HL7 ADT^A04 message, parsed patient: ${inspect(patientDataADT, { depth: 10 })}`);
                 return null;
-            }
-
-            case `${V2_6.QUERY_REPORT.MESSAGE_TYPE}^${V2_6.QUERY_REPORT.TRIGGER_EVENT}`: {
-                const patientDataQBP = await handleQBP_Q11(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 QBP^Q11 message, parsed patient: ${inspect(patientDataQBP, { depth: 10 })}`);
-                return createRSPK11Response(parsedMessage);
-            }
-
-            case `${V2_6.QUERY_REPORT_LEGACY.MESSAGE_TYPE}^${V2_6.QUERY_REPORT_LEGACY.TRIGGER_EVENT}`: {
-                const patientDataQRY = await handleQRY_R02(parsedMessage);
-                loggerService.info(`v2.6_Processor: Received HL7 QRY^R02 message, parsed patient: ${inspect(patientDataQRY, { depth: 5 })}`);
-                return createORFR04Response(parsedMessage);
             }
 
             case `${V2_6.ADMIT_VISIT.MESSAGE_TYPE}^${V2_6.ADMIT_VISIT.TRIGGER_EVENT}`: {
