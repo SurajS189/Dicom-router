@@ -20,16 +20,18 @@ import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
  */
 export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
 
-    const accessionNumber = jsonData.ascension_number;
-    const normalizedAccessionNumber = String(accessionNumber ?? '').trim();
-    // Return null if accession number is invalid
-    if (
-        normalizedAccessionNumber === '' ||
-        normalizedAccessionNumber.toLowerCase() === 'null'
-    ) {
-        loggerService.warn(`[mapJsonToDicomJson]: Invalid accession number: ${normalizedAccessionNumber}. Skipping worklist item with id: ${jsonData.id} ~ ${jsonData.patient_name}`);
+    const requiredFields: (keyof WorklistQueueItem)[] = ['patient_name', 'modality', 'study_date', 'study_description', 'ascension_number'];
+    const missingFields = requiredFields.filter((field) => {
+        const value = String(jsonData[field] ?? '').trim();
+        return value === '' || value.toLowerCase() === 'null';
+    });
+    if (missingFields.length) {
+        loggerService.warn(
+            `[mapJsonToDicomJson]: Missing required field(s): ${missingFields.join(', ')} for worklist item with id: ${jsonData.id}${jsonData.patient_name ? ` ~ ${jsonData.patient_name}` : ''}. Skipping this item.`,
+        );
         return null;
     }
+    const normalizedAccessionNumber = String(jsonData.ascension_number).trim();
     const formattedSex = formatPatientSex(jsonData.patient_sex);
 
     const dicomJson: any = {
