@@ -7,7 +7,7 @@
 import { ENVIRONMENT } from '../../../configuration-manager';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { loggerService } from '../../../utilities';
-import { formatAge, formatDateToDA, formatDateToDT, formatDicomName, formatPatientSex, formatTimeToTM, isValidDate } from '../../../utilities/dicom-formatting';
+import { formatAge, formatDateToDA, formatDateToDT, formatDicomName, formatPatientSex, formatTimeToTM, isValidDateFormat } from '../../../utilities/dicom-formatting';
 import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
 
 /**
@@ -24,7 +24,7 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
     const missingFields = requiredFields.filter((field) => {
         const value = String(jsonData[field] ?? '').trim();
         if (field === 'study_date') {
-            return value === '' || value.toLowerCase() === 'null' || !isValidDate(jsonData.study_date);
+            return value === '' || value.toLowerCase() === 'null' || !isValidDateFormat(jsonData.study_date);
         }
         return value === '' || value.toLowerCase() === 'null';
     });

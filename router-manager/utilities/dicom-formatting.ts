@@ -39,7 +39,7 @@ export function formatDicomName(name?: string | null): string {
 }
 
 // To validate if the date string is a valid date.
-export function isValidDate(dateString?: string | null): dateString is string {
+export function isValidDateFormat(dateString?: string | null): dateString is string {
     if (!dateString) return false;
     const date = new Date(dateString);
     return !Number.isNaN(date.getTime());
@@ -47,7 +47,7 @@ export function isValidDate(dateString?: string | null): dateString is string {
 
 // To convert the date to DT (Date and Time format: YYYYMMDDHHMMSS).
 export function formatDateToDT(dateString?: string | null, convertToLocalTime: boolean = true): string {
-    if (!isValidDate(dateString)) return '';
+    if (!isValidDateFormat(dateString)) return '';
 
     const date = new Date(dateString);
     const { year, month, day, hours, minutes, seconds } = getDateParts(date, convertToLocalTime);
@@ -56,7 +56,7 @@ export function formatDateToDT(dateString?: string | null, convertToLocalTime: b
 
 // To convert the date present in db to the VR (value representation) of DA (Date format: YYYYMMDD)
 export function formatDateToDA(dateString?: string | null, convertToLocalTime: boolean = true): string {
-    if (!isValidDate(dateString)) return '';
+    if (!isValidDateFormat(dateString)) return '';
 
     const date = new Date(dateString);
     const { year, month, day } = getDateParts(date, convertToLocalTime);
@@ -65,7 +65,7 @@ export function formatDateToDA(dateString?: string | null, convertToLocalTime: b
 
 // To convert the date present in db to the VR (value representation) of TM (Time format: HHMMSS)
 export function formatTimeToTM(dateString?: string | null, convertToLocalTime: boolean = true): string {
-    if (!isValidDate(dateString)) return '';
+    if (!isValidDateFormat(dateString)) return '';
 
     const date = new Date(dateString);
     const { hours, minutes, seconds } = getDateParts(date, convertToLocalTime);
