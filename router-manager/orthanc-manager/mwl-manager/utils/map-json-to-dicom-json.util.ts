@@ -23,10 +23,13 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
     const requiredFields: (keyof WorklistQueueItem)[] = ['patient_name', 'modality', 'study_date', 'study_description', 'ascension_number'];
     const missingFields = requiredFields.filter((field) => {
         const value = String(jsonData[field] ?? '').trim();
+        const isEmptyOrNull = value === '' || value.toLowerCase() === 'null';
+
         if (field === 'study_date') {
-            return value === '' || value.toLowerCase() === 'null' || !isValidDateFormat(jsonData.study_date);
+            return isEmptyOrNull || !isValidDateFormat(value);
         }
-        return value === '' || value.toLowerCase() === 'null';
+
+        return isEmptyOrNull;
     });
     if (missingFields.length) {
         loggerService.warn(
