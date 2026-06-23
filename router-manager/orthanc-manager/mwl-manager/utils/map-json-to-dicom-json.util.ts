@@ -7,7 +7,7 @@
 import { ENVIRONMENT } from '../../../configuration-manager';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { loggerService } from '../../../utilities';
-import { formatAge, formatDateToDA, formatDateToDT, formatDicomName, formatPatientSex, formatTimeToTM } from '../../../utilities/dicom-formatting';
+import { formatAge, formatDateToDA, formatDateToDT, formatDicomName, formatPatientSex, formatTimeToTM, isValidDateFormat } from '../../../utilities/dicom-formatting';
 import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
 
 /**
@@ -20,16 +20,24 @@ import { generateDicomUid } from '../../utils/generate-dicom-uid.util';
  */
 export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
 
-    const accessionNumber = jsonData.ascension_number;
-    const normalizedAccessionNumber = String(accessionNumber ?? '').trim();
-    // Return null if accession number is invalid
-    if (
-        normalizedAccessionNumber === '' ||
-        normalizedAccessionNumber.toLowerCase() === 'null'
-    ) {
-        loggerService.warn(`[mapJsonToDicomJson]: Invalid accession number: ${normalizedAccessionNumber}. Skipping worklist item with id: ${jsonData.id} ~ ${jsonData.patient_name}`);
+    const requiredFields: (keyof WorklistQueueItem)[] = ['patient_name', 'modality', 'study_date', 'study_description', 'ascension_number'];
+    const missingFields = requiredFields.filter((field) => {
+        const value = String(jsonData[field] ?? '').trim();
+        const isEmptyOrNull = value === '' || value.toLowerCase() === 'null';
+
+        if (field === 'study_date') {
+            return isEmptyOrNull || !isValidDateFormat(value);
+        }
+
+        return isEmptyOrNull;
+    });
+    if (missingFields.length) {
+        loggerService.warn(
+            `[mapJsonToDicomJson]: Missing or invalid required field(s): ${missingFields.join(', ')} for worklist item with id: ${jsonData.id}${jsonData.patient_name ? ` ~ ${jsonData.patient_name}` : ''}. Skipping this item.`,
+        );
         return null;
     }
+    const normalizedAccessionNumber = String(jsonData.ascension_number).trim();
     const formattedSex = formatPatientSex(jsonData.patient_sex);
 
     const dicomJson: any = {
