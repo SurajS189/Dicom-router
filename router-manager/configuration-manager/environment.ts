@@ -10,7 +10,7 @@ import path from 'path';
 import CONSTANT from '../utilities/constant';
 import { EnvironmentConfig } from '../models-manager';
 import { CONFIGURATION_SERVICE } from '../models-manager/configuration-service.model';
-import { getDefaultOrthancExportFolderPath, getDefaultOrthancStartCommandPath, getDefaultOrthancWorklistFolderPath, resolveConfigPath } from './path-utils';
+import { getDefaultOrthancExportFolderPath, getDefaultOrthancStartCommandPath, getDefaultOrthancWorklistFolderPath } from './path-utils';
 
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const CONFIG_FILE = path.join(CONFIG_DIR, CONSTANT.CONFIGURATION.DEFAULT_CONFIG_FILE_NAME);
@@ -32,9 +32,6 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
                 SERVER_API_PASSWORD: '',
                 ORTHANC_STATUS_URL: CONSTANT.ORTHANC.STATUS_URL,
                 ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: CONSTANT.ORTHANC.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN,
-                ORTHANC_START_COMMAND_PATH: getDefaultOrthancStartCommandPath(),
-                ORTHANC_WORKLIST_FOLDER_PATH: getDefaultOrthancWorklistFolderPath(),
-                ORTHANC_EXPORT_FOLDER_PATH: getDefaultOrthancExportFolderPath(),
                 ORTHANC_DATA_RETENTION_DAYS: CONSTANT.ORTHANC.DATA_RETENTION_DAYS,
                 REPLACE_ORTHANC_BINARY_AND_PLUGIN: CONSTANT.ORTHANC.REPLACE_ORTHANC_BINARY_AND_PLUGIN,
                 REPLACE_ORTHANC_CONFIG_JSON: CONSTANT.ORTHANC.REPLACE_ORTHANC_CONFIG_JSON,
@@ -96,8 +93,8 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         SERVER_API_PASSWORD: loadedConfig.SERVER_API_PASSWORD,
         ORTHANC_STATUS_URL: loadedConfig.ORTHANC_STATUS_URL,
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: loadedConfig.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN ?? CONSTANT.ORTHANC.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN,
-        ORTHANC_START_COMMAND_PATH: resolveConfigPath(loadedConfig.ORTHANC_START_COMMAND_PATH, path.relative(CONFIG_DIR, getDefaultOrthancStartCommandPath())),
-        ORTHANC_EXPORT_FOLDER_PATH: resolveConfigPath(loadedConfig.ORTHANC_EXPORT_FOLDER_PATH, CONSTANT.ORTHANC.EXPORT_FOLDER_NAME),
+        ORTHANC_START_COMMAND_PATH: loadedConfig.ORTHANC_START_COMMAND_PATH || getDefaultOrthancStartCommandPath(),
+        ORTHANC_EXPORT_FOLDER_PATH: loadedConfig.ORTHANC_EXPORT_FOLDER_PATH || getDefaultOrthancExportFolderPath(),
         ORTHANC_DATA_RETENTION_DAYS: loadedConfig.ORTHANC_DATA_RETENTION_DAYS || CONSTANT.ORTHANC.DATA_RETENTION_DAYS,
         DICOM_MODALITIES: loadedConfig.DICOM_MODALITIES,
         REPLACE_ORTHANC_CONFIG_JSON: loadedConfig.REPLACE_ORTHANC_CONFIG_JSON || CONSTANT.ORTHANC.REPLACE_ORTHANC_CONFIG_JSON,
@@ -105,7 +102,7 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         REPLACE_ORTHANC_LUA_SCRIPT: loadedConfig.REPLACE_ORTHANC_LUA_SCRIPT || CONSTANT.ORTHANC.REPLACE_ORTHANC_LUA_SCRIPT,
         REPLACE_ORTHANC_RUN_SCRIPT: loadedConfig.REPLACE_ORTHANC_RUN_SCRIPT || CONSTANT.ORTHANC.REPLACE_ORTHANC_RUN_SCRIPT,
         TOKEN_RETRY_COUNT: loadedConfig.TOKEN_RETRY_COUNT ?? CONSTANT.TOKEN_RETRY_COUNT,
-        ORTHANC_WORKLIST_FOLDER_PATH: resolveConfigPath(loadedConfig.ORTHANC_WORKLIST_FOLDER_PATH, CONSTANT.ORTHANC.WORKLIST_FOLDER_NAME),
+        ORTHANC_WORKLIST_FOLDER_PATH: loadedConfig.ORTHANC_WORKLIST_FOLDER_PATH || getDefaultOrthancWorklistFolderPath(),
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: loadedConfig.ORTHANC_START_STOP_PROCESS_INTERVAL_MS || CONSTANT.ORTHANC.ORTHANC_START_STOP_PROCESS_INTERVAL_MS,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: loadedConfig.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS || CONSTANT.ORTHANC.MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS,
         HL7_SENDING_TIMEOUT_MS: loadedConfig.HL7_SENDING_TIMEOUT_MS || CONSTANT.HL7.SENDING_TIMEOUT_MS,
