@@ -11,12 +11,23 @@ import CONSTANT from '../utilities/constant';
 import { EnvironmentConfig } from '../models-manager';
 import { CONFIGURATION_SERVICE } from '../models-manager/configuration-service.model';
 import { getDefaultOrthancExportFolderPath, getDefaultOrthancStartCommandPath, getDefaultOrthancWorklistFolderPath } from './path-utils';
+import { promptForConfigSelection, selectAndSavePackagedConfigFile } from './packaged-config-selector';
 
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const CONFIG_FILE = path.join(CONFIG_DIR, CONSTANT.CONFIGURATION.DEFAULT_CONFIG_FILE_NAME);
 
+function isPackagedApp(): boolean {
+    return !!(process as any).pkg;
+}
+
 export function loadConfigFile(): Partial<EnvironmentConfig> {
     try {
+        const isPackaged = isPackagedApp();
+
+        if (isPackaged && fs.existsSync(CONFIG_FILE) && promptForConfigSelection()) {
+            selectAndSavePackagedConfigFile(CONFIG_FILE, false);
+        }
+
         if (!fs.existsSync(CONFIG_FILE)) {
             // Create default config if missing
             if (!fs.existsSync(CONFIG_DIR)) {
@@ -68,8 +79,12 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
                 HEALTH_CHECK_RETRY_DELAY_MS: CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS,
             };
 
-            fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
-            console.warn(`Created default config file at ${CONFIG_FILE}. Please update it with correct values before running in production.`);
+            if (!isPackaged) {
+                fs.writeFileSync(CONFIG_FILE, JSON.stringify(defaultConfig, null, 2), 'utf-8');
+                console.warn(`Created default config file at ${CONFIG_FILE}. Please update it with correct values before running in production.`);
+            } else {
+                selectAndSavePackagedConfigFile(CONFIG_FILE, true);
+            }
         }
 
         const fileContents = fs.readFileSync(CONFIG_FILE, 'utf-8');
