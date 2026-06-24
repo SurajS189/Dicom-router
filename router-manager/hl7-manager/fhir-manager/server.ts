@@ -26,7 +26,8 @@ export async function startFHIRServer(): Promise<void> {
     /* Route for FHIR */
     app.use('/fhir', commonFhirRoutes);
 
-    app.use((err: any, req: express.Request, res: express.Response) => {
+    // eslint-disable-next-line no-unused-vars
+    app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
         let message = err?.message || err?.response?.message;
         const code = err.status || CONSTANT.STATUS_CODE.INTERNAL_SERVER_ERROR;
         let details = null;

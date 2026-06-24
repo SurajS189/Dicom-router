@@ -8,13 +8,15 @@ import { startFHIRServer } from './router-manager/hl7-manager/fhir-manager/serve
 import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/server';
 import { startOrthancServer } from './router-manager/orthanc-manager/server';
 import { inspect } from 'util';
-import { loggerService } from './router-manager/utilities';
+import { loggerService, CONSTANT } from './router-manager/utilities';
 import FHIRMessageQueue from './router-manager/hl7-manager/fhir-manager/worker/fhir-message-queue';
 import HL7MessageQueue from './router-manager/hl7-manager/hl7-2x-manager/worker/hl7-message-queue';
 import { OrthancStableSeriesQueue } from './router-manager/orthanc-manager/s3-manager/workers/stable-series.queue';
 import { startTrasherSystem } from './router-manager/utilities/trasher';
 import { reportProcessingQueue } from './router-manager/reports-manager/queues/retrieve-reports.queue';
 import { initDb } from './router-manager/db-manager/knex';
+import net from 'net';
+import { ENVIRONMENT } from './router-manager/configuration-manager';
 
 async function InitializingDB() {
     try {
@@ -31,6 +33,28 @@ async function InitializingDB() {
     }
 }
 
+const isPortInUse = (port: number) =>
+    new Promise<boolean>((resolve) =>
+        net.connect(port)
+            .once('connect', () => resolve(true))
+            .once('error', () => resolve(false))
+    );
+
+async function checkIfRouterAlreadyRunning(): Promise<boolean> {
+    const ports = [
+        ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT,
+        ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT,
+        ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
+    ];
+
+    if ((await Promise.all(ports.map(isPortInUse))).some(Boolean)) {
+        console.info('DICOM Router appears to be already running. Check the ports: ', ports.join(', '));
+        return true;
+    }
+
+    return false;
+}
+
 async function startAllServers(): Promise<void> {
     try {
         loggerService.info('Starting all servers');
@@ -43,6 +67,10 @@ async function startAllServers(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+    if (await checkIfRouterAlreadyRunning()) {
+        return;
+    }
+
     await InitializingDB();
     await startAllServers();
 }
