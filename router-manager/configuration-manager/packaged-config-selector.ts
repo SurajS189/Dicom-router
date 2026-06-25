@@ -8,7 +8,7 @@ import fs from 'fs';
 import { execFileSync } from 'child_process';
 import CONSTANT from '../utilities/constant';
 
-const CONFIG_SELECTION_TIMEOUT_SECONDS = 5;
+const { CONFIG_SELECTION_TIMEOUT_SECONDS } = CONSTANT.CONFIGURATION;
 
 function copySelectedConfigFile(selectedConfigFile: string, configFile: string): void {
     if (!selectedConfigFile) {
@@ -125,7 +125,7 @@ export function promptForConfigSelection(): boolean {
         const script = [
             `$seconds = ${CONFIG_SELECTION_TIMEOUT_SECONDS}`,
             'Write-Host "DICOM Router will start with the existing configuration file."',
-            'Write-Host "Press C within 5 seconds to select a new configuration file."',
+            'Write-Host "Press C within ${CONFIG_SELECTION_TIMEOUT_SECONDS} seconds to select a new configuration file."',
             'while ($seconds -gt 0) {',
             '  Write-Host -NoNewline ("`rStarting in {0} seconds... " -f $seconds)',
             '  $end = (Get-Date).AddSeconds(1)',
@@ -154,7 +154,7 @@ export function promptForConfigSelection(): boolean {
     const command = [
         `seconds=${CONFIG_SELECTION_TIMEOUT_SECONDS}`,
         'printf "DICOM Router will start with the existing configuration file.\\n"',
-        'printf "Press C then Enter within 5 seconds to select a new configuration file.\\n"',
+        'printf "Press C then Enter within ${CONFIG_SELECTION_TIMEOUT_SECONDS} seconds to select a new configuration file.\\n"',
         'while [ "$seconds" -gt 0 ]; do',
         '  printf "\\rStarting in %s seconds... " "$seconds"',
         '  if read -r -t 1 answer < /dev/tty; then',

@@ -242,6 +242,7 @@ export default {
     CONFIGURATION: {
         DEFAULT_CONFIG_DIR_NAME: '.spark-dicom-router',
         DEFAULT_CONFIG_FILE_NAME: 'config.json',
+        CONFIG_SELECTION_TIMEOUT_SECONDS: 5,
         APP: 'ixc-dicom-router-app',
         APP_TYPE: 'Backend',
         DEFAULT_LOG_LEVEL: 'info',
