@@ -12,7 +12,7 @@ const { CONFIG_SELECTION_TIMEOUT_SECONDS } = CONSTANT.CONFIGURATION;
 
 function copySelectedConfigFile(selectedConfigFile: string, configFile: string): void {
     if (!selectedConfigFile) {
-        throw new Error('No configuration file was selected.');
+        displayErrorMessageAndExit(`No configuration file was selected.`);
     }
 
     const fileContents = readConfigFileContents(selectedConfigFile);
@@ -22,7 +22,7 @@ function copySelectedConfigFile(selectedConfigFile: string, configFile: string):
 
 function readConfigFileContents(selectedConfigFile: string): string {
     if (!fs.existsSync(selectedConfigFile)) {
-        throw new Error(`Selected configuration file does not exist: ${selectedConfigFile}`);
+        displayErrorMessageAndExit(`Selected configuration file does not exist: ${selectedConfigFile}`);
     }
 
     const fileContents = fs.readFileSync(selectedConfigFile, 'utf-8');
@@ -44,29 +44,23 @@ function openWindowsConfigSelector(): string | undefined {
 }
 
 function openMacConfigSelector(): string {
-    const selectedFile = execFileSync(
-        'osascript',
-        ['-e', 'POSIX path of (choose file with prompt "Select DICOM Router configuration file")'],
-        { encoding: 'utf-8' },
-    ).trim();
+    const selectedFile = execFileSync('osascript', ['-e', 'POSIX path of (choose file with prompt "Select DICOM Router configuration file")'], { encoding: 'utf-8' }).trim();
 
-    if (!selectedFile.endsWith('.json')) throw new Error('Invalid file type selected. Please select a JSON configuration file.');
+    if (!selectedFile.endsWith('.json')) {
+        displayErrorMessageAndExit('Invalid file type selected. Please select a JSON configuration file.');
+    }
 
     return selectedFile;
 }
 
 function isMacDialogCancel(error: unknown): boolean {
-    return process.platform === CONSTANT.PACKAGE.PLATFORM.MAC
-        && error instanceof Error
-        && error.message.includes('User cancelled');
+    return process.platform === CONSTANT.PACKAGE.PLATFORM.MAC && error instanceof Error && error.message.includes('User cancelled');
 }
 
 function readLineFromConsole(): string {
     const input: string[] = [];
     const buffer = Buffer.alloc(1);
-    const inputFd = process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS
-        ? process.stdin.fd
-        : fs.openSync('/dev/tty', 'r');
+    const inputFd = process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? process.stdin.fd : fs.openSync('/dev/tty', 'r');
 
     try {
         while (fs.readSync(inputFd, buffer, 0, 1, null) > 0) {
@@ -88,36 +82,13 @@ function readLineFromConsole(): string {
     return input.join('').trim();
 }
 
-function promptForManualConfigPath(isFirstLaunch: boolean): string | undefined {
-    console.warn('Could not open the configuration file selector.');
-    console.info('Enter the full path of the DICOM Router configuration JSON file, then press Enter.');
-    console.info(isFirstLaunch
-        ? 'A configuration file is required to start the router.'
-        : 'Leave it blank to keep using the existing configuration file.');
+function displayErrorMessageAndExit(message: string): never {
+    console.info(message);
+    console.info('');
+    console.info('Press Enter to exit the application...');
 
-    while (true) {
-        process.stdout.write('Configuration file path: ');
-
-        const selectedConfigFile = readLineFromConsole().replace(/^["']|["']$/g, '');
-        if (!selectedConfigFile) {
-            if (!isFirstLaunch) {
-                return undefined;
-            }
-
-            console.info('Please enter a configuration file path. The router cannot start without one.');
-            continue;
-        }
-
-        try {
-            readConfigFileContents(selectedConfigFile);
-            return selectedConfigFile;
-        } catch (err) {
-            console.warn(`Invalid configuration file path. ${err}`);
-            console.info(isFirstLaunch
-                ? 'Please enter a valid JSON configuration file path.'
-                : 'Please enter a valid JSON configuration file path, or leave it blank to keep the existing file.');
-        }
-    }
+    readLineFromConsole();
+    process.exit(1);
 }
 
 export function promptForConfigSelection(): boolean {
@@ -175,7 +146,8 @@ export function promptForConfigSelection(): boolean {
     }
 }
 
-function selectConfigFile(isFirstLaunch: boolean): string | undefined {
+// eslint-disable-next-line consistent-return
+function selectConfigFile(): string | undefined {
     try {
         if (process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
             return openWindowsConfigSelector();
@@ -185,18 +157,14 @@ function selectConfigFile(isFirstLaunch: boolean): string | undefined {
             return openMacConfigSelector();
         }
 
-        console.warn('Configuration file selector is only supported on Windows and macOS packaged builds.');
+        displayErrorMessageAndExit(`Configuration file selector is not available.`);
     } catch (err) {
         if (isMacDialogCancel(err)) {
-            console.info('Configuration file selection was cancelled.');
-            return undefined;
+            displayErrorMessageAndExit('Configuration file selection was cancelled.');
         }
 
-        console.warn(`Native configuration file selector failed. ${err}`);
-        return promptForManualConfigPath(isFirstLaunch);
+        displayErrorMessageAndExit(`Native configuration file selector failed. ${err}`);
     }
-
-    return promptForManualConfigPath(isFirstLaunch);
 }
 
 export function selectAndSavePackagedConfigFile(configFile: string, isFirstLaunch: boolean): void {
@@ -205,16 +173,11 @@ export function selectAndSavePackagedConfigFile(configFile: string, isFirstLaunc
     }
 
     try {
-        const selectedConfigFile = selectConfigFile(isFirstLaunch);
-        if (!selectedConfigFile && !isFirstLaunch) {
-            console.info('No new configuration file selected. Using existing configuration file.');
-            return;
-        }
-
+        const selectedConfigFile = selectConfigFile();
         copySelectedConfigFile(selectedConfigFile || '', configFile);
     } catch (err) {
         if (isFirstLaunch) {
-            throw err;
+            displayErrorMessageAndExit(`Configuration file is required to start the DICOM Router. ${err}`);
         }
 
         console.warn(`Could not update configuration file. Using existing configuration file. ${err}`);
