@@ -33,12 +33,23 @@ async function InitializingDB() {
     }
 }
 
-const isPortInUse = (port: number) =>
-    new Promise<boolean>((resolve) =>
-        net.connect(port)
-            .once('connect', () => resolve(true))
-            .once('error', () => resolve(false))
-    );
+const isPortInUse = (port: number): Promise<boolean> =>
+    new Promise((resolve) => {
+        const socket = net.connect(port);
+        socket.setTimeout(CONSTANT.IS_PORT_IN_USE_TIMEOUT);
+        socket.once('connect', () => {
+            socket.destroy();
+            resolve(true);
+        });
+        socket.once('error', () => {
+            socket.destroy();
+            resolve(false);
+        });
+        socket.once('timeout', () => {
+            socket.destroy();
+            resolve(false);
+        });
+    });
 
 async function checkIfRouterAlreadyRunning(): Promise<boolean> {
     const ports = [

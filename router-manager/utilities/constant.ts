@@ -10,6 +10,7 @@ export default {
     PADDING_CHAR: '0',
     ZERO: 0,
     STRING_BASE: 10,
+    IS_PORT_IN_USE_TIMEOUT: 1000,
     TOKEN_EXPIRATION: 28800000,
     SERVER_API_URL: 'http://localhost:5005/local/dicom',
     SERVER_API_TIMEOUT: 5000,
