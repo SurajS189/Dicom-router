@@ -10,6 +10,7 @@ export default {
     PADDING_CHAR: '0',
     ZERO: 0,
     STRING_BASE: 10,
+    IS_PORT_IN_USE_TIMEOUT: 1000,
     TOKEN_EXPIRATION: 28800000,
     SERVER_API_URL: 'http://localhost:5005/local/dicom',
     SERVER_API_TIMEOUT: 5000,
@@ -242,6 +243,7 @@ export default {
     CONFIGURATION: {
         DEFAULT_CONFIG_DIR_NAME: '.spark-dicom-router',
         DEFAULT_CONFIG_FILE_NAME: 'config.json',
+        CONFIG_SELECTION_TIMEOUT_SECONDS: 5,
         APP: 'ixc-dicom-router-app',
         APP_TYPE: 'Backend',
         DEFAULT_LOG_LEVEL: 'info',
