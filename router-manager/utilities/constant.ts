@@ -35,8 +35,36 @@ export default {
         SUCCESS: 200,
         ACCEPT: 202,
         BAD_REQUEST: 400,
+        UNAUTHORIZED: 401,
         NOT_FOUND: 404,
         INTERNAL_SERVER_ERROR: 500,
+    },
+    LABMAT: {
+        PORT: 3600,
+        VERSION_PATH: '/v1',
+        MOUNT_PATH: '/labmat',
+        ORDERS_PATH: '/orders',
+        SOURCE: 'LABMAT',
+        API_KEY_HEADER: 'x-api-key',
+        ALLOWED_SEX: ['Male', 'Female', 'Other'],
+        ALLOWED_MODALITIES: ['MR', 'CT', 'PT', 'US', 'MG', 'XR', 'DX'],
+        STUDY_UID_PATTERN: /^[0-9]+(\.[0-9]+)*$/,   // DICOM UID: digits separated by dots
+        // Response envelope values
+        RESPONSE: {
+            RECEIVED: 'received',
+            ERROR: 'error',
+        },
+        // Validation error catalog. `message` is the base text; the validator
+        // may append the offending field path (e.g. "studies[0].accessionNumber").
+        ERRORS: {
+            INVALID_API_KEY:  { code: 'LM401', message: 'Invalid API key' },
+            MISSING_FIELD:    { code: 'LM400', message: 'Missing required field' },
+            INVALID_SEX:      { code: 'LM422', message: 'Invalid patientSex (allowed: Male, Female, Other)' },
+            INVALID_MODALITY: { code: 'LM423', message: 'Invalid procedureModality (allowed: MR, CT, PT, US, MG, XR, DX)' },
+            NO_STUDIES:       { code: 'LM424', message: 'At least one study is required' },
+            INVALID_STUDY_UID:{ code: 'LM425', message: 'studyInstanceUID must contain only digits and dots' },
+            INTERNAL:         { code: 'LM500', message: 'Internal error, please retry' },
+        },
     },
     ENV: {
         LOCAL_ENV: 'local',

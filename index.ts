@@ -7,6 +7,8 @@
 import { startFHIRServer } from './router-manager/hl7-manager/fhir-manager/server';
 import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/server';
 import { startOrthancServer } from './router-manager/orthanc-manager/server';
+import { startLabmatServer } from './router-manager/labmat-manager/server';
+import LabmatOrderQueue from './router-manager/labmat-manager/worker/labmat-order-queue';
 import { inspect } from 'util';
 import { loggerService, CONSTANT } from './router-manager/utilities';
 import FHIRMessageQueue from './router-manager/hl7-manager/fhir-manager/worker/fhir-message-queue';
@@ -27,6 +29,7 @@ async function InitializingDB() {
         await HL7MessageQueue.initialize();
         await OrthancStableSeriesQueue.initialize();
         await reportProcessingQueue.initialize();
+        await LabmatOrderQueue.initialize();
         startTrasherSystem();
     } catch (error) {
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
@@ -56,6 +59,7 @@ async function checkIfRouterAlreadyRunning(): Promise<boolean> {
         ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT,
         ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT,
         ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
+        ENVIRONMENT.LABMAT_PORT ?? CONSTANT.LABMAT.PORT,
     ];
 
     if ((await Promise.all(ports.map(isPortInUse))).some(Boolean)) {
@@ -72,6 +76,7 @@ async function startAllServers(): Promise<void> {
         await startFHIRServer();
         await startHL7Server();
         await startOrthancServer();
+        await startLabmatServer();
     } catch (error) {
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
     }

@@ -20,6 +20,7 @@ import { PersistentQueueItem } from './persistent-queue-item.model';
 import { TrasherModel } from './trasher-model';
 import { HL7MetaData } from './hl7-metadata.model';
 import { HL7DirectSendPayload, HL7ProcessingResult, HL7Target } from './hl7-payload.model';
+import { LabmatOrder, LabmatPatient, LabmatVisit, LabmatStudy, LabmatRelative, LabmatReferral, LabmatInsurance } from './labmat-order.model';
 
 export {
     AuthResponse,
@@ -39,5 +40,12 @@ export {
     StableSeriesData,
     OrthancPayload,
     PersistentQueueItem,
-    TrasherModel
+    TrasherModel,
+    LabmatOrder,
+    LabmatPatient,
+    LabmatVisit,
+    LabmatStudy,
+    LabmatRelative,
+    LabmatReferral,
+    LabmatInsurance
 };

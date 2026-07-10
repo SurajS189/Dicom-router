@@ -10,6 +10,8 @@ export type EnvironmentConfig = {
   HL7_PORT?: number;
   FHIR_PORT?: number;
   ORTHANC_MANAGER_PORT?: number;
+  LABMAT_PORT?: number;
+  LABMAT_API_KEY_HASH?: string;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;

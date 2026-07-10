@@ -35,6 +35,7 @@ export class AuthClient {
 
         try {
             return await withRetry(async() => {
+                console.log('Env: ', ENVIRONMENT.SERVER_API_USERNAME, ENVIRONMENT.SERVER_API_PASSWORD, API_BASE);
                 const response = await axios.post<AuthResponse>(`${API_BASE}/auth/token`, {
                     username: ENVIRONMENT.SERVER_API_USERNAME,
                     password: ENVIRONMENT.SERVER_API_PASSWORD,
