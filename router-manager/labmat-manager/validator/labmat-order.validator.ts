@@ -19,12 +19,10 @@ export type LabmatValidationResult = { isValid: boolean; error?: LabmatValidatio
 const ajv = new Ajv({ strict: false });
 const validateSchema = ajv.compile(labmatOrderSchema);
 
-/** Attach the offending field path to an error's base message. */
 function withPath(base: LabmatValidationError, path?: string): LabmatValidationError {
     return { code: base.code, message: path ? `${base.message}: ${path}` : base.message };
 }
 
-/** Convert an ajv JSON-pointer instancePath (+ optional key) to dotted/bracket notation. */
 function toFieldPath(instancePath: string, appended?: string): string {
     let path = '';
     for (const seg of instancePath.split('/').filter(Boolean)) {

@@ -16,7 +16,15 @@ const BASE_PATH = `${CONSTANT.LABMAT.VERSION_PATH}${CONSTANT.LABMAT.MOUNT_PATH}`
 export async function startLabmatServer(): Promise<void> {
     app.use(express.json());
     app.use(express.urlencoded({ extended: true }));
-    // eslint-disable-next-line no-unused-vars
+
+    app.get('/', (req, res) => {
+        res.send('Labmat integration endpoint');
+    });
+
+    // e.g. POST /v1/labmat/orders (API key enforced inside labmatRoutes)
+    app.use(BASE_PATH, labmatRoutes);
+
+   
     app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
         loggerService.error(`Labmat Server: unhandled error: ${inspect(err)}`);
         const code = err?.status || CONSTANT.STATUS_CODE.INTERNAL_SERVER_ERROR;
@@ -26,16 +34,7 @@ export async function startLabmatServer(): Promise<void> {
             message: CONSTANT.LABMAT.ERRORS.INTERNAL.message,
         });
     });
-    app.get('/', (req, res) => {
-        res.send('Labmat integration endpoint');
-    });
 
-
-    // e.g. POST /v1/labmat/orders (API key enforced inside labmatRoutes)
-    app.use(BASE_PATH, labmatRoutes);
-
-    
-        
     app.listen(PORT, () => {
         loggerService.info(`Labmat Server listening on port ${PORT}`);
     });

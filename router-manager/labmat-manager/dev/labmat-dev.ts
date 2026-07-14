@@ -5,7 +5,7 @@
  *              Does not start HL7/FHIR/Orthanc.
  *
  *              Run: npx tsx router-manager/labmat-manager/dev/labmat-dev.ts
- * @author Quest-Global
+ * 
  */
 
 // NOTE: import api-manager FIRST. The router has a pre-existing circular dependency
@@ -19,9 +19,7 @@ import { startLabmatServer } from '../server';
 import LabmatOrderQueue from '../worker/labmat-order-queue';
 import { inspect } from 'util';
 
-// Keep the harness alive even when Layer 2 (backend call) fails — the real router
-// has these guards in index.ts; the queue re-throws on backend errors and would
-// otherwise crash this minimal process.
+
 process.on('unhandledRejection', (err) => {
     loggerService.error(`Labmat dev harness: unhandledRejection: ${inspect(err)}`);
 });

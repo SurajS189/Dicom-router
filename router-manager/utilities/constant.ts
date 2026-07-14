@@ -46,9 +46,8 @@ export default {
         ORDERS_PATH: '/orders',
         SOURCE: 'LABMAT',
         API_KEY_HEADER: 'x-api-key',
-        ALLOWED_SEX: ['Male', 'Female', 'Other'],
-        ALLOWED_MODALITIES: ['MR', 'CT', 'PT', 'US', 'MG', 'XR', 'DX'],
-        STUDY_UID_PATTERN: /^[0-9]+(\.[0-9]+)*$/,   // DICOM UID: digits separated by dots
+        // NOTE: allowed sex/modality values and the studyInstanceUID pattern are the
+        // single source of truth in labmat-order.schema.json (the ajv validator).
         // Response envelope values
         RESPONSE: {
             RECEIVED: 'received',

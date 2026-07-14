@@ -3,7 +3,7 @@
  * @description Translates a Labmat order into the internal ServiceRequestModel(s)
  *              understood by WorklistService. One order fans out into ONE model
  *              per study, all sharing the same patient + visit.
- * @author Quest-Global
+ * 
  */
 
 import { LabmatOrder, PatientModel, ServiceRequestModel, VisitModel } from '../../models-manager';
@@ -24,12 +24,13 @@ function extractAgeYears(age: string | undefined): string | undefined {
  */
 export function mapLabmatOrderToServiceRequests(order: LabmatOrder, source: string): ServiceRequestModel[] {
     const { patient: p, relative: r, referral: ref, visit: v, studies } = order;
+    const normalizedSex = normalizeGender(p.patientSex); // "Male" -> "M" (service converts to "male" for API)
 
     // ---- Built ONCE, shared by every study ---------------------------------
     const patient: PatientModel = {
         id: p.patientId,                                  // external id -> dedup key
         name: p.patientName,
-        gender: normalizeGender(p.patientSex),            // "Male" -> "M" (service converts to "male" for API)
+        gender: normalizedSex,
         dob: p.patientDob,
         age: extractAgeYears(p.patientAge) ?? calculateAgeFromDOB((p.patientDob ?? '').replace(/-/g, '')),
         address: p.patientAddress,
@@ -41,8 +42,7 @@ export function mapLabmatOrderToServiceRequests(order: LabmatOrder, source: stri
         emergencyContact: r?.phoneNumber,
         emergencyContactName: r?.name,
         emerContactRelationship: r?.relationship,
-        // TODO(Gap-1): relative.email, referral.referringPhone/Email/Address/InstitutionName,
-        // and insurance.* have no backend home yet — add once the schema is extended.
+        
     };
 
     const visit: VisitModel = {
@@ -59,7 +59,7 @@ export function mapLabmatOrderToServiceRequests(order: LabmatOrder, source: stri
         worklist: {
             patientID: p.patientId,                       // must match patient.id -> drives patient dedup
             patientName: p.patientName,
-            patientSex: normalizeGender(p.patientSex),
+            patientSex: normalizedSex,
             patientAge: p.patientAge,                     // worklist keeps the raw "35Y" string
             studyDate: s.studyDate ? new Date(s.studyDate) : null,
             studyNumber: s.studyId,
