@@ -68,8 +68,8 @@ const toNumberOrUndefined = (val: string): number | undefined => {
 export async function imagePushHandler(data: StableSeriesData, worklist: any): Promise<void> {
     const { seriesId, studyId, exportFolder, seriesFolder } = data;
 
-    if (!seriesId || !studyId || !exportFolder) {
-        throw new Error('Missing seriesId or studyId or exportFolder.');
+    if (!seriesId || !studyId || !exportFolder || !seriesFolder) {
+        throw new Error('Missing seriesId or studyId or exportFolder or seriesFolder.');
     }
 
     const seriesFolderPath = seriesFolder;

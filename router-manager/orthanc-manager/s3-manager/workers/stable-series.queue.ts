@@ -81,7 +81,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
                 innovxcareId = study?.id;
 
                 if (innovxcareId && stableSeries) {
-                    worklist?.studyUUID && await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID);
+                    worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
                     stableSeries.studyId = innovxcareId;
                     loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
                 } else {
@@ -89,8 +89,12 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
                 }
             }
 
-            // Push images
-            await imagePushHandler(stableSeries, worklist);
+            // Push images only if imagePush is not explicitly false
+            if (stableSeries?.imagePush !== false) {
+                await imagePushHandler(stableSeries, worklist);
+            } else {
+                loggerService.info(`Image push skipped for seriesId ${stableSeries?.seriesId} for patient: ${worklist?.patientName} as imagePush is set to false.`);
+            }
 
             loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully for patient ${worklist?.patientName}.`);
         } catch (error) {
