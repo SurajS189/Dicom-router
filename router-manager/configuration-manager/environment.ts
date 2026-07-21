@@ -77,6 +77,7 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
                 HEALTH_CHECK_MAXIMUM_LOG_FILES: CONSTANT.ROUTER_HEALTH_CHECK.MAXIMUM_LOG_FILES,
                 HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN: CONSTANT.ROUTER_HEALTH_CHECK.RETRY_COUNT_WHEN_DOWN,
                 HEALTH_CHECK_RETRY_DELAY_MS: CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS,
+                
             };
 
             if (!isPackaged) {
@@ -156,5 +157,12 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         HEALTH_CHECK_MAXIMUM_LOG_FILES: loadedConfig.HEALTH_CHECK_MAXIMUM_LOG_FILES || CONSTANT.ROUTER_HEALTH_CHECK.MAXIMUM_LOG_FILES,
         HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN: loadedConfig.HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN || CONSTANT.ROUTER_HEALTH_CHECK.RETRY_COUNT_WHEN_DOWN,
         HEALTH_CHECK_RETRY_DELAY_MS: loadedConfig.HEALTH_CHECK_RETRY_DELAY_MS || CONSTANT.ROUTER_HEALTH_CHECK.RETRY_DELAY_MS,
+        RADIO_SOURCE: loadedConfig.RADIO_SOURCE || CONSTANT.RADIO.SOURCE,
+        RADIO_DB_HOST: loadedConfig.RADIO_DB_HOST,                 
+        RADIO_DB_PORT: loadedConfig.RADIO_DB_PORT ?? 1433,        
+        RADIO_DB_USER: loadedConfig.RADIO_DB_USER,                 
+        RADIO_DB_PASSWORD: loadedConfig.RADIO_DB_PASSWORD,         
+        RADIO_DB_NAME: loadedConfig.RADIO_DB_NAME,                
+        RADIO_POLL_INTERVAL_MS: loadedConfig.RADIO_POLL_INTERVAL_MS ?? CONSTANT.RADIO.POLL_INTERVAL_MS, 
     });
 }

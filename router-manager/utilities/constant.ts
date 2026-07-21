@@ -252,6 +252,10 @@ export default {
         LOG_MAX_FILE_AGE_DAYS: 7,
         MAX_LOG_FILE_SIZE_MB: 10,
     },
+    RADIO:{
+        SOURCE:'RADIO',
+        POLL_INTERVAL_MS: 4000,       
+    },
     LOCAL_DB: {
         DEFAULT_DIR_NAME: 'local-db',
         NAME: 'innovxcare_router_local',

@@ -1,0 +1,71 @@
+
+import crypto from 'crypto';
+import type { ServiceRequestModel } from '../models-manager';
+
+
+
+
+function deriveModality(name:string){ 
+ const s = (name || '').toUpperCase();
+  if (s.includes('MRI')) return 'MR';
+  if (s.includes('CT')) return 'CT';
+  if (s.includes('DOPPLER') || s.includes('ULTRA') || s.includes('SONO') || s.includes('USG')) return 'US';
+  if (s.includes('MAMMO')) return 'MG';
+  if (s.includes('PET')) return 'PT';
+  if (s.includes('X-RAY') || s.includes('XRAY')) return 'XR';
+  return  "DX";
+}
+
+function studyUid(key: string): string {
+  const md5 = crypto.createHash('md5').update(key).digest('hex');
+  return `2.25.${BigInt('0x' + md5).toString()}`;
+}
+
+
+function cleanEmail(v: any): string | undefined {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v ?? '')) ? String(v) : undefined;   // backend: Joi.email()|null
+}
+function cleanPhone(v: any): string | undefined {
+  const d = String(v ?? '').replace(/\D/g, '');
+  return d.length === 10 ? d : undefined;                                              // backend: /^\d{10}$/|null
+}
+function cleanAge(v: any): string | undefined {
+  const n = parseInt(String(v ?? ''), 10);
+  return Number.isFinite(n) && n >= 0 && n <= 150 ? String(n) : undefined;             // patient.age: Joi.number 0..150
+}
+
+export function mapRisRow(row: any): ServiceRequestModel {
+  const studyKey = `${row.VisitId}-${row.DeptNo}`;
+  const age = cleanAge(row.Age);
+  return {
+    patient: {
+      id: row.VisitId,
+      name: row.PatientName,
+      gender: row.Sex,
+      age,
+      email: cleanEmail(row.Email),
+      address: row.PatientAddress,
+      phone: cleanPhone(row.Mobile),
+    },
+    visit: {
+      id: row.VisitId,
+    },
+    worklist: {
+      patientID: row.VisitId,
+      patientName: row.PatientName,
+      patientSex: row.Sex,
+      patientAge: age,
+      studyDescription: row.ProcedureName,
+      studyNumber: row.StudyId != null ? String(row.StudyId) : undefined,   // backend Joi.string(); SQL gives a number
+      modality: deriveModality(row.ProcedureName),
+      studyDate: row.StudyDate ? new Date(row.StudyDate) : null,
+      ascensionNumber: row.AscensionNumber || studyKey,
+      studyUUID: studyUid(studyKey),
+      referringPhysician: row.ReferringDoctor,
+      institutionName: row.ReferringInstitution,
+      institutionAddress: row.ReferringAddress,
+      source: 'RADIO',
+      externalId: studyKey,
+    },
+  };
+}
