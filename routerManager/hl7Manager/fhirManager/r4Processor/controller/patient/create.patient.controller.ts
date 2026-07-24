@@ -7,10 +7,13 @@
 import { Patient } from 'fhir/r4';
 import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhirToModel.patient.util';
 import { validatePatientResource } from '../../utils/validator/patient/patient.validator';
-import { CONSTANT } from '../../../../../utilities';
-import { PatientClient } from '../../../../../apiManager';
+import { CONSTANT, loggerService } from '../../../../../utilities';
+import { PatientService } from '../../../../../dbManager/services';
+import { inspect } from 'util';
+import { FHIRQueuePayload } from '../../../../../modelsManager/fhir-queue.model';
+import FHIRMessageQueue from '../../../worker/fhir-message-queue';
 
-const {STATUS_CODE} = CONSTANT;
+const { STATUS_CODE } = CONSTANT;
 
 /**
  * Receives patient data and add data to patient list database.
@@ -19,14 +22,35 @@ const {STATUS_CODE} = CONSTANT;
  * @return returns response whether patient is created or not.
  */
 export async function createPatient(data: Patient) {
+    try {
+        loggerService.info('FHIR R4: createPatient called.');
+        const payload: FHIRQueuePayload = {
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
+            resourceData: data,
+            timestamp: new Date().toISOString(),
+            version: CONSTANT.FHIR.VERSIONS.R4,
+        };
 
-    const validationResult = validatePatientResource(data);
-    if (!validationResult.isValid) {
-        console.error('FHIR Patient validation failed:', validationResult.message);
-        return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
+        await FHIRMessageQueue.enqueue(JSON.stringify(payload));
+        return { statusCode: STATUS_CODE.ACCEPT, data: null };
+    } catch (error) {
+        loggerService.error(`FHIR R4: createPatient error: ${inspect(error)}`);
+        throw error;
     }
+}
 
-    const response = fhirToModelPatientCreation(data);
-    const patient = await PatientClient.registerPatient(response);
-    return { statusCode: STATUS_CODE.SUCCESS, data: patient };
+export async function processPatient(data: Patient) {
+    try {
+        const validationResult = validatePatientResource(data);
+        if (!validationResult.isValid) {
+            loggerService.error(`FHIR Patient R4 validation failed: ${inspect(validationResult.message)}`);
+            return { result: validationResult , data: null };
+        }
+        const response = fhirToModelPatientCreation(data);
+        const patient = await PatientService.createAndStorePatient(response);
+        return patient;
+    } catch (error) {
+        loggerService.error(`FHIR R4: processPatient error: ${inspect(error)}`);
+        throw error;
+    }
 }

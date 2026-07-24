@@ -6,13 +6,15 @@
 
 import axios from 'axios';
 import { ENVIRONMENT } from '../configurationManager';
-import { CONSTANT, withRetry } from '../utilities';
-import { AuthResponse } from '../modelsManager/auth-response.model';
+import { CONSTANT, loggerService, withRetry } from '../utilities';
+import { AuthResponse } from '../modelsManager';
+import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
 let cachedToken: string | undefined = undefined;
 let tokenExpiry: number | undefined = undefined;
+const tokenRetryCount: number = parseInt(ENVIRONMENT.TOKEN_RETRY_COUNT || '', 10) || parseInt(CONSTANT.TOKEN_RETRY_COUNT, 10);
 
 export class AuthClient {
     /**
@@ -22,7 +24,7 @@ export class AuthClient {
      * @param retryCount - Number of retry attempts (default: CONSTANT.API_RETRY_COUNT)
      * @returns A valid access token as a string
      */
-    private static async login(retryCount: number = CONSTANT.API_RETRY_COUNT): Promise<string | undefined> {
+    private static async login(retryCount: number = tokenRetryCount): Promise<string | undefined> {
         if (!ENVIRONMENT.SERVER_API_USERNAME || !ENVIRONMENT.SERVER_API_PASSWORD) {
             throw new Error('Missing API credentials');
         }
@@ -47,9 +49,9 @@ export class AuthClient {
                 tokenExpiry = Date.now() + ((data.expiresIn ?? CONSTANT.DEFAULT_EXPIRATION_TIME_SECONDS) - CONSTANT.TOKEN_EXPIRATION_BUFFER_SECONDS) * CONSTANT.MILLISECONDS_PER_SECOND;
                 return cachedToken;
             }, 'login', retryCount);
-        } catch (err) {
-            console.error('Auth login failed: ', err);
-            throw err;
+        } catch (error) {
+            loggerService.error(`AuthClient: login, Auth login failed: ${inspect(error)}`);
+            throw error;
         }
     }
 

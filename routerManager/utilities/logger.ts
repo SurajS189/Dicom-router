@@ -1,0 +1,185 @@
+/**
+ * @file  logger.ts
+ * @description Logger class service for handling application logs.
+ */
+
+import winston, { Logger as WinstonLogger, transport } from 'winston';
+import path from 'path';
+import fs from 'fs';
+import os from 'os';
+import { CONSTANT } from '.';
+import { ENVIRONMENT } from '../configurationManager';
+import * as fsp from 'node:fs/promises';
+
+const STARTUP_TIMESTAMP = new Date()
+    .toISOString()
+    .replace(/[:.]/g, '-');
+
+const { CONFIGURATION } = CONSTANT;
+const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
+const BASE_LOG_DIR = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
+
+/**
+ * Logger class for handling console and file logging.
+ * Automatically chooses console or file transport based on whether
+ * the app is packaged or not.
+ */
+export class Logger {
+    private level: string;
+    private transports: transport[];
+    private winstonLogger: WinstonLogger;
+
+    /**
+     * Creates a new Logger instance.
+     */
+    constructor() {
+        this.level = CONFIGURATION.DEFAULT_LOG_LEVEL;
+        this.transports = [];
+
+        const isPackaged = this.isPackagedApp();
+
+        if (isPackaged) {
+            // packaged, file logs only
+            this.fileTransportSetup();
+        } else {
+            // non-packaged, colorized console logs
+            this.consoleTransportSetup();
+        }
+
+        this.winstonLogger = winston.createLogger({
+            level: this.level,
+            transports: this.transports,
+        });
+    }
+
+    /**
+     * Detects whether the application is running in a packaged environment.
+     * Uses `process.pkg` flag available when bundled with `pkg`.
+     *
+     * @returns True if the app is packaged; false otherwise.
+     */
+    private isPackagedApp(): boolean {
+        return !!(process as any).pkg;
+    }
+
+    /**
+     * Sets up a colorized console-based transport for development or non-packaged environments.
+     * Includes timestamps and colorized log levels for readability.
+     */
+    private consoleTransportSetup(): void {
+        this.transports.push(
+            new winston.transports.Console({
+                level: this.level,
+                handleExceptions: true,
+                format: winston.format.combine(
+                    winston.format.colorize({ all: true }),
+                    winston.format.timestamp({ format: ENVIRONMENT.LOG_TIME_FORMAT }),
+                    winston.format.printf((info) => `${info.timestamp} ${info.level}: ${info.message}`),
+                ),
+            }),
+        );
+    }
+
+    /**
+     * Sets up a file-based transport for packaged (production) environments.
+     * Creates a daily log file and performs automatic cleanup of logs older than 7 days.
+     */
+    private fileTransportSetup(): void {
+        try {
+            if (!fs.existsSync(BASE_LOG_DIR)) {
+                fs.mkdirSync(BASE_LOG_DIR, { recursive: true });
+            }
+
+            this.transports.push(
+                new winston.transports.File({
+                    filename: path.join(
+                        BASE_LOG_DIR,
+                        `${STARTUP_TIMESTAMP}.log`
+                    ),
+                    level: this.level,
+                    handleExceptions: true,
+                    maxsize: ENVIRONMENT.MAX_LOG_FILE_SIZE_MB * 1024 * 1024, // 10 MB
+                    format: winston.format.combine(
+                        winston.format.timestamp({
+                            format: ENVIRONMENT.LOG_TIME_FORMAT,
+                        }),
+                        winston.format.json(),
+                    ),
+                })
+            );
+        } catch (err) {
+            console.error(`Failed to create log directory ${BASE_LOG_DIR}:`, err);
+        }
+    }
+
+    /**
+     * Removes log files older than 7 days from the given directory.
+     *
+     * @param logDirectroy - Directory path containing log files.
+     */
+    public async cleanupOldLogs(logDirectory: string = BASE_LOG_DIR): Promise<void> {
+        try {
+            const files = await fsp.readdir(logDirectory);
+            const maxFileAgeDays = ENVIRONMENT.LOG_MAX_FILE_AGE_DAYS ?? CONSTANT.CONFIGURATION.LOG_MAX_FILE_AGE_DAYS;
+
+            // Identify the current log file (skip it)
+            const today = new globalThis.Date().getTime();
+            const DATE_PREFIX_REGEX = /^(\d{4}-\d{2}-\d{2})/;
+
+            const deletionTasks = files.map(async (file) => {
+                const filePath = path.join(logDirectory, file);
+
+                const match = DATE_PREFIX_REGEX.exec(file);
+                if (!match) return;
+
+                const fileDate = new Date(match[1]);
+                if (isNaN(fileDate.getTime())) return;
+
+                const ageDays = (today - fileDate.getTime()) / (1000 * 60 * 60 * 24);
+
+                if (ageDays > maxFileAgeDays) {
+                    try {
+                        await fsp.unlink(filePath);
+                        console.log(`[clean-up] Deleted old log file: ${file}`);
+                    } catch (err) {
+                        console.error(`Failed to delete log file ${file}:`, err);
+                    }
+                }
+            });
+
+            await Promise.allSettled(deletionTasks);
+        } catch (err) {
+            console.error(`Failed to access log directory ${logDirectory}:`, err);
+        }
+    }
+
+    /**
+     * Logs an informational message.
+     *
+     * @param message - The message to log.
+     */
+    public info(message: string) {
+        this.winstonLogger.info(message);
+    }
+
+    /**
+     * Logs an error message.
+     *
+     * @param message - The message to log.
+     */
+    public error(message: string) {
+        this.winstonLogger.error(message);
+    }
+
+    /**
+     * Logs a warning message.
+     *
+     * @param message - The message to log.
+     */
+    public warn(message: string) {
+        this.winstonLogger.warn(message);
+    }
+}
+
+const loggerService = new Logger();
+export default loggerService;

@@ -18,18 +18,25 @@ export default {
     TOKEN_EXPIRATION_BUFFER_SECONDS: 30,
     MILLISECONDS_PER_SECOND: 1000,
     API_RETRY_COUNT: 3,
+    TOKEN_RETRY_COUNT: '3',
     RETRY_DELAY_MS: 1000,
-    EXAM_STATUS: {
-        NOT_STARTED: 'notStarted',
-        SCHEDULED: 'Scheduled',
-        COMPLETED: 'Completed',
-        OK: 'OK',
+    ENOENT: 'ENOENT',
+    DEFAULT_VISIT_STATUS: 'Registered',
+    OK_STATUS: 'OK',
+    UNKNOWN_ERROR: 'Unknown Error',
+    DEFAULT_PATIENT_NAME: 'ANONYMOUS',
+    CREATE_WL_WITH_WORKLIST_ID: true,
+    PACS_SYNC_STATUS: {
+        SCHEDULED: 'SCHEDULED',
+        STARTED: 'STARTED',
+        COMPLETED: 'COMPLETED',
     },
     STATUS_CODE: {
         SUCCESS: 200,
         ACCEPT: 202,
         BAD_REQUEST: 400,
         NOT_FOUND: 404,
+        INTERNAL_SERVER_ERROR: 500,
     },
     ENV: {
         LOCAL_ENV: 'local',
@@ -66,9 +73,9 @@ export default {
             CONTROL_ID: 'MSH.10',
         },
         ID_CONFIG: {
-            RANDOM_MAX: 100000,       // Generates numbers 0–99999
-            RANDOM_PAD_LENGTH: 5,     // Ensures 5 digits
-            LENGTH: 20,               // Total length of the output string
+            RANDOM_MAX: 100000, // Generates numbers 0–99999
+            RANDOM_PAD_LENGTH: 5, // Ensures 5 digits
+            LENGTH: 20, // Total length of the output string
         },
         V2_6: {
             VERSION: '2.6',
@@ -91,6 +98,7 @@ export default {
                 DOB: 'PID.7',
                 EMERGENCY_CONTACT_FIRST_NAME: 'NK1.2.1',
                 EMERGENCY_CONTACT_MIDDLE_NAME: 'NK1.2.2',
+                EMERGENCY_CONTACT_NUMBER: 'NK1.5',
                 AADHAAR: 'PID.19',
                 ID: 'PID.2',
                 ACCOUNT_NUMBER: 'PID.18',
@@ -106,7 +114,7 @@ export default {
                 RESPONSE: {
                     MESSAGE_TYPE: 'RSP',
                     TRIGGER_EVENT: 'K11',
-                }
+                },
             },
             QUERY_REPORT_LEGACY: {
                 REPORT: 'REPORT',
@@ -118,7 +126,7 @@ export default {
                 RESPONSE: {
                     MESSAGE_TYPE: 'ORF',
                     TRIGGER_EVENT: 'R04',
-                }
+                },
             },
             ADMIT_VISIT: {
                 MESSAGE_TYPE: 'ADT',
@@ -126,6 +134,7 @@ export default {
                 PATIENT_CLASS: 'PV1.2',
                 ACCOUNT_STATUS: 'PV1.41',
                 ADMIT_DATE: 'PV1.44',
+                ID: 'PV1.19',
             },
             ORDER_CREATE: {
                 MESSAGE_TYPE: 'ORM',
@@ -142,13 +151,11 @@ export default {
                 ANATOMY: 'OBR.31',
                 REPORTING_DOCTOR: 'OBR.32',
                 SCHEDULED_DATE: 'OBR.36',
-            }
-        }
+            },
+        },
     },
     FHIR: {
         PORT: '3000',
-        VISIT_RESOURCE_TYPE: 'Encounter',
-        SERVICE_REQUEST_RESOURCE_TYPE: 'ServiceRequest',
         STATUS: 'active',
         PATIENT_REGISTERATION: {
             RESOURCE_TYPE: 'Patient',
@@ -157,26 +164,86 @@ export default {
             AADHAAR_SYSTEM: 'https://uidai.gov.in',
             EMERGENCY_CONTACT_CODE: 'C',
         },
-        DIAGNOSTIC_REPORT: {
-            RESOURCE_TYPE: 'DiagnosticReport',
-        }
+        RESOURCE_TYPE: {
+            PATIENT: 'Patient',
+            ENCOUNTER: 'Encounter',
+            DIAGNOSTIC_REPORT: 'DiagnosticReport',
+            SERVICE_REQUEST: 'ServiceRequest',
+            BUNDLE: 'Bundle',
+        },
+        VERSIONS: {
+            R4: 'R4',
+        },
     },
     ORTHANC: {
         PORT: '3500',
         DEVICE: 'ORTHANC',
+        DICOM_AETITLE: 'INNOVXCARE',
+        DICOM_PORT: 4242,
         TYPE: 'AUTO',
-        EXPORT_FOLDER: 'OrthancSeriesExports',
+        WORKLIST_FOLDER_PATH: 'Worklists',
+        EXPORT_FOLDER_PATH: 'OrthancSeriesExports',
         STATUS: 'notStarted',
-        STATUS_URL: 'http://localhost:8042/system',
+        STATUS_URL: 'http://127.0.0.1:8042',
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: 'true',
         ORTHANC_START_STOP_PROCESS_INTERVAL_MS: 5000,
         MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS: 15000,
-        WORKLIST_LIMIT: '1',
+        MWL_CLEANUP_OLD_FILES_PROCESS_INTERVAL_MS: 3600000, // 1 hour
+        MWL_FILE_AGE_THRESHOLD_DAYS: 14,
+        DATA_RETENTION_DAYS: 14,
+        REPLACE_ORTHANC_CONFIG_JSON: false,
+        REPLACE_ORTHANC_LUA_SCRIPT: false,
+        REPLACE_ORTHANC_RUN_SCRIPT: false,
+        STABLE_SERIES_ENDPOINT: '/orthanc-handler/stableseries',
+        DICOM_MODALITIES: {
+            'dvtk': [ 'DVTK', 'IP-ADDRESS', 104 ] as [string, string, number],
+        },
     },
-    S3MANAGE:{
+    S3MANAGE: {
         S3_UPLOAD_RETRY_COUNT: 2,
         S3UPLOAD_PROCESS_INTERVAL_MS: 1000,
         S3UPLOAD_RETRY_PROCESS_INTERVAL_MS: 1000,
-        CONTENT_TYPE_ZIP: 'application/zip'
+        CONTENT_TYPE_ZIP: 'application/zip',
+    },
+    PACKAGE: {
+        PLATFORM: {
+            WINDOWS: 'win32',
+            MAC: 'darwin',
+            LINUX: 'linux',
+        },
+    },
+    CONFIGURATION: {
+        DEFAULT_CONFIG_DIR_NAME: '.spark-dicom-router',
+        DEFAULT_CONFIG_FILE_NAME: 'config.json',
+        APP: 'ixc-dicom-router-app',
+        APP_TYPE: 'Backend',
+        DEFAULT_LOG_LEVEL: 'info',
+        LOG_DIRECTORY: 'logs',
+        LOG_TIME_FORMAT: 'YYYY-MM-DD HH:mm:ss',
+        LOG_MAX_FILE_AGE_DAYS: 7,
+        MAX_LOG_FILE_SIZE_MB: 10,
+    },
+    LOCAL_DB: {
+        DEFAULT_DIR_NAME: 'local-db',
+        NAME: 'innovxcare_router_local',
+        MIGRATION_DIR_NAME: 'assets/migrations',
+        SQL_TRANSACTION: {
+            BEGIN: 'BEGIN;',
+            COMMIT: 'COMMIT;',
+            ROLLBACK: 'ROLLBACK;',
+        },
+        RETENTION_DAYS: 14,
+        BUSY: 'SQLITE_BUSY',
+        RETRY_COUNT: 1,
+        DELAY: 50,
+    },
+    QUEUE: {
+        RETRY_COUNT: 3,
+        RETENTION_DAYS: 14,
+        CONCURRENCY: 1,
+    },
+    TRASHER: {
+        TURN_ON_TRASHER: true,
+        TRASHER_CRON_SCHEDULE: '0 0 * * *', // run every day
     }
 };

@@ -5,7 +5,7 @@
  */
 
 import { Encounter } from 'fhir/r4';
-import { VisitModel } from '../../../../../types/create.visit.model';
+import { PatientVisitModel } from '../../../../../../modelsManager';
 
 /**
  * This function is to parse the FHIR Json to DB model.
@@ -13,11 +13,12 @@ import { VisitModel } from '../../../../../types/create.visit.model';
  * @param {any} data - FHIR data.
  * @returns returns data in DB format.
  */
-export function fhirToModelVisitCreation(data: Encounter): VisitModel {
+export function fhirToModelVisitCreation(data: Encounter): PatientVisitModel {
 
     return {
         patientVisit: {
             visitStatus: data.extension?.[0]?.valueString,
+            id: data?.id
         },
         patient: {
             id: data?.subject?.identifier?.value

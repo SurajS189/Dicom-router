@@ -4,11 +4,12 @@
  * @author Quest-Global
  */
 
-import { CONSTANT } from '../../../../../utilities';
-import { DiagnosticReportModel } from '../../../../types/diagnostic-report.model';
+import { inspect } from 'util';
+import { DiagnosticReportModel } from '../../../../../modelsManager';
+import { CONSTANT, loggerService } from '../../../../../utilities';
 import { modelToFhirGetDiagnosticReport } from '../../utils/mapper/diagnosticreport/modelToFhir.diagnosticreport.util';
 
-const {STATUS_CODE} = CONSTANT;
+const { STATUS_CODE } = CONSTANT;
 
 /**
  * Receives patient id and returns a diagnostic report.
@@ -18,17 +19,24 @@ const {STATUS_CODE} = CONSTANT;
  */
 export function getDiagnosticReport(id: string) {
 
-    if (!id || id === '0') {
-        console.error('FHIR Patient validation failed: id should have a valid non-zero value.');
-        return { statusCode: STATUS_CODE.BAD_REQUEST, data: 'Report id is invalid.' };
+    try {
+        loggerService.info('FHIR R4: getDiagnosticReport called.');
+        if (!id || id === '0') {
+            loggerService.error('FHIR Patient validation failed: id should have a valid non-zero value.');
+            return { statusCode: STATUS_CODE.BAD_REQUEST, data: 'Report id is invalid.' };
+        }
+
+        // TODO: Add PDF file path with dynamic S3 integration; pdfData = getPDFData();
+        // Temporary data used for development/testing only.
+        const pdfData: DiagnosticReportModel = {
+            id,
+            base64Pdf: 'dummy-base64-string'
+        };
+        const response = modelToFhirGetDiagnosticReport(pdfData);
+        return { statusCode: STATUS_CODE.SUCCESS, data: response };
+    } catch (error) {
+        loggerService.error(`FHIR R4: getDiagnosticReport error: ${inspect(error)}`);
+        throw error;
     }
 
-    // TODO: Add PDF file path with dynamic S3 integration; pdfData = getPDFData();
-    // Temporary data used for development/testing only.
-    const pdfData: DiagnosticReportModel = {
-        id,
-        base64Pdf: 'dummy-base64-string'
-    };
-    const response = modelToFhirGetDiagnosticReport(pdfData);
-    return { statusCode: STATUS_CODE.SUCCESS, data: response };
 }

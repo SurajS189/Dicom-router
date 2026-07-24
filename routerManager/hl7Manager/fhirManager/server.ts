@@ -7,7 +7,8 @@
 import express from 'express';
 import commonFhirRoutes from './routes/common.route';
 import { ENVIRONMENT } from '../../configurationManager';
-import { CONSTANT } from '../../utilities';
+import { CONSTANT, loggerService } from '../../utilities';
+import { inspect } from 'util';
 
 const app = express();
 const PORT: number = parseInt(ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT, CONSTANT.STRING_BASE) || Number(CONSTANT.FHIR.PORT);
@@ -25,8 +26,28 @@ export async function startFHIRServer(): Promise<void> {
     /* Route for FHIR */
     app.use('/fhir', commonFhirRoutes);
 
+    app.use((err: any, req: express.Request, res: express.Response) => {
+        let message = err?.message || err?.response?.message;
+        const code = err.status || CONSTANT.STATUS_CODE.INTERNAL_SERVER_ERROR;
+        let details = null;
+
+        if (err.isAxiosError) {
+            message = err.message || 'Axios error';
+            details = err.response?.data || err.toJSON();
+        } else if (err instanceof Error) {
+            ({ message } = err as Error);
+        }
+
+        loggerService.error(`Unhandled error: ${inspect(err)}`);
+        const responseBody = {
+            message,
+            ...(details && { details }),
+        };
+        res.status(code).json(responseBody);
+    });
+
     app.listen(PORT, () => {
-        console.log(`FHIR Router Server listening on port ${PORT}`);
+        loggerService.info(`FHIR Router Server listening on port ${PORT}`);
     });
 
 }

@@ -5,7 +5,7 @@
  */
 
 import { DiagnosticReport } from 'fhir/r4';
-import { DiagnosticReportModel } from '../../../../../types/diagnostic-report.model';
+import { DiagnosticReportModel } from '../../../../../../modelsManager';
 
 /**
  * @function - Receives diagnostic report and

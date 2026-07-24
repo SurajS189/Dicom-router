@@ -18,14 +18,14 @@ const QUERY = CONSTANT.HL7.V2_6.QUERY_REPORT;
  * @returns - Returns HL7 response message.
  */
 export function createRSPK11Response(original: Message): string {
-    const messageControlId = getHl7Element(original, HEADER.CONTROL_ID).toString();
-    const queryTag = getHl7Element(original, QUERY.QUERY_TAG).toString();
-    const recievingApp = getHl7Element(original, HEADER.RECIEVING_APP).toString();
-    const recievingFac = getHl7Element(original, HEADER.RECIEVING_FACILITY).toString();
-    const sendingApp = getHl7Element(original, HEADER.SENDING_APP).toString();
-    const sendingFac = getHl7Element(original, HEADER.SENDING_FACILITY).toString();
-    const qrdSegment = getHl7Element(original, QUERY.QUERY).toString();
-    const queryName = getHl7Element(original, QUERY.QUERY_NAME).toString();
+    const messageControlId = getHl7Element(original, HEADER.CONTROL_ID)?.toString();
+    const queryTag = getHl7Element(original, QUERY.QUERY_TAG)?.toString();
+    const recievingApp = getHl7Element(original, HEADER.RECIEVING_APP)?.toString();
+    const recievingFac = getHl7Element(original, HEADER.RECIEVING_FACILITY)?.toString();
+    const sendingApp = getHl7Element(original, HEADER.SENDING_APP)?.toString();
+    const sendingFac = getHl7Element(original, HEADER.SENDING_FACILITY)?.toString();
+    const qrdSegment = getHl7Element(original, QUERY.QUERY)?.toString();
+    const queryName = getHl7Element(original, QUERY.QUERY_NAME)?.toString();
     const msh = `${HEADER.HEADER}|^~\\&|${sendingApp}|${sendingFac}|${recievingApp}|${recievingFac}|${getHl7Timestamp()}||RSP^K11|${messageControlId}|P|2.6`;
 
     const response = new Message({ text: msh });
@@ -36,9 +36,9 @@ export function createRSPK11Response(original: Message): string {
 
     const qak = response.addSegment(CONSTANT.HL7.MESSAGE_ACK);
     qak.set(1, queryTag);
-    qak.set(2, CONSTANT.EXAM_STATUS.OK);
+    qak.set(2, CONSTANT.OK_STATUS);
 
-    response.addSegment(qrdSegment);
+    if (qrdSegment) response.addSegment(qrdSegment);
 
     if (queryName === QUERY.REPORT) {
 
@@ -57,7 +57,7 @@ export function createRSPK11Response(original: Message): string {
  * @param {string} qrdSegment - Query message
  * @returns - Returns error response.
  */
-function generateHl7ErrorMessage(msh: string, messageControlId: string, queryTag: string, qrdSegment: string): string {
+function generateHl7ErrorMessage(msh: string, messageControlId?: string, queryTag?: string, qrdSegment?: string): string {
     const errorResponse = new Message({ text: msh });
 
     const msaError = errorResponse.addSegment(CONSTANT.HL7.MESSAGE_SEGMENT);
@@ -68,7 +68,7 @@ function generateHl7ErrorMessage(msh: string, messageControlId: string, queryTag
     qakError.set(1, queryTag);
     qakError.set(2, CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
 
-    errorResponse.addSegment(qrdSegment);
+    if (qrdSegment) errorResponse.addSegment(qrdSegment);
 
     return errorResponse.toString();
 }

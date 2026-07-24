@@ -5,9 +5,9 @@
  */
 
 import { ENVIRONMENT } from '../configurationManager';
-import { axiosInstance, CONSTANT, withRetry } from '../utilities';
-import { PatientModel } from '../hl7Manager/types/create.patient.model';
-import { VisitModel } from '../hl7Manager/types/create.visit.model';
+import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
+import { PatientModel, PatientVisitModel } from '../modelsManager';
+import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -28,7 +28,7 @@ export class PatientClient {
                 return response.data;
             }, 'registerPatient');
         } catch (error) {
-            console.error('Failed to register patient: ', error);
+            loggerService.error(`PatientClient: registerPatient, Failed to register patient: ${inspect(error)}`);
             throw error;
         }
     }
@@ -40,7 +40,7 @@ export class PatientClient {
      * @param visit - The visit information to create
      * @returns The API response data containing the created visit details
      */
-    static async createVisit(visit: VisitModel) {
+    static async createVisit(visit: PatientVisitModel) {
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/patient/visit`,
@@ -49,7 +49,7 @@ export class PatientClient {
                 return response.data;
             }, 'createVisit');
         } catch (error) {
-            console.error('Failed to create visit: ', error);
+            loggerService.error(`PatientClient: createVisit, Failed to create visit: ${inspect(error)}`);
             throw error;
         }
     }

@@ -129,9 +129,8 @@ Update below values in ~/.spark-dicom-router/config.json for local development
   "SERVER_API_URL": "http://localhost:5005/local/dicom",
   "SERVER_API_USERNAME": "",
   "SERVER_API_PASSWORD": "",
-  "ORTHANC_STATUS_URL": "http://localhost:8042/system",
+  "ORTHANC_STATUS_URL": "http://127.0.0.1:8042",
   "ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN": "true",
-  "ORTHANC_WORKLIST_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/Worklists",
   "ORTHANC_START_COMMAND_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command"
 }
 
@@ -243,9 +242,8 @@ Both these schemas are making use of json-schema-draft-06 which can be download 
 ##### Orthanc Version: Orthanc-MacOS-25.6.4-stable
 
 #### Configure for ORTHANC in env. file and run the emulator: 
-- ORTHANC_WORKLIST_PATH : Folder to store worklist files 
 - ORTHANC_START_COMMAND_PATH: The command to start orthanc.
-- ORTHANC_STATUS_URL: The url to ping whether orthanc is up. (http://localhost:8042/system)
+- ORTHANC_STATUS_URL: The url to ping whether orthanc is up. (http://127.0.0.1:8042)
 - ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: (boolean) Whether to shutdown orthanc when router is shutdowned.
 
 #### Configuration of Orthanc

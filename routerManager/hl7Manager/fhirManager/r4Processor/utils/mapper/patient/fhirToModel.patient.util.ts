@@ -5,8 +5,8 @@
  */
 
 import { Patient } from 'fhir/r4';
-import { PatientModel } from '../../../../../types/create.patient.model';
-import { CONSTANT } from '../../../../../../utilities';
+import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../utilities';
+import { PatientModel } from '../../../../../../modelsManager';
 
 const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
 
@@ -18,19 +18,23 @@ const REGISTERATION = CONSTANT.FHIR.PATIENT_REGISTERATION;
  */
 export function fhirToModelPatientCreation(data: Patient): PatientModel {
 
-    const emergencyPhone = data?.contact?.find
-    (contact => contact.relationship?.some(rel => rel.coding?.some(coding => coding.code == REGISTERATION.EMERGENCY_CONTACT_CODE)))
-        ?.telecom?.find(t => t.system === REGISTERATION.PHONE_SYSTEM)?.value;
+    const emergencyPhone = data?.contact?.find(
+        contact => contact.relationship?.some(rel => rel.coding?.some(
+            coding => coding.code == REGISTERATION.EMERGENCY_CONTACT_CODE
+        )
+        )
+    )?.telecom?.find(t => t.system === REGISTERATION.PHONE_SYSTEM)?.value;
 
     return {
         name: data?.name?.[0]?.text,
-        gender: data?.gender || '',
+        gender: normalizeGender(data?.gender),
         address: data?.address?.[0]?.text,
         email: data?.telecom?.find(t => t.system == REGISTERATION.EMAIL_SYSTEM)?.value,
         phone: data?.telecom?.find(t => t.system == REGISTERATION.PHONE_SYSTEM)?.value,
         aadhaarNo: data?.identifier?.find(t => t.system == REGISTERATION.AADHAAR_SYSTEM)?.value,
         dob: data?.birthDate,
-        emergencyContact: emergencyPhone
+        emergencyContact: emergencyPhone,
+        age: calculateAgeFromDOB(data?.birthDate ?? ''),
+        id: data?.identifier?.[0]?.value,
     };
-
 }

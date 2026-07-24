@@ -5,12 +5,15 @@
  */
 
 import { ServiceRequest } from 'fhir/r4';
-import { CONSTANT } from '../../../../../utilities';
+import { CONSTANT, loggerService } from '../../../../../utilities';
 import { validateServiceRequestResource } from '../../utils/validator/serviceRequest/serviceRequest.validator';
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/servicerequest/fhirToModel.servicerequest.util';
-import { WorklistClient } from '../../../../../apiManager';
+import { WorklistService } from '../../../../../dbManager/services';
+import { inspect } from 'util';
+import { FHIRQueuePayload } from '../../../../../modelsManager/fhir-queue.model';
+import FHIRMessageQueue from '../../../worker/fhir-message-queue';
 
-const {STATUS_CODE} = CONSTANT;
+const { STATUS_CODE } = CONSTANT;
 
 /**
  * creating service request and add data to worklist DB.
@@ -20,13 +23,36 @@ const {STATUS_CODE} = CONSTANT;
  */
 export async function createServiceRequest(data: ServiceRequest) {
 
-    const validationResult = validateServiceRequestResource(data);
-    if (!validationResult.isValid) {
-        console.error('FHIR service request validation failed:', validationResult.message);
-        return { statusCode: STATUS_CODE.BAD_REQUEST, data: validationResult };
+    try {
+        loggerService.info('FHIR R4: createServiceRequest called');
+        const payload: FHIRQueuePayload = {
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST, // Ensure this constant exists
+            resourceData: data,
+            timestamp: new Date().toISOString(),
+            version: CONSTANT.FHIR.VERSIONS.R4,
+        };
+
+        await FHIRMessageQueue.enqueue(JSON.stringify(payload));
+        return { statusCode: STATUS_CODE.ACCEPT, data: null };
+    } catch (error) {
+        loggerService.error(`FHIR R4: createServiceRequest error: ${inspect(error)}`);
+        throw error;
     }
 
-    const response = fhirToModelServiceRequestCreation(data);
-    const serviceRequest = await WorklistClient.create(response);
-    return { statusCode: STATUS_CODE.SUCCESS, data: serviceRequest };
+}
+
+export async function processServiceRequest(data: ServiceRequest) {
+    try {
+        const validationResult = validateServiceRequestResource(data);
+        if (!validationResult.isValid) {
+            loggerService.error(`FHIR ServiceRequest R4 validation failed: ${inspect(validationResult.message)}`);
+            return { result: validationResult };
+        }
+        const response = fhirToModelServiceRequestCreation(data);
+        const serviceRequest = await WorklistService.createAndStoreServiceRequest(response);
+        return serviceRequest;
+    } catch (error) {
+        loggerService.error(`FHIR R4: processServiceRequest error: ${inspect(error)}`);
+        throw error;
+    }
 }

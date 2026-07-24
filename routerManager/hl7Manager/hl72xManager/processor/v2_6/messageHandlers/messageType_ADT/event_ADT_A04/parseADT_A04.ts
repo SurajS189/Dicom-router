@@ -4,8 +4,8 @@
  * @author Quest-Global
  */
 
-import { CONSTANT } from '../../../../../../../utilities';
-import { PatientModel } from '../../../../../../types/create.patient.model';
+import { PatientModel } from '../../../../../../../modelsManager';
+import { calculateAgeFromDOB, CONSTANT, normalizeGender } from '../../../../../../../utilities';
 import { getHl7Element } from '../../../../../utils';
 import { Message } from 'node-hl7-client';
 
@@ -23,9 +23,11 @@ export function parseADT_A04(message: Message): PatientModel {
         email: getHl7Element(message, PATIENT.EMAIL),
         address: getHl7Element(message, PATIENT.ADDRESS),
         phone: getHl7Element(message, PATIENT.PHONE),
-        gender: getHl7Element(message, PATIENT.GENDER),
+        gender: normalizeGender(getHl7Element(message, PATIENT.GENDER)),
         dob: getHl7Element(message, PATIENT.DOB),
-        emergencyContact: `${getHl7Element(message, PATIENT.EMERGENCY_CONTACT_FIRST_NAME)} ${getHl7Element(message, PATIENT.MIDDLE_NAME)}`.trim(),
+        emergencyContact: getHl7Element(message, PATIENT.EMERGENCY_CONTACT_NUMBER),
         aadhaarNo: getHl7Element(message, PATIENT.AADHAAR),
+        age: calculateAgeFromDOB(getHl7Element(message, PATIENT.DOB) ?? ''),
+        id: getHl7Element(message, PATIENT.ID),
     };
 }
