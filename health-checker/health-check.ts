@@ -184,6 +184,11 @@ async function monitor(config: Partial<EnvironmentConfig>) {
 
     logger.info(`Monitoring router on port ${port} on endpoint ${CONSTANT.ROUTER_HEALTH_CHECK.HEALTH_ENDPOINT}`);
 
+    if (!cron.validate(schedule)) {
+        logger.error(`Invalid health check cron schedule: ${schedule}`);
+        return;
+    }
+
     cron.schedule(schedule, () => {
         evaluate().catch((err) => {
             logger.error(`Health check execution failed: ${err}`);
