@@ -112,6 +112,9 @@ export class WorklistClient {
      */
     static async updateWorklistById(id: string, payload: WorklistUpdateModel) {
         loggerService.info('WorklistClient: updateWorklistById called.');
+        if (typeof id !== 'string' || id.trim().length === 0) {
+            throw new Error('WorklistClient: updateWorklistById, Worklist ID must be a non-empty string.');
+        }
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.put(`${API_BASE}/study/worklist/${id}`, payload);
