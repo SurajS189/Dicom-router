@@ -8,7 +8,7 @@
  */
 exports.up = async function (knex) {
   await knex.schema.createTable('tb_worklist_map', (table) => {
-    table.text('id').primary();
+    table.text('id').notNullable().primary();
 
     table.text('worklist_id')
       .notNullable();
