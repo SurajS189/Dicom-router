@@ -30,7 +30,7 @@ export class ReportClient {
                 return response.data;
             }, 'getReports');
         } catch (error) {
-            loggerService.error(`ReportClient: getReports, Failed to get worklist by status: ${inspect(error)}`);
+            loggerService.error(`ReportClient: getReports, Failed to get reports for range ${from} - ${to} status: ${inspect(error)}`);
             throw error;
         }
     }
