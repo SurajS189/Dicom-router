@@ -55,11 +55,14 @@ export class ReportClient {
         }
     }
 
+    /*
+    *
+    */
     static async sendReportToFHIRApi(apiurl: string, payload: DiagnosticReport) {
         loggerService.info('ReportClient: sendReportToFHIRApi called.');
         try {
             return await withRetry(async() => {
-                const response = await axiosInstanceWithoutAuth.post(`${apiurl}`, { payload });
+                const response = await axiosInstanceWithoutAuth.post(`${apiurl}`, payload);
                 return response.data;
             }, 'sendReportToFHIRApi');
         } catch (error) {
