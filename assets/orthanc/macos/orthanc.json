@@ -53,6 +53,7 @@
   "Database" : "Worklists"
 },
 
+  // WebViewer is not required for the router application, but this part is being retained for reference.
   "WebViewer" : {
     "CachePath" : "WebViewerCache",
     "CacheSize" : 10,
