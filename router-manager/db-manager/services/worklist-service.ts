@@ -10,7 +10,7 @@ import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } f
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { WorklistDataQueue } from '../../orthanc-manager/mwl-manager/queues/worklist-data.queue';
-import { WorklistCancelModel, WorklistQueueItem } from '../../models-manager/worklist.model';
+import { WorklistCancelModel, WorklistModel, WorklistQueueItem } from '../../models-manager/worklist.model';
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {
         loggerService.info('WorklistService.createAndStoreServiceRequest called.');
@@ -221,9 +221,8 @@ class WorklistService {
             const response = await WorklistClient.getWorklists(fromDate, toDate);
 
             const raw = response?.data ?? [];
-            const convertedWorklists: WorklistQueueItem[] = Array.isArray(raw)
-                ? convertKeysToSnakeCase(raw)
-                : [];
+            const worklists: WorklistModel[] = Array.isArray(raw) ? raw : [];
+            const convertedWorklists: WorklistQueueItem[] = convertKeysToSnakeCase(worklists);
 
             loggerService.warn(`WorklistService: Fetched ${convertedWorklists.length} worklists from ${fromDate} to ${toDate}.`);
             loggerService.warn(`convertedWorklists: ${JSON.stringify(convertedWorklists)}`);
