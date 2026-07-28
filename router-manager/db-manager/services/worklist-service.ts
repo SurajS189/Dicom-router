@@ -228,8 +228,8 @@ class WorklistService {
             loggerService.warn(`convertedWorklists: ${JSON.stringify(convertedWorklists)}`);
 
             // 2. Save each worklist locally
-            if (convertedWorklists.length > 0) {
-                await WorklistRepository.bulkInsert(convertedWorklists);
+            if (worklists.length > 0) {
+                await WorklistRepository.bulkInsert(worklists);
                 for (const item of convertedWorklists) {
                     await WorklistDataQueue.enqueue(item);
                 }
