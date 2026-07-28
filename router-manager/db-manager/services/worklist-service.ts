@@ -224,7 +224,7 @@ class WorklistService {
         }
     }
 
-    async cancelOrder(data: WorklistCancelModel): Promise<void> {
+    async cancelOrder(data: WorklistCancelModel): Promise<any> {
         try {
             loggerService.info('WorklistService.cancelOrder called.');
 
