@@ -11,7 +11,7 @@ import { PatientRepository, VisitRepository, WorklistRepository } from '../repos
 import { CancelVisitModel } from '../../models-manager/patient-visit.model';
 
 class VisitService {
-    async createAndStoreVisit(visitData: PatientVisitModel): Promise<void> {
+    async createAndStoreVisit(visitData: PatientVisitModel): Promise<any> {
         loggerService.info('VisitService.createAndStoreVisit called.');
 
         try {
