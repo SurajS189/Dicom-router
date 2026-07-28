@@ -353,6 +353,8 @@ export default {
         RETRY_COUNT_WHEN_DOWN: 3,
         RETRY_DELAY_MS: 15000,
         HEALTH_CHECK_TIMEOUT_MS: 5000,
+        RESTART_CHECK_INTERVAL_MS: 5000,
+        RESTART_TIMEOUT_MS: 60000,
         MAXIMUM_LOG_FILES: 3,
     },
     TRASHER: {
