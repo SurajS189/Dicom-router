@@ -11,6 +11,12 @@ import { inspect } from 'util';
 import knex from '../knex';
 import { RepositoryBase } from './repository-base';
 
+const maskUid = (uid?: string): string => {
+    if (!uid) return '';
+    if (uid.length <= 4) return uid;
+    return `${uid.slice(0, 4)}${'x'.repeat(uid.length - 4)}`;
+};
+
 class PatientRepository extends RepositoryBase {
     constructor() {
         super(knex, 'tb_patient');
@@ -32,7 +38,7 @@ class PatientRepository extends RepositoryBase {
                 gender: patient.gender,
                 dob: patient.dob,
                 emergency_contact: patient.emergencyContact,
-                uid_number: patient.uidNumber,
+                uid_number: maskUid(patient.uidNumber),
                 innovxcare_id: patient.innovxcareId,
                 external_id: patient.id,
             });
