@@ -65,6 +65,12 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
             }
         }
 
+        // After all attachment download attempts have completed
+        if (presentedForm.length === 0) {
+            loggerService.error(`FHIR R4: sendDiagnosticReport - No report attachments could be retrieved for report id: ${modal.id}.`);
+            return null;
+        }
+
         // Build the FHIR DiagnosticReport resource
         const diagnosticReport: DiagnosticReport = buildDiagnosticReport(modal, presentedForm);
 
