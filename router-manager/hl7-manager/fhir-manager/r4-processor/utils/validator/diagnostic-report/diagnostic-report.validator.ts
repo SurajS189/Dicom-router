@@ -20,7 +20,7 @@ const validateDiagnosticReport = rawValidator;
 /**
  * To validate the fhir json for Diagnostic Report resource.
  * @param {any} diagnosticReport - Diagnostic Report resource in FHIR format.
- * @return - returns true or false and message according to the DB format.
+ * @return {{ isValid: boolean; message: string }} - Validation result containing
  */
 export function validateDiagnosticReportResource(diagnosticReport: any): {
     isValid: boolean;
