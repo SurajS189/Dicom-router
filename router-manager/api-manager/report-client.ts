@@ -55,9 +55,13 @@ export class ReportClient {
         }
     }
 
-    /*
-    *
-    */
+    /**
+     * Send a DiagnosticReport resource to the specified FHIR API endpoint.
+     *
+     * @param {string} apiurl - The URL of the FHIR API endpoint.
+     * @param {DiagnosticReport} payload - The DiagnosticReport resource to send.
+     * @returns {Promise<any>} A promise that resolves to the response data from the FHIR API.
+     */
     static async sendReportToFHIRApi(apiurl: string, payload: DiagnosticReport) {
         loggerService.info('ReportClient: sendReportToFHIRApi called.');
         try {
