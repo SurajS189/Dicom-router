@@ -15,7 +15,7 @@ class VisitService {
         loggerService.info('VisitService.createAndStoreVisit called.');
 
         try {
-            const patient = await PatientRepository.getByExternalId(visitData?.patient?.id ?? '');
+            let patient = await PatientRepository.getByExternalId(visitData?.patient?.id ?? '');
             if (!patient && visitData?.patient) {
                 const apiPatientData: PatientModel = {
                     ...visitData.patient,
@@ -24,7 +24,7 @@ class VisitService {
                     hospitalPatientId: visitData?.patient?.id ? String(visitData.patient.id) : undefined,
                 };
                 const response = await PatientClient.registerPatient(apiPatientData);
-                patient.innovxcare_id = response?.data?.[0]?.id;
+                patient = { innovxcare_id: response?.data?.[0]?.id };
 
                 const patientToSave: PatientModel = {
                     ...visitData?.patient,
