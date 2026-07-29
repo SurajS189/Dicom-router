@@ -26,7 +26,7 @@ export class S3Client {
             throw new Error('Invalid studyNumber: must be a non-empty string.');
         }
 
-        const trimmedStudyNumber = studyNumber.trim();
+        const trimmedStudyNumber = encodeURIComponent(studyNumber.trim());
 
         if (!Array.isArray(series) || series.some(s => typeof s !== 'string' || s.trim() === '')) {
             throw new Error('Invalid series: must be an array of non-empty strings.');
