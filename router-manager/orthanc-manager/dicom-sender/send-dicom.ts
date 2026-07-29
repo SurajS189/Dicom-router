@@ -52,13 +52,7 @@ export class DICOMSender {
             }
 
             // Fetch download URLs
-            let urls;
-            try {
-                urls = await ReportClient.getDownloadUrlsByVersion(version.id);
-            } catch (err) {
-                loggerService.error(`Failed to fetch download URLs for report ${report.id}, version ${version.id} - ${(err as Error).message}`);
-                continue;
-            }
+            const urls = await ReportClient.getDownloadUrlsByVersion(version.id);
 
             // Ensure InstanceNumber uniqueness within a series
             let instanceCounter = 1;
@@ -90,7 +84,7 @@ export class DICOMSender {
                         result.sent.pdf = true;
                     }
                 } catch (err) {
-                    loggerService.error(`PDF send failed for ${targetIp}:${targetPort} - ${(err as Error).message}`);
+                    loggerService.error(`PDF send failed for ${targetIp}:${targetPort} – ${(err as Error).message}`);
                 }
             }
 
