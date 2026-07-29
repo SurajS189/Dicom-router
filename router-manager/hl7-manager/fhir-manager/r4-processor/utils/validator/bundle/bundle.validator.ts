@@ -23,21 +23,28 @@ const validateBundle = rawValidator;
  * @return - returns true or false and message according to the DB format.
  */
 export function validateBundleRequestResource(bundleRequest: any): {
-  isValid: boolean;
-  message: string;
+    isValid: boolean;
+    message: string;
 } {
     if (bundleRequest?.resourceType !== CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE) {
         return {
             isValid: false,
-            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE}.`
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE}.`,
         };
     }
 
     const isValid = validateBundle(bundleRequest);
+    if (isValid) {
+        return {
+            isValid: true,
+            message: 'Bundle Request resource is valid.',
+        };
+    }
+
+    const details = (validateBundle.errors ?? []).map((error) => `${error.instancePath || '/'} ${error.message ?? 'invalid'}`.trim()).join('; ');
+
     return {
-        isValid: Boolean(isValid),
-        message: isValid
-            ? 'Bundle Request resource is valid.'
-            : 'Bundle Request resource is invalid.',
+        isValid: false,
+        message: details ? `Bundle Request resource is invalid: ${details}` : 'Bundle Request resource is invalid.',
     };
 }
