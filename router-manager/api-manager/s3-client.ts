@@ -79,7 +79,7 @@ export class S3Client {
                     httpsAgent,
                 });
 
-                return response.status === CONSTANT.STATUS_CODE.SUCCESS;
+                return response.status >= CONSTANT.STATUS_CODE.SUCCESS && response.status < CONSTANT.STATUS_CODE.MULTIPLE_CHOICES;
             }, 'uploadToSignedUrl');
         } catch (error) {
             loggerService.error(`S3Client: uploadToSignedUrl, S3 signed upload failed: ${inspect(error)}`);
