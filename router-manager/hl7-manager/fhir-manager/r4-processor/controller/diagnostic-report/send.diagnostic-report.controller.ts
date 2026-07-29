@@ -41,6 +41,10 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
             let downloadUrls: DownloadUrlResponse;
             try {
                 downloadUrls = await ReportClient.getDownloadUrlsByVersion(version.id);
+                if (!downloadUrls) {
+                    loggerService.warn(`FHIR R4: sendDiagnosticReport - No download URLs returned for reportVersion ${version.id}.`);
+                    continue;
+                }
             } catch (error) {
                 loggerService.error(`Failed to fetch download URLs for reportVersion ${version.id}: ${inspect(error)}`);
                 continue;
