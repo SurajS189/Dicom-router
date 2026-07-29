@@ -210,6 +210,7 @@ export default {
         DICOM_AETITLE: 'INNOVXCARE',
         DICOM_PORT: 4242,
         TYPE: 'AUTO',
+        EXIT_CODE: 0,
         WORKLIST_FOLDER_NAME: 'Worklists',
         EXPORT_FOLDER_NAME: 'OrthancSeriesExports',
         STATUS: 'notStarted',
