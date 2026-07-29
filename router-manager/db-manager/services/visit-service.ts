@@ -30,7 +30,11 @@ class VisitService {
                     ...visitData?.patient,
                     innovxcareId: patient?.innovxcare_id,
                 };
-                await PatientRepository.create(patientToSave);
+                const localPatientId = await PatientRepository.create(patientToSave);
+                patient = {
+                    ...patient,
+                    id: localPatientId,
+                };
             }
             const apiVisitData: PatientVisitModel = {
                 ...visitData,
