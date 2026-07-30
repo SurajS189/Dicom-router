@@ -26,14 +26,14 @@ export type WorklistModel = {
     routerId?: string,
     isDeleted?: boolean,
     innovxcareId?: string;
-    id: string,
+    id?: string,
     source?: string,
     transferStatus?: string,
     externalId?: string,
 }
 
 export type WorklistQueueItem = {
-  id: string;
+  id?: string;
   study_date?: string;
   modality?: string;
   anatomy?: string;
