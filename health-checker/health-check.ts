@@ -30,10 +30,7 @@ async function checkHealth(port: number): Promise<boolean> {
                 method: 'GET',
                 timeout: HEALTH_CHECK_TIMEOUT_MS,
             },
-            (res) => {
-                res.resume(); // drain response body
-                resolve(res.statusCode === 200);
-            },
+            (res) => resolve(res.statusCode === 200),
         );
 
         req.on('error', () => resolve(false));
@@ -100,10 +97,6 @@ function startRouterBinary(): boolean {
     const child = spawn(binaryPath, [], {
         detached: true,
         stdio: 'ignore', // change to 'inherit' if we want logs
-    });
-
-    child.on('error', (err) => {
-        logger.error(`Failed to start router binary: ${err.message}`);
     });
 
     if (child.pid) {
