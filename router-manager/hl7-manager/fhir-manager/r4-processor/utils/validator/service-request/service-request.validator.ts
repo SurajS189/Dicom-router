@@ -8,7 +8,6 @@ import { CONSTANT } from '../../../../../../utilities';
 import { makeAjv } from '../../ajv.setup';
 import fhirSchema from '../../../../fhir-schemas/fhir-r4.schema.json';
 
-
 const jsonValidator = makeAjv();
 jsonValidator.addSchema(fhirSchema as any, 'fhir.schema.json');
 
@@ -24,21 +23,28 @@ const validateServiceRequest = rawValidator;
  * @return - returns true or false and message according to the DB format.
  */
 export function validateServiceRequestResource(serviceRequest: any): {
-  isValid: boolean;
-  message: string;
+    isValid: boolean;
+    message: string;
 } {
     if (serviceRequest?.resourceType !== CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST) {
         return {
             isValid: false,
-            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST}.`
+            message: `Validation failed: resourceType must be ${CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST}.`,
         };
     }
 
     const isValid = validateServiceRequest(serviceRequest);
+    if (isValid) {
+        return {
+            isValid: true,
+            message: 'Service Request resource is valid.',
+        };
+    }
+
+    const details = (validateServiceRequest.errors ?? []).map((error) => `${error.instancePath || '/'} ${error.message ?? 'invalid'}`.trim()).join('; ');
+
     return {
-        isValid: Boolean(isValid),
-        message: isValid
-            ? 'Service Request resource is valid.'
-            : 'Service Request resource is invalid.',
+        isValid: false,
+        message: details ? `Service Request resource is invalid: ${details}` : 'Service Request resource is invalid.',
     };
 }

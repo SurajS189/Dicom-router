@@ -28,41 +28,56 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
         }
 
         // Convert attachments
-        const presentedForm: any[] = [];
+        const presentedForms = await Promise.all(
+            modal.reports.map(async (report) => {
+                const version = report.versions?.[0];
 
-        for (const report of modal.reports) {
-            const version = report.versions?.[0];
-
-            if (!version?.id) {
-                loggerService.warn(`Report ${report.id} has no valid version.`);
-                continue;
-            }
-
-            let downloadUrls: DownloadUrlResponse;
-            try {
-                downloadUrls = await ReportClient.getDownloadUrlsByVersion(version.id);
-            } catch (error) {
-                loggerService.error(`Failed to fetch download URLs for reportVersion ${version.id}: ${inspect(error)}`);
-                continue;
-            }
-
-            /** PDF */
-            if (downloadUrls.pdfDownloadUrl && downloadUrls.pdfLocation) {
-                try {
-                    presentedForm.push(await convertAttachmentsToBase64(downloadUrls.pdfLocation, downloadUrls.pdfDownloadUrl));
-                } catch (error) {
-                    loggerService.error(`Failed to download PDF ${downloadUrls.pdfLocation}: ${inspect(error)}`);
+                if (!version?.id) {
+                    loggerService.warn(`Report ${report.id} has no valid version.`);
+                    return [];
                 }
-            }
 
-            /** HTML stored as TXT */
-            if (downloadUrls.htmlDownloadUrl && downloadUrls.htmlLocation) {
+                let downloadUrls: DownloadUrlResponse;
+
                 try {
-                    presentedForm.push(await convertAttachmentsToBase64(downloadUrls.htmlLocation, downloadUrls.htmlDownloadUrl));
+                    downloadUrls = await ReportClient.getDownloadUrlsByVersion(version.id);
+
+                    if (!downloadUrls) {
+                        loggerService.warn(`FHIR R4: sendDiagnosticReport - No download URLs returned for reportVersion ${version.id}.`);
+                        return [];
+                    }
                 } catch (error) {
-                    loggerService.error(`Failed to download HTML ${downloadUrls.htmlLocation}: ${inspect(error)}`);
+                    loggerService.error(`FHIR R4: sendDiagnosticReport - Failed to fetch download URLs for reportVersion ${version.id}: ${inspect(error)}`);
+                    return [];
                 }
-            }
+
+                // Download PDF and HTML concurrently
+                const attachments = await Promise.all([
+                    downloadUrls.pdfDownloadUrl && downloadUrls.pdfLocation
+                        ? convertAttachmentsToBase64(downloadUrls.pdfLocation, downloadUrls.pdfDownloadUrl).catch((error) => {
+                            loggerService.error(`FHIR R4: sendDiagnosticReport - Failed to download PDF ${downloadUrls.pdfLocation}: ${inspect(error)}`);
+                            return null;
+                        })
+                        : Promise.resolve(null),
+
+                    downloadUrls.htmlDownloadUrl && downloadUrls.htmlLocation
+                        ? convertAttachmentsToBase64(downloadUrls.htmlLocation, downloadUrls.htmlDownloadUrl).catch((error) => {
+                            loggerService.error(`FHIR R4: sendDiagnosticReport - Failed to download HTML ${downloadUrls.htmlLocation}: ${inspect(error)}`);
+                            return null;
+                        })
+                        : Promise.resolve(null),
+                ]);
+
+                return attachments.filter((attachment) => attachment !== null);
+            }),
+        );
+
+        const presentedForm = presentedForms.flat();
+
+        // After all attachment download attempts have completed
+        if (presentedForm.length === 0) {
+            loggerService.error(`FHIR R4: sendDiagnosticReport - No report attachments could be retrieved for report id: ${modal.id}.`);
+            return null;
         }
 
         // Build the FHIR DiagnosticReport resource

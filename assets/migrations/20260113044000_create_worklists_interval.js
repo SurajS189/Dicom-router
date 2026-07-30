@@ -9,7 +9,7 @@
  */
 exports.up = async function (knex) {
   await knex.schema.createTable('worklists_interval', (table) => {
-    table.text('id').primary();
+    table.text('id').notNullable().primary();
     table.text('interval_name').unique();
     table.text('last_fetched_at')
       .notNullable()

@@ -10,7 +10,7 @@ import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } f
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { WorklistDataQueue } from '../../orthanc-manager/mwl-manager/queues/worklist-data.queue';
-import { WorklistCancelModel, WorklistQueueItem } from '../../models-manager/worklist.model';
+import { WorklistCancelModel, WorklistModel, WorklistQueueItem } from '../../models-manager/worklist.model';
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {
         loggerService.info('WorklistService.createAndStoreServiceRequest called.');
@@ -30,14 +30,14 @@ class WorklistService {
                     id: undefined,
                     name: orderData?.patient?.name ?? orderData?.worklist?.patientName,
                     gender: formatGenderForAPI(orderData?.patient?.gender ?? orderData?.worklist?.patientSex) ?? undefined,
-                    hospitalPatientId: String(patientId),
+                    hospitalPatientId: patientId,
                 };
             } else {
                 patientPayload = {
                     ...orderData?.patient,
                     gender: formatGenderForAPI(orderData?.patient?.gender ?? existingPatient?.gender) ?? undefined,
                     id: existingPatient?.innovxcare_id,
-                    hospitalPatientId: String(patientId),
+                    hospitalPatientId: patientId,
                 };
             }
 
@@ -102,29 +102,6 @@ class WorklistService {
             return response;
         } catch (error) {
             loggerService.error(`WorklistService.createAndStoreServiceRequest, Failed to store worklist: ${inspect(error)}`);
-            throw error;
-        }
-    }
-
-    async fetchPendingWorklists(): Promise<any[]> {
-        try {
-            loggerService.info('WorklistService.fetchPendingWorklists called.');
-            // 1. Fetch from cloud
-            const response = await WorklistClient.getByStatus(CONSTANT.PACS_SYNC_STATUS.NOT_STARTED);
-
-            const raw = response?.data ?? [];
-            const convertedWorklists = Array.isArray(raw)
-                ? convertKeysToSnakeCase(raw)
-                : [];
-
-            // 2. Save each worklist locally
-            if (convertedWorklists.length > 0) {
-                await WorklistRepository.bulkInsert(convertedWorklists);
-            }
-
-            return convertedWorklists;
-        } catch (error) {
-            loggerService.error(`WorklistService.fetchPendingWorklists, Error: ${inspect(error)}`);
             throw error;
         }
     }
@@ -221,16 +198,15 @@ class WorklistService {
             const response = await WorklistClient.getWorklists(fromDate, toDate);
 
             const raw = response?.data ?? [];
-            const convertedWorklists: WorklistQueueItem[] = Array.isArray(raw)
-                ? convertKeysToSnakeCase(raw)
-                : [];
+            const worklists: WorklistModel[] = Array.isArray(raw) ? raw : [];
+            const convertedWorklists: WorklistQueueItem[] = convertKeysToSnakeCase(worklists);
 
             loggerService.warn(`WorklistService: Fetched ${convertedWorklists.length} worklists from ${fromDate} to ${toDate}.`);
             loggerService.warn(`convertedWorklists: ${JSON.stringify(convertedWorklists)}`);
 
             // 2. Save each worklist locally
-            if (convertedWorklists.length > 0) {
-                await WorklistRepository.bulkInsert(convertedWorklists);
+            if (worklists.length > 0) {
+                await WorklistRepository.bulkInsert(worklists);
                 for (const item of convertedWorklists) {
                     await WorklistDataQueue.enqueue(item);
                 }
@@ -248,7 +224,7 @@ class WorklistService {
         }
     }
 
-    async cancelOrder(data: WorklistCancelModel): Promise<void> {
+    async cancelOrder(data: WorklistCancelModel): Promise<any> {
         try {
             loggerService.info('WorklistService.cancelOrder called.');
 

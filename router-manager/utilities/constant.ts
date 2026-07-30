@@ -34,6 +34,7 @@ export default {
     STATUS_CODE: {
         SUCCESS: 200,
         ACCEPT: 202,
+        MULTIPLE_CHOICES: 300,
         BAD_REQUEST: 400,
         NOT_FOUND: 404,
         INTERNAL_SERVER_ERROR: 500,
@@ -185,6 +186,7 @@ export default {
         DICOM_AETITLE: 'SPARK',
         DICOM_PORT: 4242,
         TYPE: 'AUTO',
+        EXIT_CODE: 0,
         WORKLIST_FOLDER_NAME: 'Worklists',
         EXPORT_FOLDER_NAME: 'OrthancSeriesExports',
         STATUS: 'notStarted',
@@ -330,6 +332,8 @@ export default {
         RETRY_COUNT_WHEN_DOWN: 3,
         RETRY_DELAY_MS: 15000,
         HEALTH_CHECK_TIMEOUT_MS: 5000,
+        RESTART_CHECK_INTERVAL_MS: 5000,
+        RESTART_TIMEOUT_MS: 60000,
         MAXIMUM_LOG_FILES: 3,
     },
     TRASHER: {

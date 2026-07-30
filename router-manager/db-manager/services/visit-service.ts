@@ -11,28 +11,30 @@ import { PatientRepository, VisitRepository, WorklistRepository } from '../repos
 import { CancelVisitModel } from '../../models-manager/patient-visit.model';
 
 class VisitService {
-    async createAndStoreVisit(visitData: PatientVisitModel): Promise<void> {
+    async createAndStoreVisit(visitData: PatientVisitModel): Promise<any> {
         loggerService.info('VisitService.createAndStoreVisit called.');
 
-        let innovxcare_id: string | undefined = undefined;
-
         try {
-            const patient = await PatientRepository.getByExternalId(visitData?.patient?.id ?? '');
+            let patient = await PatientRepository.getByExternalId(visitData?.patient?.id ?? '');
             if (!patient && visitData?.patient) {
                 const apiPatientData: PatientModel = {
                     ...visitData.patient,
                     gender: formatGenderForAPI(visitData?.patient?.gender) ?? undefined,
                     id: undefined,
-                    hospitalPatientId: String(visitData?.patient?.id),
+                    hospitalPatientId: visitData?.patient?.id ? String(visitData.patient.id) : undefined,
                 };
                 const response = await PatientClient.registerPatient(apiPatientData);
-                patient.innovxcare_id = response?.data?.[0]?.id;
+                patient = { innovxcare_id: response?.data?.[0]?.id };
 
                 const patientToSave: PatientModel = {
                     ...visitData?.patient,
                     innovxcareId: patient?.innovxcare_id,
                 };
-                await PatientRepository.create(patientToSave);
+                const localPatientId = await PatientRepository.create(patientToSave);
+                patient = {
+                    ...patient,
+                    id: localPatientId,
+                };
             }
             const apiVisitData: PatientVisitModel = {
                 ...visitData,
@@ -42,7 +44,7 @@ class VisitService {
             };
 
             const response = await PatientClient.createVisit(apiVisitData);
-            innovxcare_id = response?.data?.[0]?.id;
+            const innovxcare_id = response?.data?.[0]?.id;
 
             const visitToSave: PatientVisitModel = {
                 ...visitData,
