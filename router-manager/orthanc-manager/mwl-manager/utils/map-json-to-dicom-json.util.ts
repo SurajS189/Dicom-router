@@ -64,6 +64,7 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
         '00100040': { 'vr': 'CS', 'Value': formattedSex ? [formattedSex] : [] },                    // Patient Sex
         '00101010': { 'vr': 'AS', 'Value': [formatAge(jsonData.patient_age)] },                     // Patient Age
         '001021D0': { 'vr': 'DA', 'Value': [formatDateToDA(jsonData.patient_meta?.menstrual_period, false)]},            // Last Menstrual Period
+        '0020000D': { 'vr': 'UI', 'Value': [generateDicomUid()]},                                   // Study Instance UID
         '00200010': { 'vr': 'SH', 'Value': [jsonData.study_number] },                               // Study ID
         '00080090': { 'vr': 'LO', 'Value': [jsonData.referring_physician] },                        // Referring Physician
         '00400100': {
@@ -78,11 +79,5 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
         }
     };
 
-    // Conditionally attach Study Instance UID
-    if (ENVIRONMENT.CREATE_WL_WITH_WORKLIST_ID) {
-        dicomJson['0020000D'] = {vr: 'UI',Value: [jsonData.id] };                                   // Study Instance UID
-    } else {
-        dicomJson['0020000D'] = {vr: 'UI',Value: [generateDicomUid()] };
-    }
     return dicomJson;
 };
