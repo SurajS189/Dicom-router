@@ -16,3 +16,8 @@ export interface FHIRQueuePayload {
     version: string;
     timestamp?: string;
 }
+
+export interface ValidatorConfig {
+    resourceType: string;
+    label: string;
+}
