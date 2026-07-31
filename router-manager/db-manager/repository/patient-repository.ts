@@ -11,10 +11,9 @@ import { inspect } from 'util';
 import knex from '../knex';
 import { RepositoryBase } from './repository-base';
 
-const maskUid = (uid?: string): string => {
-    if (!uid) return '';
-    if (uid.length <= 4) return uid;
-    return `${uid.slice(0, 4)}${'x'.repeat(uid.length - 4)}`;
+const maskUid = (uid?: string): string | undefined => {
+    if (!uid) return undefined;
+    return uid.slice(0, 4).padEnd(12, 'x');
 };
 
 class PatientRepository extends RepositoryBase {
