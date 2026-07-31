@@ -202,7 +202,7 @@ class WorklistService {
             const convertedWorklists: WorklistQueueItem[] = convertKeysToSnakeCase(worklists);
 
             loggerService.warn(`WorklistService: Fetched ${convertedWorklists.length} worklists from ${fromDate} to ${toDate}.`);
-            loggerService.warn(`convertedWorklists: ${JSON.stringify(convertedWorklists)}`);
+            // loggerService.warn(`convertedWorklists: ${JSON.stringify(convertedWorklists)}`);
 
             // 2. Save each worklist locally
             if (worklists.length > 0) {
