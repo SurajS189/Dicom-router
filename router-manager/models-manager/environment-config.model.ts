@@ -60,7 +60,6 @@ export type EnvironmentConfig = {
   REPLACE_ORTHANC_LUA_SCRIPT?: boolean;
   REPLACE_ORTHANC_RUN_SCRIPT?: boolean;
   TRASHER_CRON_SCHEDULE: string;
-  CREATE_WL_WITH_WORKLIST_ID: boolean;
   MAX_LOG_FILE_SIZE_MB: number;
   DICOM_MODALITIES?: Record<string, [string, string, number]>;
   HEALTH_CHECK_CRON_SCHEDULE: string;

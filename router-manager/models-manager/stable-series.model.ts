@@ -9,9 +9,9 @@ export type StableSeriesData = {
     seriesId: string;
     studyId: string;
     timestamp: string;
-    filePath: string;
-    seriesFolder: string;
-    exportFolder: string;
+    seriesFolder?: string;
+    exportFolder?: string;
     retries?: number; // for queues to retry upload
     priority?: number;
+    imagePush?: boolean; // to check if image push is required or not
 };

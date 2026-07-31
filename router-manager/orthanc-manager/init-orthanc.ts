@@ -50,16 +50,17 @@ function getOrthancAssetNames() {
         };
     }
 
-    if (process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX) {
-        return {
-            assetDir: 'linux',
-            runScript: 'startOrthanc.command',
-            binaryName: 'Orthanc',
-            pluginAssets: [
-                { src: 'libModalityWorklists.so', dest: 'libModalityWorklists.so' },
-            ],
-        };
-    }
+    // Linux binaries aren't packaged yet since the router currently targets on-prem Windows and macOS for dev purposes. Add Linux assets later if needed.
+    // if (process.platform === CONSTANT.PACKAGE.PLATFORM.LINUX) {
+    //     return {
+    //         assetDir: 'linux',
+    //         runScript: 'startOrthanc.command',
+    //         binaryName: 'Orthanc',
+    //         pluginAssets: [
+    //             { src: 'libModalityWorklists.so', dest: 'libModalityWorklists.so' },
+    //         ],
+    //     };
+    // }
 
     return {
         assetDir: 'macos',
