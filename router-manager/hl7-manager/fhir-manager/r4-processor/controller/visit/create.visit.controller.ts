@@ -46,7 +46,7 @@ export async function processVisit(data: Encounter) {
         loggerService.info('FHIR R4: processVisit worker started');
         const validateVisitResource = createFhirResourceValidator({
             resourceType: CONSTANT.FHIR.RESOURCE_TYPE.ENCOUNTER,
-            label: 'Encounter',
+            label: CONSTANT.FHIR.RESOURCE_TYPE.ENCOUNTER,
         });
         const validationResult = validateVisitResource(data);
         if (!validationResult.isValid) {

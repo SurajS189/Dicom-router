@@ -43,7 +43,7 @@ export async function processPatient(data: Patient) {
     try {
         const validatePatientResource = createFhirResourceValidator({
             resourceType: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
-            label: 'Patient',
+            label: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
         });
         const validationResult = validatePatientResource(data);
         if (!validationResult.isValid) {

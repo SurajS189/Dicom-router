@@ -45,7 +45,7 @@ export async function processServiceRequest(data: ServiceRequest) {
     try {
         const validateServiceRequestResource = createFhirResourceValidator({
             resourceType: CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST,
-            label: 'Service Request',
+            label: CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST_LABEL,
         });
         const validationResult = validateServiceRequestResource(data);
         if (!validationResult.isValid) {

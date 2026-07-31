@@ -43,7 +43,7 @@ export async function processBundle(data: Bundle) {
     try {
         const validateBundleRequestResource = createFhirResourceValidator({
             resourceType: CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE,
-            label: 'Bundle',
+            label: CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE,
         });
         const validationResult = validateBundleRequestResource(data);
         if (!validationResult.isValid) {

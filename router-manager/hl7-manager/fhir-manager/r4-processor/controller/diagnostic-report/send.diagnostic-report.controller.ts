@@ -85,7 +85,7 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
 
         const validateDiagnosticReportResource = createFhirResourceValidator({
             resourceType: CONSTANT.FHIR.RESOURCE_TYPE.DIAGNOSTIC_REPORT,
-            label: 'Diagnostic Report',
+            label: CONSTANT.FHIR.RESOURCE_TYPE.DIAGNOSTIC_REPORT_LABEL,
         });
         const validationResult = validateDiagnosticReportResource(diagnosticReport);
         if (!validationResult.isValid) {

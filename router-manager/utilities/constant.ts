@@ -193,7 +193,9 @@ export default {
             PATIENT: 'Patient',
             ENCOUNTER: 'Encounter',
             DIAGNOSTIC_REPORT: 'DiagnosticReport',
+            DIAGNOSTIC_REPORT_LABEL: 'Diagnostic Report',
             SERVICE_REQUEST: 'ServiceRequest',
+            SERVICE_REQUEST_LABEL: 'Service Request',
             BUNDLE: 'Bundle',
         },
         VERSIONS: {
