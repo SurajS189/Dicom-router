@@ -2,6 +2,7 @@
 output/
 build/
 dist-bundle/
+dist-bundle-health-checker/
 
 # Logs
 logs

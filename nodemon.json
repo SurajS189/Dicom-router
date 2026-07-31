@@ -1,5 +1,5 @@
 {
-  "watch": ["routerManager/*"],
+  "watch": ["router-manager/*"],
   "ignore": [".git", "node_modules"],
   "ext": "ts",
   "exec": "tsx index.ts"

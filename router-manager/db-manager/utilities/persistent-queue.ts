@@ -1,0 +1,209 @@
+/**
+ * @file  [persistent-queue.ts]
+ * @description Persistent message queue implementation used for queuing various message types across the application.
+ * @author Quest-Global
+ */
+
+import PQueue from 'p-queue';
+import { ENVIRONMENT } from '../../configuration-manager';
+import { CONSTANT, loggerService, safeStringify } from '../../utilities';
+import crypto from 'crypto';
+import { PersistentQueueItem } from '../../models-manager';
+import { runWithRetry } from './run-with-retry';
+import knex from '../knex';
+
+export class PersistentQueue<T> {
+    private queue: PQueue;
+    private initialized = false;
+
+    constructor(public queueName: string) {
+        loggerService.info(`Queue initialized: ${queueName}`);
+        this.queue = new PQueue({
+            concurrency: ENVIRONMENT.QUEUE_CONCURRENCY,
+            autoStart: true,
+        });
+    }
+
+    /**
+     * Load unprocessed items from DB after restart and enqueue them again.
+     */
+    async initialize() {
+        if (this.initialized) return;
+        this.initialized = true;
+
+        const BATCH_SIZE = 500;
+        let offset = 0;
+        let totalRows = 0;
+
+        try {
+            while (true) {
+                const rows = await knex('tb_message_queue')
+                    .select('id', 'payload', 'priority', 'retry_count')
+                    .where({
+                        queue_name: this.queueName,
+                        status: 0,
+                    })
+                    .andWhere('retry_count', '<', CONSTANT.QUEUE.RETRY_COUNT)
+                    .orderBy([
+                        { column: 'priority', order: 'desc' },
+                        { column: 'id', order: 'asc' },
+                    ])
+                    .limit(BATCH_SIZE)
+                    .offset(offset);
+
+                if (rows.length === 0) break;
+                totalRows += rows.length;
+
+                for (const row of rows) {
+                    try {
+                        const item: PersistentQueueItem<T> = {
+                            id: row.id,
+                            payload: JSON.parse(row.payload),
+                            priority: row.priority,
+                            retryCount: row.retry_count,
+                        };
+
+                        this.addToPQueue(item);
+                    } catch (error) {
+                        loggerService.error(`[${this.queueName}] Failed to parse payload for id=${row.id}: ${error}`);
+                        // mark as failed to avoid retry loop
+                        await this.incrementRetry(row.id, 'Invalid JSON payload');
+                    }
+                }
+
+                offset += BATCH_SIZE;
+            }
+
+            loggerService.info(`[${this.queueName}] Recovered ${totalRows} items from DB`);
+        } catch (error) {
+            loggerService.error(`[${this.queueName}] Failed to recover queued items: ${error}`);
+            throw error;
+        }
+    }
+
+    /**
+     * Adds a new item to the in-memory processing queue and asynchronously persists it
+     * into the local SQLite database for crash-recovery durability.
+     */
+    async enqueue(item: T, priority?: number) {
+        loggerService.info(`${this.queueName}: Enqueued.`);
+        const id = crypto.randomUUID();
+
+        try {
+            // 1. Persist to DB
+            await runWithRetry(async() => {
+                await knex('tb_message_queue').insert({
+                    id,
+                    queue_name: this.queueName,
+                    payload: safeStringify(item),
+                    priority: priority ?? 0,
+                    status: 0,
+                    retry_count: 0,
+                });
+            });
+
+            // 2. Add to p-queue immediately (fast)
+            const tempItem: PersistentQueueItem<T> = {
+                id,
+                payload: item,
+                priority: priority ?? 0,
+                retryCount: 0,
+            };
+
+            this.addToPQueue(tempItem);
+        } catch (error) {
+            loggerService.error(`${this.queueName}: Failed to enqueue item: ${error}`);
+            throw error;
+        }
+    }
+
+    /**
+     * Add item to p-queue with priority.
+     */
+    private addToPQueue(item: PersistentQueueItem<T>) {
+        this.queue.add(() => this.processItem(item), { priority: item.priority ?? 0 });
+    }
+
+    /**
+     * Main processor — call your business logic here.
+     */
+    private async processItem(item: PersistentQueueItem<T>) {
+        try {
+            // the caller code still uses dequeue() but we don't need dequeue!
+            // So we call the actual handler here:
+            await this.handle(item.payload);
+
+            // Mark as done
+            if (item.id) await this.markDone(item.id);
+        } catch (error: any) {
+            loggerService.error(`Processing failed: ${error.message}`);
+
+            if (item.id) {
+                await this.incrementRetry(item.id, error.message);
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * The user of this queue must override this.
+     */
+    // eslint-disable-next-line no-unused-vars
+    async handle(_payload: T) {
+        throw new Error(`handle() not implemented for queue ${this.queueName}`);
+    }
+
+    /**
+     * Increments the retry counter for the specified queued item and stores the
+     * associated error message in the database.
+     */
+    async incrementRetry(id: string, error: string) {
+        await runWithRetry(async() => {
+            await knex('tb_message_queue')
+                .where({ id })
+                .update({
+                    retry_count: knex.raw('retry_count + 1'),
+                    error_message: error,
+                });
+        });
+    }
+
+    /**
+     * Marks a queued item as successfully processed in the local SQLite database.
+     */
+    async markDone(id: string) {
+        await runWithRetry(async() => {
+            await knex('tb_message_queue').where({ id }).update({ status: 1 });
+        });
+    }
+
+    /**
+     * Delete processed messages older than retention period.
+     */
+    async cleanupOldMessages() {
+        loggerService.info(`Starting cleanup of old messages in queue: ${this.queueName}`);
+        const retentionDays = ENVIRONMENT.QUEUE_RETENTION_DAYS;
+
+        await runWithRetry(async() => {
+            await knex('tb_message_queue')
+                .where('queue_name', this.queueName)
+                .andWhere('created_at', '<', knex.raw(`datetime('now', ? )`, [`-${retentionDays} days`]))
+                .del();
+        });
+    }
+
+    async drainAndShutdown() {
+        loggerService.info(`[${this.queueName}] Draining queue...`);
+
+        // Stop taking new tasks
+        this.queue.pause();
+
+        // Wait until:
+        //   - no running tasks
+        //   - queue is empty
+        await this.queue.onEmpty();
+        await this.queue.onIdle();
+
+        loggerService.info(`[${this.queueName}] Shutdown complete.`);
+    }
+}

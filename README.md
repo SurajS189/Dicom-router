@@ -118,7 +118,7 @@ Before you begin, ensure you have met the following requirements:
 
 ## Configuration (.env)
 
-Update below values in ~/.spark-dicom-router/config.json for local development
+Update below values in ~/.spark-dicom-router/config.json for local development, sample CONFIGURATION_SERVICE is also added here
 
 ```
 
@@ -131,7 +131,63 @@ Update below values in ~/.spark-dicom-router/config.json for local development
   "SERVER_API_PASSWORD": "",
   "ORTHANC_STATUS_URL": "http://127.0.0.1:8042",
   "ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN": "true",
-  "ORTHANC_START_COMMAND_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command"
+  "ORTHANC_START_COMMAND_PATH": "/Folder/path/to/Orthanc-MacOS-25.6.4-stable/startOrthanc.command",
+  "TOKEN_RETRY_COUNT": "3",
+  "HTTP_PROXY": "",
+  "HTTPS_PROXY": "",
+  "LOG_MAX_FILE_AGE_DAYS": 7,
+  "MWL_RETRIVE_WORKLIST_PROCESS_INTERVAL_MS": 5000,
+  "CONFIGURATION_SERVICE": {
+    "SOURCES": [
+      {
+        "UNIQUE_SOURCE_ID": "INNOVXCARE-RIS",
+        "TYPE": "HL7",
+        "IP": "192.168.1.2",
+        "PORT": 64578,
+        "SENDING_APPLICATION": "SENDER_QUERY_APP",
+        "SENDING_FACILITY": "SENDER_QUERY_FACILITY",
+        "FORWARD_IDS": []
+      },
+      {
+        "UNIQUE_SOURCE_ID": "hl7_source_1",
+        "TYPE": "HL7",
+        "IP": "192.168.1.2",
+        "PORT": 58822,
+        "SENDING_APPLICATION": "SENDER_QUERY_APP",
+        "SENDING_FACILITY": "SENDER_QUERY_FACILITY",
+        "FORWARD_IDS": ["destid-1", "destid-2", "destid-3"]
+      },
+      {
+        "UNIQUE_SOURCE_ID": "fhir_source_1",
+        "TYPE": "FHIR",
+        "API_URL": "https://example.com/sample-fhir-url",
+        "META_SOURCE_DETAIL": "fhir-source-meta-sample",
+        "FORWARD_IDS": []
+      }
+    ],
+    "DESTINATIONS": [
+      {
+        "DEST_ID": "destid-1",
+        "TYPE": "HL7",
+        "IP": "192.168.1.2",
+        "PORT": 64578,
+        "RECEIVING_APPLICATION": "RECEIVER_APP",
+        "RECEIVING_FACILITY": "RECEIVER_FACILITY"
+      },
+      {
+        "DEST_ID": "destid-2",
+        "TYPE": "FHIR",
+        "API_URL": "https://example.com/sample-fhir-url"
+      },
+      {
+        "DEST_ID": "destid-3",
+        "TYPE": "DICOM_NODE",
+        "IP": "192.168.1.2",
+        "PORT": 4242,
+        "AE_TITLE": "ORTHANC"
+      }
+    ]
+  }
 }
 
 ```
