@@ -6,12 +6,12 @@
 
 import { Encounter } from 'fhir/r4';
 import { CONSTANT, loggerService } from '../../../../../utilities';
-import { validateVisitResource } from '../../utils/validator/visit/visit.validator';
 import { fhirToModelVisitCreation } from '../../utils/mapper/visit/fhir-to-model.visit.util';
 import { VisitService } from '../../../../../db-manager/services';
 import { inspect } from 'util';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
+import { createFhirResourceValidator } from '../../utils/validator/fhir-resource-validator.factory';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -44,6 +44,10 @@ export async function createVisit(data: Encounter) {
 export async function processVisit(data: Encounter) {
     try {
         loggerService.info('FHIR R4: processVisit worker started');
+        const validateVisitResource = createFhirResourceValidator({
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.ENCOUNTER,
+            label: 'Encounter',
+        });
         const validationResult = validateVisitResource(data);
         if (!validationResult.isValid) {
             loggerService.error(`FHIR Visit R4 validation failed: ${inspect(validationResult.message)}`);

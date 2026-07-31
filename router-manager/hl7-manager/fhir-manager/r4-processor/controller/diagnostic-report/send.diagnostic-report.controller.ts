@@ -5,13 +5,13 @@
  */
 
 import { DownloadUrlResponse, ReportResponseItem } from '../../../../../models-manager/report-payload.modal';
-import { loggerService } from '../../../../../utilities';
+import { CONSTANT, loggerService } from '../../../../../utilities';
 import { inspect } from 'util';
 import { convertAttachmentsToBase64 } from '../../../../../utilities/report-util';
 import { buildDiagnosticReport } from '../../utils/mapper/diagnostic-report/model-to-fhir.diagnostic-report.util';
-import { validateDiagnosticReportResource } from '../../utils/validator/diagnostic-report/diagnostic-report.validator';
 import { ReportClient } from '../../../../../api-manager';
 import { DiagnosticReport } from 'fhir/r4';
+import { createFhirResourceValidator } from '../../utils/validator/fhir-resource-validator.factory';
 
 /**
  * Receives reports modal and send the diagnostic report.
@@ -83,6 +83,10 @@ export async function sendDiagnosticReport(modal: ReportResponseItem): Promise<D
         // Build the FHIR DiagnosticReport resource
         const diagnosticReport: DiagnosticReport = buildDiagnosticReport(modal, presentedForm);
 
+        const validateDiagnosticReportResource = createFhirResourceValidator({
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.DIAGNOSTIC_REPORT,
+            label: 'Diagnostic Report',
+        });
         const validationResult = validateDiagnosticReportResource(diagnosticReport);
         if (!validationResult.isValid) {
             loggerService.error(`FHIR DiagnosticReport validation failed: ${inspect(validationResult.message)}`);
