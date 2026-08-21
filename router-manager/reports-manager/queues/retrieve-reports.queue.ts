@@ -12,6 +12,7 @@ import { findSourceAndDestinationsById } from '../../utilities/find-source-desti
 import { processDCMReport } from '../processors/dcm-processor/dcm-processing.service';
 import { processHL7Report } from '../processors/hl7-processor/hl7-processing.service';
 import { processFHIRReport } from '../processors/r4-processor/fhir-processing.service';
+import { processRISFileReport } from '../processors/radio-file-processor/radio-file-processing.service';
 import { getAllExpectedTargets, isFullyDelivered } from '../utils/report-send-checker.util';
 
 export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
@@ -39,6 +40,7 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
             const hl7Result = await processHL7Report(payload, source, destinations);
             const fhirResult = await processFHIRReport(payload, source, destinations);
             const dcmResult = await processDCMReport(payload, source, destinations);
+            const radioResult = await processRISFileReport(payload, source, destinations);
             loggerService.info(`SendTo results for report id: ${payload.id} - HL7: ${JSON.stringify(hl7Result)}, FHIR: ${JSON.stringify(fhirResult)}, DCM: ${JSON.stringify(dcmResult)}`);
 
             const expectedTargets = getAllExpectedTargets(source, destinations);
@@ -50,9 +52,11 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
                 expectedTargets.DICOM_NODE,
                 dcmResult?.sentTo?.map((t) => t.ID),
             );
+            // one processor covers both RIS transports, so check both target lists against its sentTo
+            const radioDelivered = isFullyDelivered([...expectedTargets.RIS_FILE, ...expectedTargets.RIS_SFTP], radioResult?.sentTo);
 
             loggerService.info(`Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}`);
-            const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered;
+            const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered && radioDelivered;
 
             const worklistUpdatePayload: WorklistUpdateModel = {
                 transferStatus: fullyDelivered ? CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED : CONSTANT.REPORTS.TRANSFER_STATUS.FAILED,

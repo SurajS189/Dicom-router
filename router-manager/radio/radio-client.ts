@@ -25,15 +25,13 @@ export const POLL_INTERVAL_MS: number = cfg.RADIO_POLL_INTERVAL_MS ?? 40000;
 let pool: sql.ConnectionPool | null = null;
 
 
-async function getPool():Promise<sql.ConnectionPool>{
+export async function getPool():Promise<sql.ConnectionPool>{
     if(pool &&pool.connected) return pool;
     pool = await new sql.ConnectionPool(config).connect();
     return pool;
 }
 
 export function dropPool(): void { pool = null; }
-
-
 
 
 export async function  queryRisStudies(lastSeen: string) {
@@ -47,7 +45,7 @@ export async function  queryRisStudies(lastSeen: string) {
         ptd.Pt_RegNo        AS VisitId,
         ptd.Acc_No          AS AccNo,
         pti.Invest_No       AS StudyId,
-        pti.Type_of_Invest AS DeptNo,
+        pti.Type_of_Invest  AS DeptNo,
         d.Investigation     AS ProcedureName,   -- derive modality/anatomy from this in code
         pti.Report_Status   AS StatStatus,
         ptd.Pt_Rep_Date     AS StudyDate,

@@ -10,6 +10,8 @@ type ExpectedTargets = {
     HL7: string[];
     FHIR: string[];
     DICOM_NODE: string[];
+    RIS_FILE: string[];
+    RIS_SFTP: string[];
 };
 
 export function getAllExpectedTargets(
@@ -20,11 +22,14 @@ export function getAllExpectedTargets(
         HL7: [],
         FHIR: [],
         DICOM_NODE: [],
+        RIS_FILE: [],
+        RIS_SFTP: []
     };
 
     // Source itself can be a target
     if (source.UNIQUE_SOURCE_ID && source.TYPE) {
-        expected[source.TYPE]?.push(source.UNIQUE_SOURCE_ID);
+       expected[source.TYPE as keyof ExpectedTargets]?.push(source.UNIQUE_SOURCE_ID);
+
     }
 
     // Destinations

@@ -35,7 +35,9 @@ function cleanAge(v: any): string | undefined {
 }
 
 export function mapRisRow(row: any): ServiceRequestModel {
-  const studyKey = `${row.VisitId}-${row.DeptNo}`;
+  const studyKey = `${row.VisitId}-${row.DeptNo}`;   // Pt_RegNo + Type_of_Invest — verified unique in live Radio DB (Invest_No repeats within a visit)
+  const accNo = row.AccNo;
+const hasRealAcc = accNo != null && String(accNo).trim() !== '' && Number(accNo) !== 0;
   const age = cleanAge(row.Age);
   return {
     patient: {
@@ -46,6 +48,7 @@ export function mapRisRow(row: any): ServiceRequestModel {
       email: cleanEmail(row.Email),
       address: row.PatientAddress,
       phone: cleanPhone(row.Mobile),
+      dob: row.DOB,
     },
     visit: {
       id: row.VisitId,
@@ -58,8 +61,9 @@ export function mapRisRow(row: any): ServiceRequestModel {
       studyDescription: row.ProcedureName,
       studyNumber: row.StudyId != null ? String(row.StudyId) : undefined,   // backend Joi.string(); SQL gives a number
       modality: deriveModality(row.ProcedureName),
+      anatomy: row.ProcedureName,
       studyDate: row.StudyDate ? new Date(row.StudyDate) : null,
-      ascensionNumber: row.AscensionNumber || studyKey,
+      ascensionNumber: hasRealAcc ? String(accNo) : studyKey,
       studyUUID: studyUid(studyKey),
       referringPhysician: row.ReferringDoctor,
       institutionName: row.ReferringInstitution,
