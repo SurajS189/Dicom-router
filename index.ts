@@ -9,6 +9,8 @@ import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/serv
 import { startOrthancServer } from './router-manager/orthanc-manager/server';
 import { startLabmatServer } from './router-manager/labmat-manager/server';
 import LabmatOrderQueue from './router-manager/labmat-manager/worker/labmat-order-queue';
+import VendorOrderQueue from './router-manager/vendor-api-manager/workers/vendor-order-queue';
+import { startVendorApiPolling } from './router-manager/vendor-api-manager/workers/vendor-poll.worker';
 import { inspect } from 'util';
 import { loggerService, CONSTANT } from './router-manager/utilities';
 import FHIRMessageQueue from './router-manager/hl7-manager/fhir-manager/worker/fhir-message-queue';
@@ -16,6 +18,7 @@ import HL7MessageQueue from './router-manager/hl7-manager/hl7-2x-manager/worker/
 import { OrthancStableSeriesQueue } from './router-manager/orthanc-manager/s3-manager/workers/stable-series.queue';
 import { startTrasherSystem } from './router-manager/utilities/trasher';
 import { reportProcessingQueue } from './router-manager/reports-manager/queues/retrieve-reports.queue';
+import { reportDeliveryQueue } from './router-manager/reports-manager/queues/report-delivery.queue';
 import { initDb } from './router-manager/db-manager/knex';
 import net from 'net';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
@@ -29,7 +32,9 @@ async function InitializingDB() {
         await HL7MessageQueue.initialize();
         await OrthancStableSeriesQueue.initialize();
         await reportProcessingQueue.initialize();
+        await reportDeliveryQueue.initialize();
         await LabmatOrderQueue.initialize();
+        await VendorOrderQueue.initialize();
         startTrasherSystem();
     } catch (error) {
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
@@ -77,6 +82,8 @@ async function startAllServers(): Promise<void> {
         await startHL7Server();
         await startOrthancServer();
         await startLabmatServer();
+        // Polls any configured VENDOR_API source; no-op when none is configured.
+        startVendorApiPolling();
     } catch (error) {
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
     }

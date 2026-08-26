@@ -1,0 +1,158 @@
+/**
+ * @file  vendor-api-processing.service.ts
+ * @description Delivers a finished report back to a third-party REST vendor.
+ *
+ * Shared work (key recovery, version selection, S3 download, base64) happens ONCE;
+ * only the request body is vendor-specific, via `VendorDefinition.buildReportUpload`.
+ */
+
+import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
+import { ConfigurationDestination, ConfigurationSource, VendorApiDestination, VendorApiSource } from '../../../models-manager/configuration-service.model';
+import { ReportClient, WorklistClient } from '../../../api-manager';
+import { attachmentsAsBinary } from '../../../utilities/report-util';
+import { WorklistRepository } from '../../../db-manager/repository';
+import { getVendorApiSources } from '../../../vendor-api-manager/services/vendor-order.service';
+import { uploadReport } from '../../../vendor-api-manager/vendor-api-client';
+import { getVendor } from '../../../vendor-api-manager/vendors';
+import { CONSTANT, loggerService, withRetry } from '../../../utilities';
+import { recordDeliveryAttempt } from '../../queues/report-delivery.queue';
+import { DELIVERY_ACTION, ReportDeliveryRecord } from '../../../models-manager/report-delivery.model';
+
+export async function processVendorApiReport(payload: ReportResponseItem, _source: ConfigurationSource, destination: ConfigurationDestination[]): Promise<{ sentTo: string[] } | null> {
+    const vendorDests = destination?.filter((d): d is VendorApiDestination => d.TYPE === 'VENDOR_API');
+    if (!vendorDests?.length) return null;
+
+    loggerService.info(`VENDOR-API: START report id=${payload.id} source=${payload.source} -> ${vendorDests.length} VENDOR_API dest(s)`);
+
+    // The report payload carries no vendor key, so recover it from the router-local
+    // worklist row we wrote at ingest.
+    const local = await WorklistRepository.getByInnovxcareId(payload.id ?? '');
+    const externalId: string | undefined = local?.external_id;
+    if (!externalId) {
+        loggerService.warn(`VENDOR-API: no local external_id for report ${payload.id} — skipping`);
+        return { sentTo: [] };
+    }
+
+    // A version is not guaranteed to have a PDF (verified in production), and the
+    // payload does not say which do — so try newest first until one resolves.
+    const versions = [...(payload.reports?.[0]?.versions ?? [])].filter((v) => v?.id).sort((a, b) => Number(b?.versionNumber ?? 0) - Number(a?.versionNumber ?? 0));
+    if (!versions.length) {
+        loggerService.warn(`VENDOR-API: no report version for ${payload.id}`);
+        return { sentTo: [] };
+    }
+
+    let urls;
+    let chosen: (typeof versions)[number] | undefined;
+    for (const candidate of versions) {
+        const candidateUrls = await ReportClient.getDownloadUrlsByVersion(candidate.id as string);
+        if (candidateUrls?.pdfDownloadUrl) {
+            urls = candidateUrls;
+            chosen = candidate;
+            break;
+        }
+        loggerService.warn(`VENDOR-API: version ${candidate.versionNumber ?? '?'} has no PDF — trying older version`);
+    }
+    if (!urls?.pdfDownloadUrl) {
+        loggerService.warn(`VENDOR-API: no downloadable PDF on any of ${versions.length} version(s) for ${payload.id}`);
+        return { sentTo: [] };
+    }
+
+    // NOTE: the signed URL embeds short-lived AWS query credentials — useful for
+    // debugging, but do not copy it into tickets or share it.
+    loggerService.info(`VENDOR-API: signed S3 URL for ${externalId}: ${urls.pdfDownloadUrl}`);
+    const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
+    if (!pdf?.binary) {
+        loggerService.warn(`VENDOR-API: empty PDF for ${payload.id}`);
+        return { sentTo: [] };
+    }
+    const bytes = Buffer.from(pdf.binary);
+    const pdfBase64 = bytes.toString('base64');
+    loggerService.info(`VENDOR-API: selected version ${chosen?.versionNumber ?? '?'}; PDF ${bytes.length} bytes (${pdfBase64.length} base64) for external_id=${externalId}`);
+
+    const sources = getVendorApiSources();
+
+    // What has already been delivered for this worklist? Fetched ONCE, then consulted
+    // per destination. A lookup failure must not block delivery — see below.
+    let priorDeliveries: ReportDeliveryRecord[] = [];
+    try {
+        priorDeliveries = await WorklistClient.getReportDeliveries(payload.id ?? '');
+    } catch (error) {
+        // Deliberately non-fatal. If the audit store is unreachable we would rather
+        // risk re-sending a report than silently fail to deliver one.
+        loggerService.warn(`VENDOR-API: could not read delivery history for ${payload.id}; proceeding without duplicate check: ${(error as Error)?.message}`);
+    }
+
+    const sentTo: string[] = [];
+
+    for (const dest of vendorDests) {
+        const vendor = getVendor(dest.VENDOR);
+        // Credentials and the token cache live on the SOURCE, so the destination only
+        // has to name the same vendor.
+        const vendorSource: VendorApiSource | undefined = sources.find((s) => s.VENDOR.toUpperCase() === dest.VENDOR.toUpperCase());
+        if (!vendor || !vendorSource) {
+            loggerService.error(`VENDOR-API: destination ${dest.DEST_ID} names vendor '${dest.VENDOR}' with no ${vendor ? 'configured source' : 'registered adapter'} — skipping`);
+            continue;
+        }
+
+        // Duplicate guard, keyed on VERSION as well as destination: re-sending the same
+        // version is a duplicate, but a NEW version is a revised report that must go out.
+        const alreadyDelivered = priorDeliveries.find(
+            (record) => record.action === DELIVERY_ACTION.DELIVERED && record.destinationId === dest.DEST_ID && record.reportVersionId === chosen?.id,
+        );
+        if (alreadyDelivered) {
+            loggerService.info(`VENDOR-API: ${externalId} version ${chosen?.versionNumber ?? '?'} already delivered to ${dest.DEST_ID} at ${alreadyDelivered.createdAt} — skipping re-upload`);
+            // Still counts as delivered, otherwise transfer_status would flip to FAILED
+            // for a report the vendor already has.
+            sentTo.push(dest.DEST_ID);
+            continue;
+        }
+
+        const fields = vendor.buildReportUpload({ externalId, pdf: bytes, pdfBase64, worklistId: payload.id ?? undefined });
+        const target = `${vendorSource.BASE_URL}${dest.UPLOAD_PATH}`;
+        loggerService.info(`VENDOR-API: uploading ${externalId} to ${target} (dest=${dest.DEST_ID})`);
+
+        // Log the exact body being POSTed. Long values (the base64 PDF is ~88 KB) are
+        // previewed with their length instead of dumped, so the log stays readable.
+        const bodyPreview = Object.fromEntries(
+            Object.entries(fields).map(([key, value]) => {
+                const text = value ?? '';
+                return [key, text.length > 120 ? `${text.slice(0, 120)}… (${text.length} chars)` : text];
+            }),
+        );
+        loggerService.info(`VENDOR-API: POST body -> ${JSON.stringify(bodyPreview)}`);
+
+        // Shared audit fields for whichever outcome we end up recording.
+        const auditBase = {
+            worklistId: payload.id ?? '',
+            externalId,
+            reportVersionId: chosen?.id,
+            source: payload.source ?? undefined,
+            vendor: dest.VENDOR,
+            destinationId: dest.DEST_ID,
+            destinationType: 'VENDOR_API',
+            destinationTarget: target,
+            payloadBytes: bytes.length,
+        };
+
+        try {
+            await withRetry(async() => uploadReport(vendorSource, dest.UPLOAD_PATH, fields), 'vendor-api-report-upload');
+        } catch (error) {
+            // Record the failure BEFORE re-throwing, so an exhausted retry still leaves
+            // an audit trail rather than vanishing into the logs.
+            await recordDeliveryAttempt({
+                ...auditBase,
+                status: 'FAILED',
+                errorMessage: String((error as Error)?.message ?? error).slice(0, CONSTANT.REPORT_DELIVERY.MAX_TEXT_LENGTH),
+                deliveredAt: new Date().toISOString(),
+            });
+            throw error;
+        }
+
+        await recordDeliveryAttempt({ ...auditBase, status: 'SUCCESS', deliveredAt: new Date().toISOString() });
+
+        loggerService.info(`VENDOR-API: ✅ DELIVERED ${externalId} to ${dest.DEST_ID}`);
+        sentTo.push(dest.DEST_ID);
+    }
+
+    return { sentTo };
+}

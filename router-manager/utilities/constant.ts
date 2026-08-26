@@ -39,6 +39,47 @@ export default {
         NOT_FOUND: 404,
         INTERNAL_SERVER_ERROR: 500,
     },
+    REPORT_DELIVERY: {
+        QUEUE_NAME: 'Report-Delivery-Queue',
+        /** Cap free text so a huge vendor error body never bloats the audit row. */
+        MAX_TEXT_LENGTH: 4000,
+    },
+    VENDOR_API: {
+        /** Queue + watermark identity. INTERVAL_NAME is suffixed per vendor. */
+        QUEUE_NAME: 'Vendor-Api-Order-Queue',
+        INTERVAL_PREFIX: 'vendor-api',
+        POLL_INTERVAL_MS: 300000,
+        WINDOW_SLACK_MINUTES: 15,
+        FETCH_DEFAULT_LOOKBACK_HOURS: 24,
+        FETCH_MAX_LOOKBACK_DAYS: 10,
+        API_TIMEOUT_MS: 30000,
+        /** Refresh a token this long before it actually expires. */
+        TOKEN_EXPIRY_BUFFER_MS: 300000,
+        /** Cap a parsed expiry, so a mis-parsed vendor date cannot pin a stale token. */
+        TOKEN_MAX_TTL_MS: 43200000,
+        /**
+         * Vendor modality label -> DICOM modality code. Vendors send free text
+         * ('MRI', 'USG'); the worklist needs the DICOM code ('MR', 'US').
+         */
+        MODALITY_MAP: {
+            MRI: 'MR',
+            MR: 'MR',
+            CT: 'CT',
+            USG: 'US',
+            US: 'US',
+            USS: 'US',
+            SONO: 'US',
+            MAMMO: 'MG',
+            MG: 'MG',
+            PET: 'PT',
+            PT: 'PT',
+            XRAY: 'XR',
+            XR: 'XR',
+            DX: 'DX',
+            CR: 'CR',
+        } as Record<string, string>,
+        DEFAULT_MODALITY: 'DX',
+    },
     LABMAT: {
         PORT: 3600,
         VERSION_PATH: '/v1',

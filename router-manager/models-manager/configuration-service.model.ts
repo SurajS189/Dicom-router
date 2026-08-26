@@ -31,7 +31,44 @@ export type DICOMSource = {
     FORWARD_IDS?: string[];
 };
 
-export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource;
+/**
+ * A third-party system exposing a REST API that we POLL for orders.
+ *
+ * Deliberately vendor-neutral: everything that differs between vendors (base URL,
+ * credentials, endpoint paths, the form-field names their API expects) lives here in
+ * config. `VENDOR` selects the per-vendor mapper that turns their response rows into
+ * `ServiceRequestModel` — that mapper is the ONLY code a new vendor needs.
+ */
+export type VendorApiSource = {
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'VENDOR_API';
+    /** Selects the mapper + report adapter, e.g. 'ITDOSE'. */
+    VENDOR: string;
+    BASE_URL: string;
+
+    /** Login endpoint + the form fields it expects. Omit LOGIN_PATH for a static token. */
+    LOGIN_PATH?: string;
+    USERNAME?: string;
+    PASSWORD?: string;
+    CLIENT?: string;
+    /** Static bearer token, used when the vendor has no login endpoint. */
+    STATIC_TOKEN?: string;
+
+    /** Order-fetch endpoint. */
+    WORKLIST_PATH: string;
+    /** Vendor's name for each modality it can be queried with, e.g. ['MRI','CT']. */
+    MODALITIES?: string[];
+
+    POLL_INTERVAL_MS?: number;
+    /** Re-scan this far behind the watermark so edits/late rows are not missed. */
+    WINDOW_SLACK_MINUTES?: number;
+    FETCH_DEFAULT_LOOKBACK_HOURS?: number;
+    FETCH_MAX_LOOKBACK_DAYS?: number;
+
+    FORWARD_IDS?: string[];
+};
+
+export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource | VendorApiSource;
 
 export type HL7Destination = {
     DEST_ID: string;
@@ -56,7 +93,20 @@ export type DICOMDestination = {
     AE_TITLE?: string;
 };
 
-export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination;
+/**
+ * Push the finished report back to a third-party REST API.
+ * `VENDOR` selects the adapter that builds the vendor-specific request body.
+ */
+export type VendorApiDestination = {
+    DEST_ID: string;
+    TYPE: 'VENDOR_API';
+    /** Must match a VendorApiSource.VENDOR so credentials/token are shared. */
+    VENDOR: string;
+    /** Report-upload endpoint, relative to the source's BASE_URL. */
+    UPLOAD_PATH: string;
+};
+
+export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination;
 
 export type CONFIGURATION_SERVICE = {
     SOURCES?: ConfigurationSource[];

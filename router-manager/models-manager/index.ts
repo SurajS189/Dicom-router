@@ -21,6 +21,7 @@ import { TrasherModel } from './trasher-model';
 import { HL7MetaData } from './hl7-metadata.model';
 import { HL7DirectSendPayload, HL7ProcessingResult, HL7Target } from './hl7-payload.model';
 import { LabmatOrder, LabmatPatient, LabmatVisit, LabmatStudy, LabmatRelative, LabmatReferral, LabmatInsurance } from './labmat-order.model';
+import { VendorApiEnvelope, VendorApiRow, VendorApiToken, VendorReportUpload } from './vendor-api.model';
 
 export {
     AuthResponse,
@@ -47,5 +48,9 @@ export {
     LabmatStudy,
     LabmatRelative,
     LabmatReferral,
-    LabmatInsurance
+    LabmatInsurance,
+    VendorApiEnvelope,
+    VendorApiRow,
+    VendorApiToken,
+    VendorReportUpload
 };
