@@ -23,6 +23,27 @@ function toVendorDateTime(date: Date): string {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+/**
+ * Same format, but forced to 00:00:00.
+ *
+ * ⚠️ THE VENDOR FILTERS ON A DATE-ONLY COLUMN, NOT THE STUDY TIMESTAMP.
+ * Verified against the live API: a FromDate of `00:00:00` returns the day's rows,
+ * while `00:00:01` returns NONE — because the study's date, normalised to midnight,
+ * is compared against the full FromDate we send. Any time-of-day in FromDate
+ * therefore excludes that entire day.
+ *
+ * This fails silently: the response is `status:true, "No Record Found"`, which is
+ * indistinguishable from a genuinely quiet window. Left uncorrected, only the first
+ * poll after midnight ever returns anything.
+ *
+ * So the window is widened to whole days. Re-fetching a day repeatedly is harmless —
+ * `getByExternalId` skips everything already ingested.
+ */
+function toVendorDayStart(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} 00:00:00`;
+}
+
 /** Every VENDOR_API source currently configured. */
 export function getVendorApiSources(): VendorApiSource[] {
     const sources = ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES ?? [];
@@ -76,7 +97,9 @@ export async function pollVendor(source: VendorApiSource): Promise<void> {
 
     const modalities = source.MODALITIES?.length ? source.MODALITIES : [''];
     const { from, to } = await resolveWindow(source);
-    const fromText = toVendorDateTime(from);
+    // FromDate MUST be midnight — see toVendorDayStart. ToDate keeps its time only
+    // for readability; the vendor ignores it.
+    const fromText = toVendorDayStart(from);
     const toText = toVendorDateTime(to);
 
     let allSucceeded = true;
@@ -96,12 +119,16 @@ export async function pollVendor(source: VendorApiSource): Promise<void> {
                     loggerService.warn(`VENDOR-API [${source.VENDOR}]: row without a study key — skipping`);
                     continue;
                 }
+                // STEP 3 — duplicate check against what this router already ingested.
                 if (await WorklistRepository.getByExternalId(studyKey)) {
+                    loggerService.info(`VENDOR-API [3/6] SKIP     ${studyKey} — already in local tb_worklist`);
                     skipped++;
                     continue;
                 }
+                // STEP 4 — hand it to the durable queue; nothing has reached Spark yet.
                 const item: VendorQueueItem = { vendor: source.VENDOR, source: source.UNIQUE_SOURCE_ID, modalityName, row };
                 await VendorOrderQueue.enqueue(JSON.stringify(item));
+                loggerService.info(`VENDOR-API [4/6] QUEUED   ${studyKey} (${modalityName})`);
                 enqueued++;
             }
         } catch (error) {

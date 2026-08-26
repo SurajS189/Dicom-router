@@ -147,12 +147,24 @@ async function postForm<T>(source: VendorApiSource, path: string, fields: Record
 
 /** Fetch orders for one modality within a date window. Dates are vendor-local strings. */
 export async function fetchWorkList(source: VendorApiSource, modalityName: string, fromDate: string, toDate: string): Promise<VendorApiRow[]> {
+    // STEP 1 — the outgoing call, exactly as sent.
+    loggerService.info(`VENDOR-API [1/6] REQUEST  POST ${source.BASE_URL}${source.WORKLIST_PATH}  modalityName=${modalityName}  FromDate="${fromDate}"  ToDate="${toDate}"`);
+    const startedAt = Date.now();
+
     const envelope = await postForm<VendorApiRow>(source, source.WORKLIST_PATH, { modalityName, FromDate: fromDate, ToDate: toDate }, `${source.VENDOR}-worklist-${modalityName}`);
 
     if (envelope?.status === false) {
         throw new Error(`[${source.VENDOR}] worklist(${modalityName}) returned status=false: ${envelope?.message ?? ''}`);
     }
-    return envelopeRows<VendorApiRow>(envelope);
+
+    // STEP 2 — what came back. `Data` vs `data` is normalised by envelopeRows.
+    const rows = envelopeRows<VendorApiRow>(envelope);
+    loggerService.info(`VENDOR-API [2/6] RESPONSE status=${envelope?.status} message="${envelope?.message ?? ''}" rows=${rows.length} in ${Date.now() - startedAt}ms`);
+    if (rows.length) {
+        const first = rows[0] as Record<string, unknown>;
+        loggerService.info(`VENDOR-API [2/6] sample row: Test_ID=${first.Test_ID} PatientID=${first.PatientID} name="${first.PatientName}" modality=${first.ModalityName} proc="${first.ReqProcedureDescription}" at=${first.datetimeplo}`);
+    }
+    return rows;
 }
 
 /** POST an already-built body to the vendor's report endpoint. */

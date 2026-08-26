@@ -22,7 +22,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
     const vendorDests = destination?.filter((d): d is VendorApiDestination => d.TYPE === 'VENDOR_API');
     if (!vendorDests?.length) return null;
 
-    loggerService.info(`VENDOR-API: START report id=${payload.id} source=${payload.source} -> ${vendorDests.length} VENDOR_API dest(s)`);
+    loggerService.info(`VENDOR-API [R1/5] REPORT   id=${payload.id} source=${payload.source} -> ${vendorDests.length} destination(s)`);
 
     // The report payload carries no vendor key, so recover it from the router-local
     // worklist row we wrote at ingest.
@@ -59,7 +59,8 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
 
     // NOTE: the signed URL embeds short-lived AWS query credentials — useful for
     // debugging, but do not copy it into tickets or share it.
-    loggerService.info(`VENDOR-API: signed S3 URL for ${externalId}: ${urls.pdfDownloadUrl}`);
+    loggerService.info(`VENDOR-API [R2/5] KEY      external_id=${externalId} (recovered from local tb_worklist)`);
+    loggerService.info(`VENDOR-API [R3/5] S3 URL   ${urls.pdfDownloadUrl}`);
     const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
     if (!pdf?.binary) {
         loggerService.warn(`VENDOR-API: empty PDF for ${payload.id}`);
@@ -67,7 +68,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
     }
     const bytes = Buffer.from(pdf.binary);
     const pdfBase64 = bytes.toString('base64');
-    loggerService.info(`VENDOR-API: selected version ${chosen?.versionNumber ?? '?'}; PDF ${bytes.length} bytes (${pdfBase64.length} base64) for external_id=${externalId}`);
+    loggerService.info(`VENDOR-API [R3/5] PDF      version=${chosen?.versionNumber ?? '?'} bytes=${bytes.length} base64=${pdfBase64.length} head=${pdfBase64.slice(0, 8)}`);
 
     const sources = getVendorApiSources();
 
@@ -100,7 +101,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
             (record) => record.action === DELIVERY_ACTION.DELIVERED && record.destinationId === dest.DEST_ID && record.reportVersionId === chosen?.id,
         );
         if (alreadyDelivered) {
-            loggerService.info(`VENDOR-API: ${externalId} version ${chosen?.versionNumber ?? '?'} already delivered to ${dest.DEST_ID} at ${alreadyDelivered.createdAt} — skipping re-upload`);
+            loggerService.info(`VENDOR-API [R4/5] ⏭ SKIP   ${externalId} version ${chosen?.versionNumber ?? '?'} already delivered to ${dest.DEST_ID} at ${alreadyDelivered.createdAt}`);
             // Still counts as delivered, otherwise transfer_status would flip to FAILED
             // for a report the vendor already has.
             sentTo.push(dest.DEST_ID);
@@ -109,7 +110,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
 
         const fields = vendor.buildReportUpload({ externalId, pdf: bytes, pdfBase64, worklistId: payload.id ?? undefined });
         const target = `${vendorSource.BASE_URL}${dest.UPLOAD_PATH}`;
-        loggerService.info(`VENDOR-API: uploading ${externalId} to ${target} (dest=${dest.DEST_ID})`);
+        loggerService.info(`VENDOR-API [R4/5] UPLOAD   POST ${target} (dest=${dest.DEST_ID})`);
 
         // Log the exact body being POSTed. Long values (the base64 PDF is ~88 KB) are
         // previewed with their length instead of dumped, so the log stays readable.
@@ -150,7 +151,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
 
         await recordDeliveryAttempt({ ...auditBase, status: 'SUCCESS', deliveredAt: new Date().toISOString() });
 
-        loggerService.info(`VENDOR-API: ✅ DELIVERED ${externalId} to ${dest.DEST_ID}`);
+        loggerService.info(`VENDOR-API [R5/5] ✅ SENT   ${externalId} accepted by vendor (dest=${dest.DEST_ID})`);
         sentTo.push(dest.DEST_ID);
     }
 

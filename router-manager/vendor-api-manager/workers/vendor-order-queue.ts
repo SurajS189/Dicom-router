@@ -56,8 +56,21 @@ class VendorOrderQueue extends PersistentQueue<string> {
                 return;
             }
 
-            await WorklistService.createAndStoreServiceRequest(request);
-            loggerService.info(`VENDOR-API [${item.vendor}]: pushed ${studyKey}`);
+            // STEP 5 — what the vendor row became. Check name/age/sex parsing here:
+            // the vendor packs all three into PatientName, so this is where a bad
+            // parse would show up before it reaches Spark.
+            const p = request.patient ?? {};
+            const w = request.worklist ?? {};
+            loggerService.info(`VENDOR-API [5/6] MAPPED   ${studyKey}`);
+            loggerService.info(`VENDOR-API [5/6]   patient : id=${p.id} name="${p.name}" sex=${p.gender} age=${p.age} dob=${p.dob ?? '-'} phone=${p.phone ?? '-'}`);
+            loggerService.info(`VENDOR-API [5/6]   visit   : id=${request.visit?.id}`);
+            loggerService.info(`VENDOR-API [5/6]   study   : modality=${w.modality} acc=${w.ascensionNumber} desc="${w.studyDescription}" date=${w.studyDate instanceof Date ? w.studyDate.toISOString() : w.studyDate}`);
+            loggerService.info(`VENDOR-API [5/6]   uuid    : ${w.studyUUID}`);
+
+            // STEP 6 — pushes to Spark first, then mirrors into local SQLite.
+            const result = await WorklistService.createAndStoreServiceRequest(request);
+            const created = result?.data ?? {};
+            loggerService.info(`VENDOR-API [6/6] CREATED  ${studyKey} -> spark patient=${created?.patient?.id ?? 'reused'} visit=${created?.visit?.id ?? 'reused'} worklist=${created?.study?.id ?? '?'}`);
         } catch (error) {
             loggerService.error(`VENDOR-API: failed to process order: ${inspect(error)}`);
             throw error; // let PersistentQueue count the retry and replay the row
