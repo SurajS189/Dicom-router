@@ -158,6 +158,17 @@ export class WorklistClient {
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.post(`${API_BASE}/study/report-delivery`, { ...delivery });
+
+                // A 2xx is NOT proof the row was written. The backend's dicom router ends
+                // with a catch-all `.use('/', (req, res) => res.sendStatus(200))`, so a
+                // server that predates this endpoint answers 200 with the body "OK" and
+                // persists nothing. Trusting that would silently lose the audit row — and
+                // the duplicate guard reads that same trail, so the next run would re-upload
+                // a report the vendor already has. Assert on the created record instead.
+                const created = response.data?.data;
+                if (!created?.id) {
+                    throw new Error(`report-delivery not persisted for worklist ${delivery.worklistId}: backend returned HTTP ${response.status} without a record (is the endpoint deployed?)`);
+                }
                 return response.data;
             }, 'recordReportDelivery');
         } catch (error) {

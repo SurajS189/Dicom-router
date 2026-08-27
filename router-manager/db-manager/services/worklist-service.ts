@@ -57,7 +57,9 @@ class WorklistService {
             const fullPayload = {
                 patient: patientPayload,
                 visit: visitPayload,
-                worklist: worklistData,
+                // `undefined` is dropped during JSON serialization, so sources without an
+                // external id (HL7, FHIR) send nothing and the backend column stays NULL.
+                worklist: { ...worklistData, externalId: externalWorklistId },
             };
 
             response = await WorklistClient.createPatientVisitStudy(fullPayload);

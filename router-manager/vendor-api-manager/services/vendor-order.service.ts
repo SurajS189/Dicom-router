@@ -44,6 +44,15 @@ function toVendorDayStart(date: Date): string {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} 00:00:00`;
 }
 
+
+export function buildModalityFilter(modalities: string[]): string {
+    return modalities
+        .map((m) => m.trim().replace(/'/g, ''))
+        .filter(Boolean)
+        .map((m) => `'${m}'`)
+        .join(',');
+}
+
 /** Every VENDOR_API source currently configured. */
 export function getVendorApiSources(): VendorApiSource[] {
     const sources = ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES ?? [];
@@ -95,54 +104,70 @@ export async function pollVendor(source: VendorApiSource): Promise<void> {
         return;
     }
 
-    const modalities = source.MODALITIES?.length ? source.MODALITIES : [''];
+    // The vendor rejects a blank modalityName outright, so an unconfigured source is a
+    // config error, not an "all modalities" shorthand.
+    const modalityFilter = buildModalityFilter(source.MODALITIES ?? []);
+    if (!modalityFilter) {
+        loggerService.error(`VENDOR-API [${source.VENDOR}]: MODALITIES is empty — the vendor rejects a blank modalityName ("cannot be blank"). Nothing will be fetched.`);
+        return;
+    }
+
     const { from, to } = await resolveWindow(source);
     // FromDate MUST be midnight — see toVendorDayStart. ToDate keeps its time only
     // for readability; the vendor ignores it.
     const fromText = toVendorDayStart(from);
     const toText = toVendorDateTime(to);
 
-    let allSucceeded = true;
+    let succeeded = true;
     let enqueued = 0;
     let skipped = 0;
 
-    for (const modalityName of modalities) {
-        try {
-            const rows = await fetchWorkList(source, modalityName, fromText, toText);
-            // A mistyped modality returns "Found" with zero rows and no error, so the
-            // per-modality count is the only signal that the config is wrong.
-            loggerService.info(`VENDOR-API [${source.VENDOR}]: ${modalityName || 'all'} -> ${rows.length} row(s) for ${fromText}..${toText}`);
+    // ONE call for every modality — see buildModalityFilter.
+    try {
+        const rows = await fetchWorkList(source, modalityFilter, fromText, toText);
 
-            for (const row of rows) {
-                const studyKey = vendor.studyKey(row);
-                if (!studyKey) {
-                    loggerService.warn(`VENDOR-API [${source.VENDOR}]: row without a study key — skipping`);
-                    continue;
-                }
-                // STEP 3 — duplicate check against what this router already ingested.
-                if (await WorklistRepository.getByExternalId(studyKey)) {
-                    loggerService.info(`VENDOR-API [3/6] SKIP     ${studyKey} — already in local tb_worklist`);
-                    skipped++;
-                    continue;
-                }
-                // STEP 4 — hand it to the durable queue; nothing has reached Spark yet.
-                const item: VendorQueueItem = { vendor: source.VENDOR, source: source.UNIQUE_SOURCE_ID, modalityName, row };
-                await VendorOrderQueue.enqueue(JSON.stringify(item));
-                loggerService.info(`VENDOR-API [4/6] QUEUED   ${studyKey} (${modalityName})`);
-                enqueued++;
-            }
-        } catch (error) {
-            allSucceeded = false;
-            loggerService.error(`VENDOR-API [${source.VENDOR}]: modality '${modalityName}' failed: ${inspect(error)}`);
+        // A modality that stops returning rows produces no error, so this breakdown is
+        // the only signal that a configured modality has gone quiet or been renamed.
+        const byModality = new Map<string, number>();
+        for (const row of rows) {
+            const label = vendor.rowModality?.(row) ?? '(unknown)';
+            byModality.set(label, (byModality.get(label) ?? 0) + 1);
         }
+        const breakdown = source.MODALITIES?.map((m) => `${m}=${byModality.get(m) ?? 0}`).join(' ') ?? '';
+        const unexpected = [...byModality.keys()].filter((k) => !source.MODALITIES?.includes(k));
+        loggerService.info(`VENDOR-API [${source.VENDOR}]: ${rows.length} row(s) for ${fromText}..${toText} — ${breakdown}${unexpected.length ? ` | not in config: ${unexpected.join(',')}` : ''}`);
+
+        for (const row of rows) {
+            const studyKey = vendor.studyKey(row);
+            if (!studyKey) {
+                loggerService.warn(`VENDOR-API [${source.VENDOR}]: row without a study key — skipping`);
+                continue;
+            }
+            // STEP 3 — duplicate check against what this router already ingested.
+            if (await WorklistRepository.getByExternalId(studyKey)) {
+                loggerService.info(`VENDOR-API [3/6] SKIP     ${studyKey} — already in local tb_worklist`);
+                skipped++;
+                continue;
+            }
+            // STEP 4 — hand it to the durable queue; nothing has reached Spark yet.
+            // The row carries its own modality now that one call covers them all.
+            const modalityName = vendor.rowModality?.(row);
+            const item: VendorQueueItem = { vendor: source.VENDOR, source: source.UNIQUE_SOURCE_ID, modalityName, row };
+            await VendorOrderQueue.enqueue(JSON.stringify(item));
+            loggerService.info(`VENDOR-API [4/6] QUEUED   ${studyKey} (${modalityName ?? '?'})`);
+            enqueued++;
+        }
+    } catch (error) {
+        succeeded = false;
+        loggerService.error(`VENDOR-API [${source.VENDOR}]: worklist fetch failed: ${inspect(error)}`);
     }
 
-    // Only advance the watermark when every modality succeeded — otherwise the failed
-    // modality's window would be skipped forever. Re-scanning is safe (we dedup).
-    if (allSucceeded) {
+    // Hold the watermark on failure — otherwise this window would be skipped forever.
+    // Re-scanning is safe (we dedup on external_id).
+    if (succeeded) {
         await WorklistsIntervalRepository.updateLastFetchedAt(intervalNameFor(source), to.toISOString());
     }
-    loggerService.info(`VENDOR-API [${source.VENDOR}]: enqueued ${enqueued}, skipped ${skipped} already-ingested; watermark ${allSucceeded ? 'advanced' : 'HELD (a modality failed)'}`);
+    loggerService.info(`VENDOR-API [${source.VENDOR}]: enqueued ${enqueued}, skipped ${skipped} already-ingested; watermark ${succeeded ? 'advanced' : 'HELD (fetch failed)'}`);
 }
 
 /** Poll every configured vendor, sequentially. */

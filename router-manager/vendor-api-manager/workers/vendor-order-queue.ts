@@ -17,7 +17,8 @@ import { getVendor } from '../vendors';
 export type VendorQueueItem = {
     vendor: string;
     source: string;
-    modalityName: string;
+    /** Fallback only — the row itself carries the modality since the fetch is combined. */
+    modalityName?: string;
     row: VendorApiRow;
 };
 

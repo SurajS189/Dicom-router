@@ -4,7 +4,7 @@
  *
  * Usage (each step gates the next):
  *   npx tsx router-manager/vendor-api-manager/dev/vendor-api-dev.ts --login
- *   npx tsx router-manager/vendor-api-manager/dev/vendor-api-dev.ts --raw [modality] [fromISO] [toISO]
+ *   npx tsx router-manager/vendor-api-manager/dev/vendor-api-dev.ts --raw [US,CT] [fromISO] [toISO]
  *   npx tsx router-manager/vendor-api-manager/dev/vendor-api-dev.ts --dry-run [modality]
  *   npx tsx router-manager/vendor-api-manager/dev/vendor-api-dev.ts --poll
  */
@@ -14,7 +14,7 @@ import { initDb } from '../../db-manager/knex';
 import { loggerService } from '../../utilities';
 import { fetchWorkList } from '../vendor-api-client';
 import { getVendor } from '../vendors';
-import { getVendorApiSources, pollVendor } from '../services/vendor-order.service';
+import { buildModalityFilter, getVendorApiSources, pollVendor } from '../services/vendor-order.service';
 import VendorOrderQueue from '../workers/vendor-order-queue';
 
 process.on('unhandledRejection', (e) => loggerService.error(`unhandledRejection: ${inspect(e)}`));
@@ -36,7 +36,10 @@ async function main() {
     const vendor = getVendor(source.VENDOR);
     console.log(`vendor=${source.VENDOR} source=${source.UNIQUE_SOURCE_ID} base=${source.BASE_URL}`);
 
-    const modality = process.argv[3] || source.MODALITIES?.[0] || '';
+    // One combined call covers every modality — a single bare modality now returns
+    // zero rows with no error. Pass a comma list to narrow it: `--raw US,CT`.
+    const requested = process.argv[3] ? process.argv[3].split(',') : (source.MODALITIES ?? []);
+    const modality = buildModalityFilter(requested);
     const from = process.argv[4] ? new Date(process.argv[4]) : new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const to = process.argv[5] ? new Date(process.argv[5]) : new Date();
 
@@ -49,7 +52,7 @@ async function main() {
 
     if (mode === '--raw') {
         const rows = await fetchWorkList(source, modality, pad(from), pad(to));
-        console.log(`${rows.length} row(s) for modality='${modality}' ${pad(from)}..${pad(to)}`);
+        console.log(`${rows.length} row(s) for modalityName=${modality} ${pad(from)}..${pad(to)}`);
         console.log(JSON.stringify(rows.slice(0, 3), null, 2));
         return;
     }

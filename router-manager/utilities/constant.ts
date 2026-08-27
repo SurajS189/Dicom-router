@@ -336,6 +336,8 @@ export default {
     },
     QUEUE: {
         RETRY_COUNT: 3,
+        /** Base delay before a failed item is re-attempted; multiplied by the attempt number. */
+        RETRY_BACKOFF_MS: 30000,
         RETENTION_DAYS: 14,
         CONCURRENCY: 1,
     },

@@ -24,13 +24,21 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
 
     loggerService.info(`VENDOR-API [R1/5] REPORT   id=${payload.id} source=${payload.source} -> ${vendorDests.length} destination(s)`);
 
-    // The report payload carries no vendor key, so recover it from the router-local
-    // worklist row we wrote at ingest.
+    // Recover the vendor's own study id. Prefer the router-local row (authoritative, and
+    // present for orders ingested before the backend persisted external_id), then fall
+    // back to the value the backend now stores.
+    //
+    // The fallback matters: local SQLite is unbacked, so without it a reinstall or disk
+    // loss would make every previously ingested study permanently undeliverable.
     const local = await WorklistRepository.getByInnovxcareId(payload.id ?? '');
-    const externalId: string | undefined = local?.external_id;
+    const externalId: string | undefined = local?.external_id ?? payload.externalId ?? undefined;
     if (!externalId) {
-        loggerService.warn(`VENDOR-API: no local external_id for report ${payload.id} — skipping`);
+        loggerService.warn(`VENDOR-API: no external_id for report ${payload.id} (checked local tb_worklist and the report payload) — skipping`);
         return { sentTo: [] };
+    }
+    const keySource = local?.external_id ? 'local tb_worklist' : 'backend payload — local row missing';
+    if (!local?.external_id) {
+        loggerService.warn(`VENDOR-API: no local row for ${payload.id}; using the backend's external_id. Local SQLite may have been reset.`);
     }
 
     // A version is not guaranteed to have a PDF (verified in production), and the
@@ -57,10 +65,11 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
         return { sentTo: [] };
     }
 
-    // NOTE: the signed URL embeds short-lived AWS query credentials — useful for
-    // debugging, but do not copy it into tickets or share it.
-    loggerService.info(`VENDOR-API [R2/5] KEY      external_id=${externalId} (recovered from local tb_worklist)`);
-    loggerService.info(`VENDOR-API [R3/5] S3 URL   ${urls.pdfDownloadUrl}`);
+    // Log the S3 OBJECT KEY, never the signed URL: the signed URL embeds short-lived AWS
+    // credentials that grant anyone holding it access to the patient's report, and router
+    // logs are written to disk and retained for days.
+    loggerService.info(`VENDOR-API [R2/5] KEY      external_id=${externalId} (${keySource})`);
+    loggerService.info(`VENDOR-API [R3/5] S3 KEY   ${urls.pdfLocation ?? '(unknown)'}`);
     const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
     if (!pdf?.binary) {
         loggerService.warn(`VENDOR-API: empty PDF for ${payload.id}`);

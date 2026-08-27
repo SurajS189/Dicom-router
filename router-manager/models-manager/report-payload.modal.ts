@@ -23,6 +23,7 @@ export type ReportResponseItem = {
     studyNumber?: string | null;
     studyUUID?: string | null;
     studyDate?: string | null;
+    externalId?: string | null;
     source?: string | null;
     modality?: string | null;
     transferStatus?: string | null;

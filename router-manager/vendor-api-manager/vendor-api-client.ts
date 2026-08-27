@@ -145,16 +145,23 @@ async function postForm<T>(source: VendorApiSource, path: string, fields: Record
     return response.data;
 }
 
-/** Fetch orders for one modality within a date window. Dates are vendor-local strings. */
-export async function fetchWorkList(source: VendorApiSource, modalityName: string, fromDate: string, toDate: string): Promise<VendorApiRow[]> {
+/**
+ * Fetch orders within a date window. Dates are vendor-local strings.
+ *
+ * `modalityFilter` is sent verbatim as the `modalityName` field. It is a FILTER, not a
+ * single modality — see `buildModalityFilter` for the quoting the vendor requires.
+ */
+export async function fetchWorkList(source: VendorApiSource, modalityFilter: string, fromDate: string, toDate: string): Promise<VendorApiRow[]> {
     // STEP 1 — the outgoing call, exactly as sent.
-    loggerService.info(`VENDOR-API [1/6] REQUEST  POST ${source.BASE_URL}${source.WORKLIST_PATH}  modalityName=${modalityName}  FromDate="${fromDate}"  ToDate="${toDate}"`);
+    loggerService.info(`VENDOR-API [1/6] REQUEST  POST ${source.BASE_URL}${source.WORKLIST_PATH}  modalityName=${modalityFilter}  FromDate="${fromDate}"  ToDate="${toDate}"`);
     const startedAt = Date.now();
 
-    const envelope = await postForm<VendorApiRow>(source, source.WORKLIST_PATH, { modalityName, FromDate: fromDate, ToDate: toDate }, `${source.VENDOR}-worklist-${modalityName}`);
+    const envelope = await postForm<VendorApiRow>(source, source.WORKLIST_PATH, { modalityName: modalityFilter, FromDate: fromDate, ToDate: toDate }, `${source.VENDOR}-worklist`);
 
     if (envelope?.status === false) {
-        throw new Error(`[${source.VENDOR}] worklist(${modalityName}) returned status=false: ${envelope?.message ?? ''}`);
+        // The vendor interpolates modalityName straight into a SQL WHERE clause, so a
+        // quoting mistake surfaces here as "Unknown column 'US' in 'where clause'".
+        throw new Error(`[${source.VENDOR}] worklist(${modalityFilter}) returned status=false: ${envelope?.message ?? ''}`);
     }
 
     // STEP 2 — what came back. `Data` vs `data` is normalised by envelopeRows.
