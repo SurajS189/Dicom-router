@@ -201,8 +201,15 @@ async function postForm<T = unknown>(conn: VendorApiConnection, source: VendorAp
     return response.data as VendorApiEnvelope<T>;
 }
 
-/** Fetch orders for one modality within a date window. Dates are vendor-local strings. */
-export async function fetchWorkList(source: VendorApiSource, modalityName: string, fromDate: string, toDate: string): Promise<VendorApiRow[]> {
+/**
+ * Fetch orders within a date window. Dates are vendor-local strings.
+ *
+ * `modalityFilter` is sent verbatim as the `modalityName` field. It is a FILTER, not a
+ * single modality — see `buildModalityFilter` for the quoting the vendor requires.
+ */
+export async function fetchWorkList(source: VendorApiSource, modalityFilter: string, fromDate: string, toDate: string): Promise<VendorApiRow[]> {
+    // Polled sources are always bearer + multipart; the connection shape is what the
+    // client speaks now that push-only destinations exist too.
     const conn: VendorApiConnection = {
         VENDOR: source.VENDOR,
         BASE_URL: source.BASE_URL,
@@ -214,13 +221,27 @@ export async function fetchWorkList(source: VendorApiSource, modalityName: strin
         CLIENT: source.CLIENT,
         STATIC_TOKEN: source.STATIC_TOKEN,
     };
-    const envelope = await postForm<VendorApiRow>(conn, source, source.WORKLIST_PATH, { modalityName, FromDate: fromDate, ToDate: toDate }, `${conn.VENDOR}-worklist-${modalityName}`);
+
+    // STEP 1 — the outgoing call, exactly as sent.
+    loggerService.info(`VENDOR-API [1/6] REQUEST  POST ${source.BASE_URL}${source.WORKLIST_PATH}  modalityName=${modalityFilter}  FromDate="${fromDate}"  ToDate="${toDate}"`);
+    const startedAt = Date.now();
+
+    const envelope = await postForm<VendorApiRow>(conn, source, source.WORKLIST_PATH, { modalityName: modalityFilter, FromDate: fromDate, ToDate: toDate }, `${conn.VENDOR}-worklist`);
 
     if (envelope?.status === false) {
-        throw new Error(`[${conn.VENDOR}] worklist(${modalityName}) returned status=false: ${envelope?.message ?? ''}`);
+        // The vendor interpolates modalityName straight into a SQL WHERE clause, so a
+        // quoting mistake surfaces here as "Unknown column 'US' in 'where clause'".
+        throw new Error(`[${conn.VENDOR}] worklist(${modalityFilter}) returned status=false: ${envelope?.message ?? ''}`);
     }
 
-    return envelopeRows<VendorApiRow>(envelope);
+    // STEP 2 — what came back. `Data` vs `data` is normalised by envelopeRows.
+    const rows = envelopeRows<VendorApiRow>(envelope);
+    loggerService.info(`VENDOR-API [2/6] RESPONSE status=${envelope?.status} message="${envelope?.message ?? ''}" rows=${rows.length} in ${Date.now() - startedAt}ms`);
+    if (rows.length) {
+        const first = rows[0] as Record<string, unknown>;
+        loggerService.info(`VENDOR-API [2/6] sample row: Test_ID=${first.Test_ID} PatientID=${first.PatientID} name="${first.PatientName}" modality=${first.ModalityName} proc="${first.ReqProcedureDescription}" at=${first.datetimeplo}`);
+    }
+    return rows;
 }
 
 /**

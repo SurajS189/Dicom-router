@@ -15,6 +15,8 @@ import knex from '../knex';
 export class PersistentQueue<T> {
     private queue: PQueue;
     private initialized = false;
+    /** Pending in-process re-attempts, so shutdown can cancel them. */
+    private retryTimers = new Set<ReturnType<typeof setTimeout>>();
 
     constructor(public queueName: string) {
         loggerService.info(`Queue initialized: ${queueName}`);
@@ -136,12 +138,36 @@ export class PersistentQueue<T> {
             // Mark as done
             if (item.id) await this.markDone(item.id);
         } catch (error: any) {
-            loggerService.error(`Processing failed: ${error.message}`);
+            const attempt = (item.retryCount ?? 0) + 1;
+            loggerService.error(`[${this.queueName}] Processing failed on attempt ${attempt}/${CONSTANT.QUEUE.RETRY_COUNT}: ${error.message}`);
 
             if (item.id) {
                 await this.incrementRetry(item.id, error.message);
             }
-            throw error;
+
+            // Re-attempt IN THIS PROCESS. The row stays status=0 either way, but before
+            // this the only replay was initialize() at startup — so a failure that
+            // outlived the handler's own retries sat untouched until the router was
+            // restarted, which on an on-prem service can be days.
+            if (attempt < CONSTANT.QUEUE.RETRY_COUNT) {
+                const delayMs = attempt * CONSTANT.QUEUE.RETRY_BACKOFF_MS;
+                loggerService.warn(`[${this.queueName}] Re-queuing ${item.id} in ${delayMs}ms (attempt ${attempt + 1}/${CONSTANT.QUEUE.RETRY_COUNT})`);
+
+                const timer = setTimeout(() => {
+                    this.retryTimers.delete(timer);
+                    // Skip if we are shutting down; initialize() will replay it next boot.
+                    if (this.queue.isPaused) return;
+                    this.addToPQueue({ ...item, retryCount: attempt });
+                }, delayMs);
+
+                // Tracked so shutdown can cancel pending re-attempts instead of firing
+                // them into a draining queue.
+                this.retryTimers.add(timer);
+                timer.unref?.();
+                return;
+            }
+
+            loggerService.error(`[${this.queueName}] Item ${item.id} exhausted ${CONSTANT.QUEUE.RETRY_COUNT} attempts; it stays status=0 and will NOT be replayed (initialize() skips retry_count >= ${CONSTANT.QUEUE.RETRY_COUNT})`);
         }
     }
 
@@ -197,6 +223,11 @@ export class PersistentQueue<T> {
 
         // Stop taking new tasks
         this.queue.pause();
+
+        // Cancel scheduled re-attempts; their rows are still status=0, so initialize()
+        // picks them up on the next boot.
+        for (const timer of this.retryTimers) clearTimeout(timer);
+        this.retryTimers.clear();
 
         // Wait until:
         //   - no running tasks

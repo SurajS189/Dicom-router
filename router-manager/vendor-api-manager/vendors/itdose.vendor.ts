@@ -104,6 +104,10 @@ export const itdoseVendor: VendorDefinition = {
         return clean(row.Test_ID) ?? clean(row.TestID);
     },
 
+    rowModality(row: VendorApiRow): string | undefined {
+        return clean(row.ModalityName);
+    },
+
     mapRow(row: VendorApiRow, ctx: VendorMapContext): ServiceRequestModel | null {
         const studyKey = itdoseVendor.studyKey(row);
         const patientId = clean(row.PatientID);

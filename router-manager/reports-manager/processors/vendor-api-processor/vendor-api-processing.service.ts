@@ -25,13 +25,21 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
 
     loggerService.info(`VENDOR-API [R1/5] REPORT   id=${payload.id} source=${payload.source} -> ${vendorDests.length} destination(s)`);
 
-    // The report payload carries no vendor key, so recover it from the router-local
-    // worklist row we wrote at ingest.
+    // Recover the vendor's own study id. Prefer the router-local row (authoritative, and
+    // present for orders ingested before the backend persisted external_id), then fall
+    // back to the value the backend now stores.
+    //
+    // The fallback matters: local SQLite is unbacked, so without it a reinstall or disk
+    // loss would make every previously ingested study permanently undeliverable.
     const local = await WorklistRepository.getByInnovxcareId(payload.id ?? '');
-    const externalId: string | undefined = local?.external_id;
+    const externalId: string | undefined = local?.external_id ?? payload.externalId ?? undefined;
     if (!externalId) {
-        loggerService.warn(`VENDOR-API: no local external_id for report ${payload.id} — skipping`);
+        loggerService.warn(`VENDOR-API: no external_id for report ${payload.id} (checked local tb_worklist and the report payload) — skipping`);
         return { sentTo: [] };
+    }
+    const keySource = local?.external_id ? 'local tb_worklist' : 'backend payload — local row missing';
+    if (!local?.external_id) {
+        loggerService.warn(`VENDOR-API: no local row for ${payload.id}; using the backend's external_id. Local SQLite may have been reset.`);
     }
 
     // tb_worklist.visit_id holds the BACKEND's own visit id, not the vendor's — recover
@@ -64,10 +72,11 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
         return { sentTo: [] };
     }
 
-    // NOTE: the signed URL embeds short-lived AWS query credentials — useful for
-    // debugging, but do not copy it into tickets or share it.
-    loggerService.info(`VENDOR-API [R2/5] KEY      external_id=${externalId} (recovered from local tb_worklist)`);
-    loggerService.info(`VENDOR-API [R3/5] S3 URL   ${urls.pdfDownloadUrl}`);
+    // Log the S3 OBJECT KEY, never the signed URL: the signed URL embeds short-lived AWS
+    // credentials that grant anyone holding it access to the patient's report, and router
+    // logs are written to disk and retained for days.
+    loggerService.info(`VENDOR-API [R2/5] KEY      external_id=${externalId} (${keySource})`);
+    loggerService.info(`VENDOR-API [R3/5] S3 KEY   ${urls.pdfLocation ?? '(unknown)'}`);
     const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
     if (!pdf?.binary) {
         loggerService.warn(`VENDOR-API: empty PDF for ${payload.id}`);
@@ -106,24 +115,19 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
                 BODY_FORMAT: dest.BODY_FORMAT,
                 SIGNING_SECRET: dest.SIGNING_SECRET,
             }
-            : (() => {
-                const source: VendorApiSource | undefined = sources.find((s) => s.VENDOR.toUpperCase() === dest.VENDOR.toUpperCase());
-                if (!source) return undefined;
-
-                // Existing VendorApiSource vendors historically use bearer + form.
-                // Keep those defaults so ITDose behavior does not change.
-                return {
-                    VENDOR: source.VENDOR,
-                    BASE_URL: source.BASE_URL,
-                    AUTH: 'bearer' as const,
-                    BODY_FORMAT: 'form' as const,
-                    LOGIN_PATH: source.LOGIN_PATH,
-                    USERNAME: source.USERNAME,
-                    PASSWORD: source.PASSWORD,
-                    CLIENT: source.CLIENT,
-                    STATIC_TOKEN: source.STATIC_TOKEN,
-                };
-            })();
+            // Existing polled vendors (ITDose) historically use bearer + multipart.
+            // Keep those defaults explicit so their behaviour does not change.
+            : vendorSource && {
+                VENDOR: vendorSource.VENDOR,
+                BASE_URL: vendorSource.BASE_URL,
+                AUTH: 'bearer' as const,
+                BODY_FORMAT: 'form' as const,
+                LOGIN_PATH: vendorSource.LOGIN_PATH,
+                USERNAME: vendorSource.USERNAME,
+                PASSWORD: vendorSource.PASSWORD,
+                CLIENT: vendorSource.CLIENT,
+                STATIC_TOKEN: vendorSource.STATIC_TOKEN,
+            } || undefined;
 
         if (!vendor || !conn) {
             loggerService.error(`VENDOR-API: destination ${dest.DEST_ID} names vendor '${dest.VENDOR}' with no ${vendor ? 'configured connection' : 'registered adapter'} — skipping`);
@@ -133,12 +137,15 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
         const alreadyDelivered = priorDeliveries.find((record) => record.action === DELIVERY_ACTION.DELIVERED && record.destinationId === dest.DEST_ID && record.reportVersionId === chosen?.id);
 
         if (alreadyDelivered) {
-            loggerService.info(`VENDOR-API: ${externalId} version ${chosen?.versionNumber ?? '?'} already delivered to ${dest.DEST_ID} at ${alreadyDelivered.createdAt} — skipping re-upload`);
+            loggerService.info(`VENDOR-API [R4/5] ⏭ SKIP   ${externalId} version ${chosen?.versionNumber ?? '?'} already delivered to ${dest.DEST_ID} at ${alreadyDelivered.createdAt}`);
+            // Still counts as delivered, otherwise transfer_status would flip to FAILED
+            // for a report the vendor already has.
             sentTo.push(dest.DEST_ID);
             continue;
         }
 
-        // Extra correlation/context fields are available to vendor adapters.
+        // Extra correlation/context fields are available to vendor adapters. ITDose reads
+        // only externalId + pdfBase64; Labmat needs the URL, ids and generatedAt.
         const fields = vendor.buildReportUpload({
             externalId,
             pdf: bytes,
@@ -151,8 +158,10 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
             generatedAt: chosen?.updatedAt ?? undefined,
         });
 
+        // `conn` — not the polled source — because a push-only destination (Labmat)
+        // carries its own BASE_URL and has no VendorApiSource.
         const target = `${conn.BASE_URL}${dest.UPLOAD_PATH}`;
-        loggerService.info(`VENDOR-API: uploading ${externalId} to ${target} (dest=${dest.DEST_ID})`);
+        loggerService.info(`VENDOR-API [R4/5] UPLOAD   POST ${target} (dest=${dest.DEST_ID})`);
 
         // Supports nested JSON values in addition to strings.
         const bodyPreview = Object.fromEntries(
@@ -193,7 +202,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
             deliveredAt: new Date().toISOString(),
         });
 
-        loggerService.info(`VENDOR-API: ✅ DELIVERED ${externalId} to ${dest.DEST_ID}`);
+        loggerService.info(`VENDOR-API [R5/5] ✅ SENT   ${externalId} accepted by vendor (dest=${dest.DEST_ID})`);
         sentTo.push(dest.DEST_ID);
     }
 

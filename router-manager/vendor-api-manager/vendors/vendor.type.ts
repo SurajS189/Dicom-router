@@ -14,8 +14,14 @@ import { VendorApiRow, VendorReportUpload } from '../../models-manager/vendor-ap
 export type VendorMapContext = {
     /** UNIQUE_SOURCE_ID — becomes worklist.source, must match the configured source. */
     source: string;
-    /** The vendor modality label this row was fetched with, e.g. 'MRI'. */
-    modalityName: string;
+    /**
+     * The vendor modality label for this row, e.g. 'MRI'.
+     *
+     * Optional because orders are fetched for ALL modalities in one call, so the
+     * request no longer identifies a single modality — the row itself carries it
+     * (see `rowModality`). This is only a fallback for a row that does not.
+     */
+    modalityName?: string;
 };
 
 export type VendorDefinition = {
@@ -27,6 +33,15 @@ export type VendorDefinition = {
      * which is how report-out later recovers the key. Return undefined to skip the row.
      */
     studyKey: (row: VendorApiRow) => string | undefined;
+
+    /**
+     * The vendor's modality label for a row, e.g. 'MRI'.
+     *
+     * Used for the per-modality count logged after a combined fetch — with one call
+     * covering every modality, that breakdown is the ONLY way to notice that a
+     * configured modality has stopped returning rows.
+     */
+    rowModality?: (row: VendorApiRow) => string | undefined;
 
     /** Translate one raw row into the router's canonical order shape. */
     mapRow: (row: VendorApiRow, ctx: VendorMapContext) => ServiceRequestModel | null;
