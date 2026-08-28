@@ -199,7 +199,7 @@ Safe: makes patient + exam-visit atomic with visit/study; does not affect the ex
 | # | Gap | Priority |
 |---|---|---|
 | OG-1 | **Idempotency split-brain** — patient/visit dedup is router-local; a backend rollback/reset strands the router with ghost ids → duplicate/dangling records. **Seen live** during testing. Clean fix = server-side upsert (backend). | 🔴 High |
-| OG-2 | Report callback / Endpoint B (router → Labmat webhook, presigned PDF, HMAC, retry) — not built | 🟠 |
+| OG-2 | Report callback / Endpoint B (router → Labmat webhook, presigned PDF, HMAC, retry) — **built**, requires `config.json` wiring (see `docs/labmat-integration-api.md` §A.5) | 🟠 |
 | OG-3 | Dead-letter + alerting — a `200 received` that later exhausts retries vanishes silently; consider a status endpoint | 🟠 |
 | OG-4 | Topology + TLS — confirm on-site vs central; endpoint currently serves plain HTTP on 3600 while spec requires HTTPS | 🟡 |
 | OG-5 | `studyInstanceUID` ≠ PACS UID (F1) — communicated in the spec; correlate by accessionNumber | 🟢 |

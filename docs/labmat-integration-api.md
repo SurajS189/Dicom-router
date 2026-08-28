@@ -309,11 +309,63 @@ X-Spark-Signature: <hmac-sha256 of the raw body>   // optional — for Labmat to
 | # | Gap | Severity | Solved where | Status |
 |---|---|---|---|---|
 | OG-1 | **Idempotency split-brain** — crash between backend-commit and router local-save → **duplicate patient** on retry (patient dedup is router-local; study dedup is server-side). | 🔴 High (safety) | **Needs backend exception** — server-side upsert of patient by `(org_id, hospital_patient_id)` and visit by external id. Only item not fixable in the router. | Open — escalate |
-| OG-2 | **Report callback / Endpoint B** not built (router → Labmat webhook, presigned PDF, HMAC, retry). | 🟠 Medium | Router-side build | Deferred |
+| OG-2 | **Report callback / Endpoint B** — router → Labmat webhook, presigned PDF URL, optional HMAC, retry. | 🟠 Medium | Router-side build | **Built** — see A.5 below for the required `config.json` wiring |
 | OG-3 | **Silent order loss** — Endpoint A returns `200 received`, then async; exhausted retries vanish with no signal to Labmat. | 🟠 Medium | Router-side: dead-letter + alerting; optional `GET` status endpoint | Open |
 | OG-4 | **Topology** — direct Labmat → on-prem router (inbound HTTPS per site) vs Labmat → cloud → router-pull (reuses existing poll, needs a new cloud endpoint). | 🟡 Decision | Architecture / infra | Open |
 | OG-5 | **`studyInstanceUID` ≠ PACS UID** — Labmat must correlate reports by `accessionNumber` (documented in §3). | 🟢 Low | Contract note to Labmat | Communicated |
 | OG-6 | **HTTP fast idempotency** — short-circuit re-sent `visitId + accessionNumber` at ingest. | 🟢 Low | Router-side (minor) | Nice-to-have |
 | OG-7 | **Billing guarantee filter** — `WHERE source != 'LABMAT'` on any billing "pending" list. | 🟢 Low | Backend (only if such a list exists) | Conditional |
 
-**Bottom line:** OG-1 is the only hard blocker (requires a freeze exception). OG-2/3/6 are router-side build tasks; OG-4 is a decision; OG-5 is communicated; OG-7 is conditional.
+**Bottom line:** OG-1 is the only hard blocker (requires a freeze exception). OG-3/6 are still open; OG-2 is built (this section); OG-4 is a decision; OG-5 is communicated; OG-7 is conditional.
+
+## A.5 Report callback (OG-2) — router-side wiring
+
+The code path is generic (`reports-manager/processors/vendor-api-processor/` +
+`vendor-api-manager/vendors/labmat.vendor.ts`) and shares the same `VENDOR_API`
+destination type ITDose uses — but unlike ITDose, Labmat is never polled, so it has no
+`VendorApiSource` entry. Instead its destination carries its own connection settings
+directly. Nothing is sent to Labmat until both a `LABMAT` source and a matching
+`VENDOR_API` destination are added to the router's runtime `config.json`
+(`~/.spark-dicom-router/config.json`, `CONFIGURATION_SERVICE.SOURCES`/`DESTINATIONS` —
+**not** part of this repo):
+
+```jsonc
+{
+  "CONFIGURATION_SERVICE": {
+    "SOURCES": [
+      {
+        "UNIQUE_SOURCE_ID": "LABMAT",
+        "TYPE": "LABMAT",
+        "FORWARD_IDS": ["LABMAT-WEBHOOK"]
+      }
+    ],
+    "DESTINATIONS": [
+      {
+        "DEST_ID": "LABMAT-WEBHOOK",
+        "TYPE": "VENDOR_API",
+        "VENDOR": "LABMAT",
+        "UPLOAD_PATH": "/webhook/path/registered/by/labmat",
+        "BASE_URL": "https://<labmat-webhook-host>",
+        "AUTH": "none",
+        "BODY_FORMAT": "json",
+        "SIGNING_SECRET": "<shared secret issued at onboarding, optional>"
+      }
+    ]
+  }
+}
+```
+
+Notes:
+- `UNIQUE_SOURCE_ID` must equal `CONSTANT.LABMAT.SOURCE` (`"LABMAT"`) — that's the tag
+  stamped on every worklist row at ingest, and it's how report-out recovers this
+  source/destination pair for a given report.
+- `AUTH: "none"` is required — Labmat's Endpoint B contract (§4) has no bearer step, and
+  there is no polled `VendorApiSource` to authenticate against. Leaving `AUTH` unset
+  defaults to `"bearer"` and the router will throw a clear config error rather than
+  silently failing.
+- `BODY_FORMAT: "json"` matches the nested `{ report: { ... } }` shape in §4; ITDose's
+  form-encoded upload is unaffected — it keeps its own `VendorApiSource`-derived
+  connection.
+- `SIGNING_SECRET` is optional. When set, every request carries an
+  `X-Spark-Signature: <hmac-sha256 hex>` header computed over the exact JSON body sent,
+  matching the "if provided, verify" language in §4.

@@ -31,6 +31,10 @@ export type VendorDefinition = {
     /** Translate one raw row into the router's canonical order shape. */
     mapRow: (row: VendorApiRow, ctx: VendorMapContext) => ServiceRequestModel | null;
 
-    /** Build the form fields for this vendor's report-upload endpoint. */
-    buildReportUpload: (input: VendorReportUpload) => Record<string, string | undefined>;
+    /**
+     * Build the request body for this vendor's report-upload endpoint.
+     * Was `Record<string, string | undefined>` — Labmat's body nests `report: { … }`, which a
+     * flat string map cannot express. ITDose's flat return still type-checks.
+     */
+    buildReportUpload: (input: VendorReportUpload) => Record<string, unknown>;
 };

@@ -8,9 +8,10 @@
 
 import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
 import { ConfigurationDestination, ConfigurationSource, VendorApiDestination, VendorApiSource } from '../../../models-manager/configuration-service.model';
+import { VendorApiConnection } from '../../../models-manager/vendor-api.model';
 import { ReportClient, WorklistClient } from '../../../api-manager';
 import { attachmentsAsBinary } from '../../../utilities/report-util';
-import { WorklistRepository } from '../../../db-manager/repository';
+import { VisitRepository, WorklistRepository } from '../../../db-manager/repository';
 import { getVendorApiSources } from '../../../vendor-api-manager/services/vendor-order.service';
 import { uploadReport } from '../../../vendor-api-manager/vendor-api-client';
 import { getVendor } from '../../../vendor-api-manager/vendors';
@@ -22,7 +23,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
     const vendorDests = destination?.filter((d): d is VendorApiDestination => d.TYPE === 'VENDOR_API');
     if (!vendorDests?.length) return null;
 
-    loggerService.info(`VENDOR-API: START report id=${payload.id} source=${payload.source} -> ${vendorDests.length} VENDOR_API dest(s)`);
+    loggerService.info(`VENDOR-API [R1/5] REPORT   id=${payload.id} source=${payload.source} -> ${vendorDests.length} destination(s)`);
 
     // The report payload carries no vendor key, so recover it from the router-local
     // worklist row we wrote at ingest.
@@ -32,6 +33,12 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
         loggerService.warn(`VENDOR-API: no local external_id for report ${payload.id} — skipping`);
         return { sentTo: [] };
     }
+
+    // tb_worklist.visit_id holds the BACKEND's own visit id, not the vendor's — recover
+    // the vendor's visit id (e.g. Labmat's visitId) via tb_visit.external_id. Best-effort:
+    // a vendor that doesn't need visitId (ITDose) never looks at this field.
+    const visit = local?.visit_id ? await VisitRepository.getByInnovxcareId(local.visit_id) : null;
+    const visitId: string | undefined = visit?.external_id ?? undefined;
 
     // A version is not guaranteed to have a PDF (verified in production), and the
     // payload does not say which do — so try newest first until one resolves.
@@ -59,7 +66,8 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
 
     // NOTE: the signed URL embeds short-lived AWS query credentials — useful for
     // debugging, but do not copy it into tickets or share it.
-    loggerService.info(`VENDOR-API: signed S3 URL for ${externalId}: ${urls.pdfDownloadUrl}`);
+    loggerService.info(`VENDOR-API [R2/5] KEY      external_id=${externalId} (recovered from local tb_worklist)`);
+    loggerService.info(`VENDOR-API [R3/5] S3 URL   ${urls.pdfDownloadUrl}`);
     const pdf = await attachmentsAsBinary(urls.pdfLocation, urls.pdfDownloadUrl);
     if (!pdf?.binary) {
         loggerService.warn(`VENDOR-API: empty PDF for ${payload.id}`);
@@ -67,7 +75,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
     }
     const bytes = Buffer.from(pdf.binary);
     const pdfBase64 = bytes.toString('base64');
-    loggerService.info(`VENDOR-API: selected version ${chosen?.versionNumber ?? '?'}; PDF ${bytes.length} bytes (${pdfBase64.length} base64) for external_id=${externalId}`);
+    loggerService.info(`VENDOR-API [R3/5] PDF      version=${chosen?.versionNumber ?? '?'} bytes=${bytes.length} base64=${pdfBase64.length} head=${pdfBase64.slice(0, 8)}`);
 
     const sources = getVendorApiSources();
 
@@ -86,42 +94,75 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
 
     for (const dest of vendorDests) {
         const vendor = getVendor(dest.VENDOR);
-        // Credentials and the token cache live on the SOURCE, so the destination only
-        // has to name the same vendor.
+
+        // Prefer destination connection settings (used by vendors such as Labmat).
+        // Otherwise preserve the existing polled-source behavior (used by ITDose).
         const vendorSource: VendorApiSource | undefined = sources.find((s) => s.VENDOR.toUpperCase() === dest.VENDOR.toUpperCase());
-        if (!vendor || !vendorSource) {
-            loggerService.error(`VENDOR-API: destination ${dest.DEST_ID} names vendor '${dest.VENDOR}' with no ${vendor ? 'configured source' : 'registered adapter'} — skipping`);
+        const conn: VendorApiConnection | undefined = dest.BASE_URL
+            ? {
+                VENDOR: dest.VENDOR,
+                BASE_URL: dest.BASE_URL,
+                AUTH: dest.AUTH,
+                BODY_FORMAT: dest.BODY_FORMAT,
+                SIGNING_SECRET: dest.SIGNING_SECRET,
+            }
+            : (() => {
+                const source: VendorApiSource | undefined = sources.find((s) => s.VENDOR.toUpperCase() === dest.VENDOR.toUpperCase());
+                if (!source) return undefined;
+
+                // Existing VendorApiSource vendors historically use bearer + form.
+                // Keep those defaults so ITDose behavior does not change.
+                return {
+                    VENDOR: source.VENDOR,
+                    BASE_URL: source.BASE_URL,
+                    AUTH: 'bearer' as const,
+                    BODY_FORMAT: 'form' as const,
+                    LOGIN_PATH: source.LOGIN_PATH,
+                    USERNAME: source.USERNAME,
+                    PASSWORD: source.PASSWORD,
+                    CLIENT: source.CLIENT,
+                    STATIC_TOKEN: source.STATIC_TOKEN,
+                };
+            })();
+
+        if (!vendor || !conn) {
+            loggerService.error(`VENDOR-API: destination ${dest.DEST_ID} names vendor '${dest.VENDOR}' with no ${vendor ? 'configured connection' : 'registered adapter'} — skipping`);
             continue;
         }
 
-        // Duplicate guard, keyed on VERSION as well as destination: re-sending the same
-        // version is a duplicate, but a NEW version is a revised report that must go out.
-        const alreadyDelivered = priorDeliveries.find(
-            (record) => record.action === DELIVERY_ACTION.DELIVERED && record.destinationId === dest.DEST_ID && record.reportVersionId === chosen?.id,
-        );
+        const alreadyDelivered = priorDeliveries.find((record) => record.action === DELIVERY_ACTION.DELIVERED && record.destinationId === dest.DEST_ID && record.reportVersionId === chosen?.id);
+
         if (alreadyDelivered) {
             loggerService.info(`VENDOR-API: ${externalId} version ${chosen?.versionNumber ?? '?'} already delivered to ${dest.DEST_ID} at ${alreadyDelivered.createdAt} — skipping re-upload`);
-            // Still counts as delivered, otherwise transfer_status would flip to FAILED
-            // for a report the vendor already has.
             sentTo.push(dest.DEST_ID);
             continue;
         }
 
-        const fields = vendor.buildReportUpload({ externalId, pdf: bytes, pdfBase64, worklistId: payload.id ?? undefined });
-        const target = `${vendorSource.BASE_URL}${dest.UPLOAD_PATH}`;
+        // Extra correlation/context fields are available to vendor adapters.
+        const fields = vendor.buildReportUpload({
+            externalId,
+            pdf: bytes,
+            pdfBase64,
+            worklistId: payload.id ?? undefined,
+            pdfDownloadUrl: urls.pdfDownloadUrl ?? undefined,
+            patientId: payload.patientId ?? undefined,
+            visitId,
+            studyUUID: payload.studyUUID ?? undefined,
+            generatedAt: chosen?.updatedAt ?? undefined,
+        });
+
+        const target = `${conn.BASE_URL}${dest.UPLOAD_PATH}`;
         loggerService.info(`VENDOR-API: uploading ${externalId} to ${target} (dest=${dest.DEST_ID})`);
 
-        // Log the exact body being POSTed. Long values (the base64 PDF is ~88 KB) are
-        // previewed with their length instead of dumped, so the log stays readable.
+        // Supports nested JSON values in addition to strings.
         const bodyPreview = Object.fromEntries(
             Object.entries(fields).map(([key, value]) => {
-                const text = value ?? '';
+                const text = typeof value === 'string' ? value : JSON.stringify(value ?? '');
                 return [key, text.length > 120 ? `${text.slice(0, 120)}… (${text.length} chars)` : text];
             }),
         );
         loggerService.info(`VENDOR-API: POST body -> ${JSON.stringify(bodyPreview)}`);
 
-        // Shared audit fields for whichever outcome we end up recording.
         const auditBase = {
             worklistId: payload.id ?? '',
             externalId,
@@ -135,10 +176,8 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
         };
 
         try {
-            await withRetry(async() => uploadReport(vendorSource, dest.UPLOAD_PATH, fields), 'vendor-api-report-upload');
+            await withRetry(async() => uploadReport(conn, vendorSource, dest.UPLOAD_PATH, fields), 'vendor-api-report-upload');
         } catch (error) {
-            // Record the failure BEFORE re-throwing, so an exhausted retry still leaves
-            // an audit trail rather than vanishing into the logs.
             await recordDeliveryAttempt({
                 ...auditBase,
                 status: 'FAILED',
@@ -148,7 +187,11 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
             throw error;
         }
 
-        await recordDeliveryAttempt({ ...auditBase, status: 'SUCCESS', deliveredAt: new Date().toISOString() });
+        await recordDeliveryAttempt({
+            ...auditBase,
+            status: 'SUCCESS',
+            deliveredAt: new Date().toISOString(),
+        });
 
         loggerService.info(`VENDOR-API: ✅ DELIVERED ${externalId} to ${dest.DEST_ID}`);
         sentTo.push(dest.DEST_ID);

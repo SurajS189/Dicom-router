@@ -31,6 +31,12 @@ export type DICOMSource = {
     FORWARD_IDS?: string[];
 };
 
+export type LabmatSource = {
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'LABMAT';
+    FORWARD_IDS?: string[];
+};
+
 /**
  * A third-party system exposing a REST API that we POLL for orders.
  *
@@ -68,7 +74,7 @@ export type VendorApiSource = {
     FORWARD_IDS?: string[];
 };
 
-export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource | VendorApiSource;
+export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource | VendorApiSource | LabmatSource;
 
 export type HL7Destination = {
     DEST_ID: string;
@@ -104,6 +110,14 @@ export type VendorApiDestination = {
     VENDOR: string;
     /** Report-upload endpoint, relative to the source's BASE_URL. */
     UPLOAD_PATH: string;
+    /** Set when the vendor is NOT a polled source (push-only, e.g. Labmat). */
+    BASE_URL?: string;
+    /** 'bearer' (default, token from the matching source) or 'none'. */
+    AUTH?: 'bearer' | 'none';
+    /** 'form' (default, multipart) or 'json'. */
+    BODY_FORMAT?: 'form' | 'json';
+    /** HMAC-SHA256 secret for X-Spark-Signature (Labmat §4). Omit to send no signature. */
+    SIGNING_SECRET?: string;
 };
 
 export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination;

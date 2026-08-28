@@ -78,7 +78,14 @@ class WorklistRepository  extends RepositoryBase {
             transfer_status: w.transferStatus,
         }));
 
-        await runWithRetry(() => knex('tb_worklist').insert(records));
+        // The backend can return the same worklist more than once within a single fetch
+        // window (seen with Labmat orders — a backend join-fanout bug, see
+        // docs/labmat-handoff-context.md §8/OG-1). external_id is UNIQUE, so inserting
+        // the batch as-is throws and aborts EVERY row in the batch, not just the
+        // duplicates — and because that happens before the fetch watermark advances,
+        // the same poisoned window gets re-fetched and re-fails forever, wedging MWL
+        // sync for every vendor sharing that window. Skip conflicting rows instead.
+        await runWithRetry(() => knex('tb_worklist').insert(records).onConflict('external_id').ignore());
         loggerService.info(`WorklistRepository.bulkInsert: Bulk insert of ${records.length} worklists completed.`);
     }
 

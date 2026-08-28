@@ -7,7 +7,12 @@
  *   npx tsx router-manager/vendor-api-manager/dev/vendor-api-report-dev.ts
  *
  *   # replay ONE known report (bypasses the backend's 15-day from-date cap)
- *   npx tsx .../vendor-api-report-dev.ts --replay <worklistId> <versionId> [modality]
+ *   npx tsx .../vendor-api-report-dev.ts --replay <worklistId> <versionId> [modality] [source]
+ *
+ *   # e.g. to dry-run a report through the LABMAT destination instead of ITDOSE
+ *   # (worklistId/versionId just need to be a real, already-downloadable report —
+ *   # its original vendor doesn't matter, this only exercises delivery mechanics):
+ *   npx tsx .../vendor-api-report-dev.ts --replay <worklistId> <versionId> MR LABMAT
  */
 // MUST be first: loading api-manager ahead of the utilities barrel breaks the
 // utilities <-> api-manager import cycle that otherwise crashes at startup.
@@ -37,13 +42,14 @@ async function main() {
             console.error('usage: --replay <worklistId> <versionId> [modality]');
             process.exit(1);
         }
+        const source = process.argv[6] ?? 'ITDOSE';
         const payload: ReportResponseItem = {
             id: worklistId, // = router-local tb_worklist.innovxcare_id, used to recover the vendor key
-            source: 'ITDOSE',
+            source,
             modality: process.argv[5] ?? 'MR',
             reports: [{ versions: [{ id: versionId, versionNumber: 1 }] }],
         };
-        loggerService.info(`[vendor-api-report-dev] REPLAY worklistId=${worklistId} versionId=${versionId}`);
+        loggerService.info(`[vendor-api-report-dev] REPLAY worklistId=${worklistId} versionId=${versionId} source=${source}`);
         await reportProcessingQueue.enqueue(payload, 0);
     } else {
         const now = new Date();
