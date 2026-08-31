@@ -16,7 +16,7 @@ import { Logger } from '../router-manager/utilities/logger';
 import { EnvironmentConfig } from '../router-manager/models-manager';
 import { ENVIRONMENT } from '../router-manager/configuration-manager';
 
-const { HEALTH_ENDPOINT, HEALTH_CHECK_TIMEOUT_MS } = CONSTANT.ROUTER_HEALTH_CHECK;
+const { HEALTH_ENDPOINT, HEALTH_CHECK_TIMEOUT_MS, RESTART_CHECK_INTERVAL_MS, RESTART_TIMEOUT_MS } = CONSTANT.ROUTER_HEALTH_CHECK;
 const logger = new Logger('logs-health-check', ENVIRONMENT.HEALTH_CHECK_MAXIMUM_LOG_FILES); // Keep last 5 log files
 
 // Health Check
@@ -30,7 +30,10 @@ async function checkHealth(port: number): Promise<boolean> {
                 method: 'GET',
                 timeout: HEALTH_CHECK_TIMEOUT_MS,
             },
-            (res) => resolve(res.statusCode === 200),
+            (res) => {
+                res.resume(); // drain response body
+                resolve(res.statusCode === 200);
+            },
         );
 
         req.on('error', () => resolve(false));
@@ -75,12 +78,12 @@ function resolveBinaryPath(overridePath?: string): string {
 }
 
 // Binary Starter
-function startRouterBinary(): void {
+function startRouterBinary(): boolean {
     const binaryPath = resolveBinaryPath(config.HEALTH_CHECK_ROUTER_FILE_PATH);
 
     if (!fs.existsSync(binaryPath)) {
         logger.error(`Router binary not found: ${binaryPath}`);
-        return;
+        return false;
     }
 
     // Ensure executable permission on Unix systems
@@ -99,13 +102,19 @@ function startRouterBinary(): void {
         stdio: 'ignore', // change to 'inherit' if we want logs
     });
 
+    child.on('error', (err) => {
+        logger.error(`Failed to start router binary: ${err.message}`);
+    });
+
     if (child.pid) {
         logger.info(`Router started with PID: ${child.pid}`);
     } else {
         logger.warn(`Unable to determine child PID`);
+        return false;
     }
 
     child.unref();
+    return true;
 }
 
 // Monitor
@@ -170,7 +179,21 @@ async function monitor(config: Partial<EnvironmentConfig>) {
                 logger.info('Restarting router application after failed retries...');
 
                 try {
-                    startRouterBinary();
+                    const started = startRouterBinary();
+                    if (started) {
+                        const restartCheckIntervalMs = RESTART_CHECK_INTERVAL_MS;
+                        const restartTimeoutMs = RESTART_TIMEOUT_MS;
+                        const startTime = Date.now();
+                        while (Date.now() - startTime < restartTimeoutMs) {
+                            await new Promise((resolve) => setTimeout(resolve, restartCheckIntervalMs));
+
+                            if (await checkHealth(port)) {
+                                logger.info('✓ Router application is healthy after restart');
+                                return;
+                            }
+                        }
+                        logger.error('Router application did not become healthy after restart timeout');
+                    }
                 } catch (err) {
                     logger.error(`Restart failed: ${err}`);
                 } finally {
@@ -183,6 +206,11 @@ async function monitor(config: Partial<EnvironmentConfig>) {
     };
 
     logger.info(`Monitoring router on port ${port} on endpoint ${CONSTANT.ROUTER_HEALTH_CHECK.HEALTH_ENDPOINT}`);
+
+    if (!cron.validate(schedule)) {
+        logger.error(`Invalid health check cron schedule: ${schedule}`);
+        return;
+    }
 
     cron.schedule(schedule, () => {
         evaluate().catch((err) => {

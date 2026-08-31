@@ -56,7 +56,12 @@ class ReportIntervalRepository extends RepositoryBase {
      */
     async getByIntervalName(intervalName: string): Promise<any> {
         loggerService.info('ReportIntervalRepository.getByIntervalName called.');
-        return this.getFirst({ interval_name: intervalName });
+        try {
+            return this.getFirst({ interval_name: intervalName });
+        } catch (error) {
+            loggerService.error(`ReportIntervalRepository.getByIntervalName error: ${inspect(error)}`);
+            throw error;
+        }
     }
 
     /**

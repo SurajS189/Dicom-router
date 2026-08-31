@@ -9,7 +9,7 @@ import Ajv from 'ajv';
 import draft06 from 'ajv/dist/refs/json-schema-draft-06.json';
 
 export function makeAjv() {
-    const ajv = new Ajv({ strict: false });
+    const ajv = new Ajv({ strict: false, allErrors: true });
     ajv.addMetaSchema(draft06 as any);
     return ajv;
 }

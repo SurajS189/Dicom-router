@@ -6,12 +6,12 @@
 
 import { ServiceRequest } from 'fhir/r4';
 import { CONSTANT, loggerService } from '../../../../../utilities';
-import { validateServiceRequestResource } from '../../utils/validator/service-request/service-request.validator';
 import { fhirToModelServiceRequestCreation } from '../../utils/mapper/service-request/fhir-to-model.service-request.util';
 import { WorklistService } from '../../../../../db-manager/services';
 import { inspect } from 'util';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
+import { createFhirResourceValidator } from '../../utils/validator/fhir-resource-validator.factory';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -43,6 +43,10 @@ export async function createServiceRequest(data: ServiceRequest) {
 
 export async function processServiceRequest(data: ServiceRequest) {
     try {
+        const validateServiceRequestResource = createFhirResourceValidator({
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST,
+            label: CONSTANT.FHIR.RESOURCE_TYPE.SERVICE_REQUEST_LABEL,
+        });
         const validationResult = validateServiceRequestResource(data);
         if (!validationResult.isValid) {
             loggerService.error(`FHIR ServiceRequest R4 validation failed: ${inspect(validationResult.message)}`);

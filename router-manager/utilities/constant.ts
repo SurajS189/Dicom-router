@@ -26,7 +26,6 @@ export default {
     OK_STATUS: 'OK',
     UNKNOWN_ERROR: 'Unknown Error',
     DEFAULT_PATIENT_NAME: 'ANONYMOUS',
-    CREATE_WL_WITH_WORKLIST_ID: false,
     PACS_SYNC_STATUS: {
         NOT_STARTED: 'NOT_STARTED',
         SCANNED: 'SCANNED',
@@ -34,6 +33,7 @@ export default {
     STATUS_CODE: {
         SUCCESS: 200,
         ACCEPT: 202,
+        MULTIPLE_CHOICES: 300,
         BAD_REQUEST: 400,
         UNAUTHORIZED: 401,
         NOT_FOUND: 404,
@@ -236,7 +236,9 @@ export default {
             PATIENT: 'Patient',
             ENCOUNTER: 'Encounter',
             DIAGNOSTIC_REPORT: 'DiagnosticReport',
+            DIAGNOSTIC_REPORT_LABEL: 'Diagnostic Report',
             SERVICE_REQUEST: 'ServiceRequest',
+            SERVICE_REQUEST_LABEL: 'Service Request',
             BUNDLE: 'Bundle',
         },
         VERSIONS: {
@@ -253,6 +255,7 @@ export default {
         DICOM_AETITLE: 'SPARK',
         DICOM_PORT: 4242,
         TYPE: 'AUTO',
+        EXIT_CODE: 0,
         WORKLIST_FOLDER_NAME: 'Worklists',
         EXPORT_FOLDER_NAME: 'OrthancSeriesExports',
         STATUS: 'notStarted',
@@ -400,6 +403,8 @@ export default {
         RETRY_COUNT_WHEN_DOWN: 3,
         RETRY_DELAY_MS: 15000,
         HEALTH_CHECK_TIMEOUT_MS: 5000,
+        RESTART_CHECK_INTERVAL_MS: 5000,
+        RESTART_TIMEOUT_MS: 60000,
         MAXIMUM_LOG_FILES: 3,
     },
     TRASHER: {
