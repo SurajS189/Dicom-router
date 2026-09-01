@@ -7,6 +7,10 @@
 import { startFHIRServer } from './router-manager/hl7-manager/fhir-manager/server';
 import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/server';
 import { startOrthancServer } from './router-manager/orthanc-manager/server';
+import { isLabmatConfigured, startLabmatServer } from './router-manager/labmat-manager/server';
+import LabmatOrderQueue from './router-manager/labmat-manager/worker/labmat-order-queue';
+import VendorOrderQueue from './router-manager/vendor-api-manager/workers/vendor-order-queue';
+import { startVendorApiPolling } from './router-manager/vendor-api-manager/workers/vendor-poll.worker';
 import { inspect } from 'util';
 import { loggerService, CONSTANT } from './router-manager/utilities';
 import FHIRMessageQueue from './router-manager/hl7-manager/fhir-manager/worker/fhir-message-queue';
@@ -14,6 +18,7 @@ import HL7MessageQueue from './router-manager/hl7-manager/hl7-2x-manager/worker/
 import { OrthancStableSeriesQueue } from './router-manager/orthanc-manager/s3-manager/workers/stable-series.queue';
 import { startTrasherSystem } from './router-manager/utilities/trasher';
 import { reportProcessingQueue } from './router-manager/reports-manager/queues/retrieve-reports.queue';
+import { reportDeliveryQueue } from './router-manager/reports-manager/queues/report-delivery.queue';
 import { initDb } from './router-manager/db-manager/knex';
 import net from 'net';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
@@ -27,6 +32,9 @@ async function InitializingDB() {
         await HL7MessageQueue.initialize();
         await OrthancStableSeriesQueue.initialize();
         await reportProcessingQueue.initialize();
+        await reportDeliveryQueue.initialize();
+        await LabmatOrderQueue.initialize();
+        await VendorOrderQueue.initialize();
         startTrasherSystem();
     } catch (error) {
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
@@ -57,6 +65,9 @@ async function checkIfRouterAlreadyRunning(): Promise<boolean> {
         ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT,
         ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
     ];
+    if (isLabmatConfigured()) {
+        ports.push(ENVIRONMENT.LABMAT_PORT ?? CONSTANT.LABMAT.PORT);
+    }
 
     if ((await Promise.all(ports.map(isPortInUse))).some(Boolean)) {
         console.info('DICOM Router appears to be already running. Check the ports: ', ports.join(', '));
@@ -72,6 +83,14 @@ async function startAllServers(): Promise<void> {
         await startFHIRServer();
         await startHL7Server();
         await startOrthancServer();
+        // Labmat is push-based, so its listener only goes up where Labmat is configured.
+        if (isLabmatConfigured()) {
+            await startLabmatServer();
+        } else {
+            loggerService.info('LABMAT: no API key configured — ingestion server not started');
+        }
+        // Polls any configured VENDOR_API source; no-op when none is configured.
+        startVendorApiPolling();
     } catch (error) {
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
     }

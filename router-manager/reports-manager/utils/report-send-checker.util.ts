@@ -10,6 +10,7 @@ type ExpectedTargets = {
     HL7: string[];
     FHIR: string[];
     DICOM_NODE: string[];
+    VENDOR_API: string[];
 };
 
 /**
@@ -45,6 +46,7 @@ export function getAllExpectedTargets(
         HL7: [],
         FHIR: [],
         DICOM_NODE: [],
+        VENDOR_API: [],
     };
 
     // Source itself can be a target

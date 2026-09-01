@@ -35,8 +35,76 @@ export default {
         ACCEPT: 202,
         MULTIPLE_CHOICES: 300,
         BAD_REQUEST: 400,
+        UNAUTHORIZED: 401,
         NOT_FOUND: 404,
         INTERNAL_SERVER_ERROR: 500,
+    },
+    REPORT_DELIVERY: {
+        QUEUE_NAME: 'Report-Delivery-Queue',
+        /** Cap free text so a huge vendor error body never bloats the audit row. */
+        MAX_TEXT_LENGTH: 4000,
+    },
+    VENDOR_API: {
+        /** Queue + watermark identity. INTERVAL_NAME is suffixed per vendor. */
+        QUEUE_NAME: 'Vendor-Api-Order-Queue',
+        INTERVAL_PREFIX: 'vendor-api',
+        POLL_INTERVAL_MS: 300000,
+        WINDOW_SLACK_MINUTES: 15,
+        FETCH_DEFAULT_LOOKBACK_HOURS: 24,
+        FETCH_MAX_LOOKBACK_DAYS: 10,
+        API_TIMEOUT_MS: 30000,
+        /** Refresh a token this long before it actually expires. */
+        TOKEN_EXPIRY_BUFFER_MS: 300000,
+        /** Cap a parsed expiry, so a mis-parsed vendor date cannot pin a stale token. */
+        TOKEN_MAX_TTL_MS: 43200000,
+        /**
+         * Vendor modality label -> DICOM modality code. Vendors send free text
+         * ('MRI', 'USG'); the worklist needs the DICOM code ('MR', 'US').
+         */
+        MODALITY_MAP: {
+            MRI: 'MR',
+            MR: 'MR',
+            CT: 'CT',
+            USG: 'US',
+            US: 'US',
+            USS: 'US',
+            SONO: 'US',
+            MAMMO: 'MG',
+            MG: 'MG',
+            PET: 'PT',
+            PT: 'PT',
+            XRAY: 'XR',
+            XR: 'XR',
+            DX: 'DX',
+            CR: 'CR',
+        } as Record<string, string>,
+        DEFAULT_MODALITY: 'DX',
+    },
+    LABMAT: {
+        PORT: 3600,
+        VERSION_PATH: '/v1',
+        MOUNT_PATH: '/labmat',
+        ORDERS_PATH: '/orders',
+        SOURCE: 'LABMAT',
+        API_KEY_HEADER: 'x-api-key',
+        // NOTE: allowed sex/modality values and the studyInstanceUID pattern are the
+        // single source of truth in labmat-order.schema.json (the ajv validator).
+        // Response envelope values
+        RESPONSE: {
+            RECEIVED: 'received',
+            ERROR: 'error',
+        },
+        // Validation error catalog. `message` is the base text; the validator
+        // may append the offending field path (e.g. "studies[0].accessionNumber").
+        ERRORS: {
+            INVALID_API_KEY:  { code: 'LM401', message: 'Invalid API key' },
+            MISSING_FIELD:    { code: 'LM400', message: 'Missing required field' },
+            INVALID_SEX:      { code: 'LM422', message: 'Invalid patientSex (allowed: Male, Female, Other)' },
+            INVALID_MODALITY: { code: 'LM423', message: 'Invalid procedureModality (allowed: MR, CT, PT, US, MG, XR, DX)' },
+            NO_STUDIES:       { code: 'LM424', message: 'At least one study is required' },
+            INVALID_STUDY_UID:{ code: 'LM425', message: 'studyInstanceUID must contain only digits and dots' },
+            INTERNAL:         { code: 'LM500', message: 'Internal error, please retry' },
+        },
     },
     ENV: {
         LOCAL_ENV: 'local',
@@ -274,6 +342,8 @@ export default {
     },
     QUEUE: {
         RETRY_COUNT: 3,
+        /** Base delay before a failed item is re-attempted; multiplied by the attempt number. */
+        RETRY_BACKOFF_MS: 30000,
         RETENTION_DAYS: 14,
         CONCURRENCY: 1,
     },

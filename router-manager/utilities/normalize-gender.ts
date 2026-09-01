@@ -23,11 +23,11 @@ export function normalizeGender(input: string | undefined | null): string | unde
 }
 
 /**
- * Converts a stored gender value ('M', 'F', 'O') into a full gender label for external API use.
- * Returns null if value is not recognized.
+ * Converts a stored gender value ('M', 'F', 'O') into the form the backend expects.
+ * Returns null if the value is not recognized.
  *
  * @param storedValue - A stored gender code ('M', 'F', 'O')
- * @returns 'male', 'female', 'other', or null
+ * @returns the backend-accepted code, or null
  */
 export function formatGenderForAPI(storedValue: string | undefined | null): string | null {
     if (storedValue && storedValue in GENDER_OUTPUT_MAP) {
