@@ -1,7 +1,7 @@
 /**
  * @file  index.ts
  * @description Groups Labmat routes behind the API-key auth middleware.
- * 
+ *
  */
 
 import express from 'express';

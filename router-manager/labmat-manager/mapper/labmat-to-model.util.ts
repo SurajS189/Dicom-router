@@ -3,7 +3,7 @@
  * @description Translates a Labmat order into the internal ServiceRequestModel(s)
  *              understood by WorklistService. One order fans out into ONE model
  *              per study, all sharing the same patient + visit.
- * 
+ *
  */
 
 import { LabmatOrder, PatientModel, ServiceRequestModel, VisitModel } from '../../models-manager';
@@ -42,7 +42,7 @@ export function mapLabmatOrderToServiceRequests(order: LabmatOrder, source: stri
         emergencyContact: r?.phoneNumber,
         emergencyContactName: r?.name,
         emerContactRelationship: r?.relationship,
-        
+
     };
 
     const visit: VisitModel = {

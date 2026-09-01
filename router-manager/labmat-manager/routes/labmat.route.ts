@@ -1,7 +1,7 @@
 /**
  * @file  labmat.route.ts
  * @description Route for Endpoint A — Submit Order.
- * 
+ *
  */
 
 import express, { Request, Response } from 'express';

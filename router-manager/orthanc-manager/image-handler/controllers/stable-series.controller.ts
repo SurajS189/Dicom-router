@@ -15,6 +15,10 @@ import { loggerService } from '../../../utilities';
  * @returns {Promise<void>} A promise that resolves when the data is successfully enqueued.
  */
 export async function stableSeriesReceiveData(data: OrthancPayload): Promise<void> {
-    loggerService.info(`Priority: ${data?.stableSeries?.priority ?? 0}`);
-    await OrthancStableSeriesQueue.enqueue(data, data?.stableSeries?.priority ?? 0);
+    // Orthanc sends the payload with every value as a string, so that queue
+    // ordering is never left comparing strings.
+    const priority = Number(data?.stableSeries?.priority ?? 0) || 0;
+
+    loggerService.info(`Priority: ${priority}`);
+    await OrthancStableSeriesQueue.enqueue(data, priority);
 }

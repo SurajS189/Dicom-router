@@ -9,7 +9,7 @@
  */
 exports.up = async function (knex) {
     await knex.schema.createTable('tb_worklist', (table) => {
-        table.text('id').primary();
+        table.text('id').notNullable().primary();
 
         table.text('patient_name');
         table.text('patient_id');

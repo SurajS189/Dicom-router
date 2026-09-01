@@ -3,7 +3,7 @@
  * @description Authenticates Labmat requests via the X-API-Key header.
  *              The router stores only a SHA-256 hash of the key (config.json:
  *              LABMAT_API_KEY_HASH) and compares in constant time.
- * 
+ *
  */
 
 import { Request, Response, NextFunction } from 'express';

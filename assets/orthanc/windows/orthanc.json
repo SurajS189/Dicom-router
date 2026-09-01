@@ -49,10 +49,11 @@
   ],
 
   "Worklists" : {
-  "Enable": true,
+  "Enable" : true,
   "Database" : "Worklists"
 },
 
+  // WebViewer is not required for the router application, but this part is being retained for reference.
   "WebViewer" : {
     "CachePath" : "WebViewerCache",
     "CacheSize" : 10,
@@ -65,8 +66,6 @@
 
   // HTTP port for the REST services and for the GUI
   "HttpPort" : 8042,
-
-
 
   /**
    * Configuration of the DICOM server
@@ -97,14 +96,12 @@
   "Mpeg2TransferSyntaxAccepted"        : true,
   "RleTransferSyntaxAccepted"          : true,
 
-
   /**
    * Security-related options for the HTTP server
    **/
 
   // Whether remote hosts can connect to the HTTP server
   "RemoteAccessAllowed" : true,
-
 
   // Whether or not SSL is enabled
   "SslEnabled" : false,
@@ -163,7 +160,6 @@
   //   "HttpProxy" : "192.168.0.1:3128"
   //   "HttpProxy" : "proxyUser:proxyPassword@192.168.0.1:3128"
   "HttpProxy" : "",
-
 
   /**
    * Advanced options

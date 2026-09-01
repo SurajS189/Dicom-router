@@ -12,6 +12,7 @@ import { findSourceAndDestinationsById } from '../../utilities/find-source-desti
 import { processDCMReport } from '../processors/dcm-processor/dcm-processing.service';
 import { processHL7Report } from '../processors/hl7-processor/hl7-processing.service';
 import { processFHIRReport } from '../processors/r4-processor/fhir-processing.service';
+import { processVendorApiReport } from '../processors/vendor-api-processor/vendor-api-processing.service';
 import { getAllExpectedTargets, isFullyDelivered } from '../utils/report-send-checker.util';
 
 export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
@@ -39,7 +40,8 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
             const hl7Result = await processHL7Report(payload, source, destinations);
             const fhirResult = await processFHIRReport(payload, source, destinations);
             const dcmResult = await processDCMReport(payload, source, destinations);
-            loggerService.info(`SendTo results for report id: ${payload.id} - HL7: ${JSON.stringify(hl7Result)}, FHIR: ${JSON.stringify(fhirResult)}, DCM: ${JSON.stringify(dcmResult)}`);
+            const vendorResult = await processVendorApiReport(payload, source, destinations);
+            loggerService.info(`SendTo results for report id: ${payload.id} - HL7: ${JSON.stringify(hl7Result)}, FHIR: ${JSON.stringify(fhirResult)}, DCM: ${JSON.stringify(dcmResult)}, VENDOR_API: ${JSON.stringify(vendorResult)}`);
 
             const expectedTargets = getAllExpectedTargets(source, destinations);
             loggerService.info(`Expected targets for report id: ${payload.id} - ${JSON.stringify(expectedTargets)}`);
@@ -50,9 +52,10 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
                 expectedTargets.DICOM_NODE,
                 dcmResult?.sentTo?.map((t) => t.ID),
             );
+            const vendorDelivered = isFullyDelivered(expectedTargets.VENDOR_API, vendorResult?.sentTo);
 
-            loggerService.info(`Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}`);
-            const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered;
+            loggerService.info(`Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}, VENDOR_API: ${vendorDelivered}`);
+            const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered && vendorDelivered;
 
             const worklistUpdatePayload: WorklistUpdateModel = {
                 transferStatus: fullyDelivered ? CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED : CONSTANT.REPORTS.TRANSFER_STATUS.FAILED,

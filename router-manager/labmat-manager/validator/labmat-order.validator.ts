@@ -36,24 +36,24 @@ function mapAjvError(err: ErrorObject): LabmatValidationError {
     const field = toFieldPath(err.instancePath);
 
     switch (err.keyword) {
-    case 'required':
-        return withPath(ERRORS.MISSING_FIELD, toFieldPath(err.instancePath, (err.params as { missingProperty: string }).missingProperty));
-    case 'minLength':
+        case 'required':
+            return withPath(ERRORS.MISSING_FIELD, toFieldPath(err.instancePath, (err.params as { missingProperty: string }).missingProperty));
+        case 'minLength':
         // a mandatory string was present but blank
-        return withPath(ERRORS.MISSING_FIELD, field);
-    case 'minItems':
-        return withPath(ERRORS.NO_STUDIES);
-    case 'type':
-        return field === 'studies' ? withPath(ERRORS.NO_STUDIES) : withPath(ERRORS.MISSING_FIELD, field);
-    case 'enum':
-        if (field.endsWith('patientSex')) return withPath(ERRORS.INVALID_SEX, field);
-        if (field.endsWith('procedureModality')) return withPath(ERRORS.INVALID_MODALITY, field);
-        return withPath(ERRORS.MISSING_FIELD, field);
-    case 'pattern':
-        if (field.endsWith('studyInstanceUID')) return withPath(ERRORS.INVALID_STUDY_UID, field);
-        return withPath(ERRORS.MISSING_FIELD, field);
-    default:
-        return withPath(ERRORS.MISSING_FIELD, field);
+            return withPath(ERRORS.MISSING_FIELD, field);
+        case 'minItems':
+            return withPath(ERRORS.NO_STUDIES);
+        case 'type':
+            return field === 'studies' ? withPath(ERRORS.NO_STUDIES) : withPath(ERRORS.MISSING_FIELD, field);
+        case 'enum':
+            if (field.endsWith('patientSex')) return withPath(ERRORS.INVALID_SEX, field);
+            if (field.endsWith('procedureModality')) return withPath(ERRORS.INVALID_MODALITY, field);
+            return withPath(ERRORS.MISSING_FIELD, field);
+        case 'pattern':
+            if (field.endsWith('studyInstanceUID')) return withPath(ERRORS.INVALID_STUDY_UID, field);
+            return withPath(ERRORS.MISSING_FIELD, field);
+        default:
+            return withPath(ERRORS.MISSING_FIELD, field);
     }
 }
 

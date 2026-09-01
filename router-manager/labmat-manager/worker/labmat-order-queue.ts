@@ -4,7 +4,7 @@
  *              (SQLite-backed, crash-recoverable, CONCURRENCY=1). Each queue item is
  *              one whole order; handle() fans it out into one service-request per study
  *              and processes them sequentially (Option B).
- * 
+ *
  */
 
 import { PersistentQueue } from '../../db-manager/utilities';

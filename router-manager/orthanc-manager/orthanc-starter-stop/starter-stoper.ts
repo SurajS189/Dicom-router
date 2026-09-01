@@ -140,16 +140,21 @@ const statusInterval = setInterval(() => checkSystemStatus(), ENVIRONMENT.ORTHAN
 
 // Listen for shutdown signals to optionally stop Orthanc
 const shutdownSignals: any = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT', 'SIGBREAK'];
-shutdownSignals.forEach((signal: string) => {
-    process.on(signal, async() => {
-        const shutdownOrthanc = ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN;
-        if (shutdownOrthanc) {
+if (ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN) {
+    shutdownSignals.forEach((signal: string) => {
+        process.on(signal, async() => {
             clearInterval(statusInterval);
-            await gracefulShutdownOrthanc(signal);
-            await OrthancStableSeriesQueue.drainAndShutdown();
-        }
+            try {
+                await gracefulShutdownOrthanc(signal);
+                await OrthancStableSeriesQueue.drainAndShutdown();
+            } catch (error) {
+                loggerService.error(`[shutdown] Error during shutdown: ${inspect(error)}`);
+            } finally {
+                process.exit(CONSTANT.ORTHANC.EXIT_CODE);
+            }
+        });
     });
-});
+}
 
 process.on('uncaughtException', (error) => {
     loggerService.error(`uncaughtException: ${inspect(error)}`);
