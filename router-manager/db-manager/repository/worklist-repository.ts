@@ -78,7 +78,18 @@ class WorklistRepository  extends RepositoryBase {
             transfer_status: w.transferStatus,
         }));
 
-        await runWithRetry(() => knex('tb_worklist').insert(records));
+        // Fetch windows can overlap across restarts and re-deliver rows, so skip
+        // rows that are already stored rather than failing the whole chunk. The
+        // conflict target is left off deliberately: the unique index on
+        // external_id is partial, which SQLite refuses to name in ON CONFLICT.
+        await runWithRetry(() =>
+            knex.transaction(async(trx) => {
+                for (let i = 0; i < records.length; i += CONSTANT.LOCAL_DB.BULK_INSERT_CHUNK_SIZE) {
+                    const chunk = records.slice(i, i + CONSTANT.LOCAL_DB.BULK_INSERT_CHUNK_SIZE);
+                    await trx('tb_worklist').insert(chunk).onConflict().ignore();
+                }
+            }),
+        );
         loggerService.info(`WorklistRepository.bulkInsert: Bulk insert of ${records.length} worklists completed.`);
     }
 

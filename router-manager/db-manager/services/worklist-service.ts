@@ -6,7 +6,7 @@
 import { inspect } from 'util';
 import { WorklistClient } from '../../api-manager';
 import { PatientVisitModel, ServiceRequestModel } from '../../models-manager';
-import { CONSTANT, convertKeysToSnakeCase, formatGenderForAPI, loggerService } from '../../utilities';
+import { CONSTANT, convertKeysToSnakeCase, loggerService, normalizeGender } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { WorklistDataQueue } from '../../orthanc-manager/mwl-manager/queues/worklist-data.queue';
@@ -29,13 +29,13 @@ class WorklistService {
                     ...orderData?.patient,
                     id: undefined,
                     name: orderData?.patient?.name ?? orderData?.worklist?.patientName,
-                    gender: formatGenderForAPI(orderData?.patient?.gender ?? orderData?.worklist?.patientSex) ?? undefined,
+                    gender: normalizeGender(orderData?.patient?.gender ?? orderData?.worklist?.patientSex),
                     hospitalPatientId: patientId,
                 };
             } else {
                 patientPayload = {
                     ...orderData?.patient,
-                    gender: formatGenderForAPI(orderData?.patient?.gender ?? existingPatient?.gender) ?? undefined,
+                    gender: normalizeGender(orderData?.patient?.gender ?? existingPatient?.gender),
                     id: existingPatient?.innovxcare_id,
                     hospitalPatientId: patientId,
                 };

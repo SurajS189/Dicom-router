@@ -12,6 +12,7 @@ import { inspect } from 'util';
 import { WorklistService } from '../../../db-manager/services';
 import { normalizePatientAge } from '../../../utilities/normalize-age';
 import { worklistMapRepository } from '../../../db-manager/repository';
+import { ENVIRONMENT } from '../../../configuration-manager';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel
@@ -37,6 +38,9 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
     worklist.studyNumber = worklist?.studyNumber ? String(worklist?.studyNumber) : undefined;
     worklist.pacsSyncStatus = CONSTANT.PACS_SYNC_STATUS.NOT_STARTED;
     worklist.externalId = worklist?.studyUUID ? String(worklist?.studyUUID) : undefined;
+    // Studies that arrive as images carry no source of their own, which would leave
+    // their reports unroutable: report delivery looks destinations up by source id.
+    worklist.source = worklist?.source || ENVIRONMENT.REPORT_DEFAULT_SOURCE;
 
     const fullPayload: ServiceRequestModel = {
         patient,

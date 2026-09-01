@@ -3,6 +3,8 @@ import { ReportResponseItem } from '../../../models-manager/report-payload.modal
 
 export interface EncapsulatedKArgsInput {
     payload: ReportResponseItem;
+    /** DICOM PatientID of the study this report belongs to, not an internal id. */
+    patientId: string;
     instanceNumber: number;
     studyInstanceUid: string;
     seriesInstanceUid: string;
@@ -15,6 +17,7 @@ export interface EncapsulatedKArgsInput {
 export function buildEncapsulatedDocumentKArgs(input: EncapsulatedKArgsInput): string[] {
     const {
         payload,
+        patientId,
         instanceNumber,
         studyInstanceUid,
         seriesInstanceUid,
@@ -31,7 +34,7 @@ export function buildEncapsulatedDocumentKArgs(input: EncapsulatedKArgsInput): s
 
     // Patient
     pushK(args, 'PatientName', patientName);
-    pushK(args, 'PatientID', payload.patientId ?? '');
+    pushK(args, 'PatientID', patientId);
 
     // Study
     pushK(args, 'StudyInstanceUID', studyInstanceUid);

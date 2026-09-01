@@ -111,7 +111,10 @@ end
 
 -- Generic notifier using HttpPost for external URLs
 local function notifyWebhook(eventName, payloadTable)
-  local jsonPayload = DumpJson(payloadTable)
+  -- keepStrings=true: without it DumpJson turns numeric-looking strings into
+  -- JSON numbers, so a zero-padded PatientID such as "02020095" is sent as
+  -- 2020095 and no longer matches the identifier on the images.
+  local jsonPayload = DumpJson(payloadTable, true)
   local ok, err = HttpPost(
     WEBHOOK_URL,
     jsonPayload,

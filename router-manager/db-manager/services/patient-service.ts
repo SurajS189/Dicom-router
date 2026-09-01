@@ -6,7 +6,7 @@
 
 import { PatientClient } from '../../api-manager';
 import { PatientRepository } from '../repository';
-import { formatGenderForAPI, loggerService } from '../../utilities';
+import { loggerService, normalizeGender } from '../../utilities';
 import { PatientModel } from '../../models-manager';
 import { inspect } from 'util';
 
@@ -18,7 +18,7 @@ class PatientService {
         try {
             const apiPatientData: PatientModel = {
                 ...patientData,
-                gender: formatGenderForAPI(patientData?.gender) ?? undefined,
+                gender: normalizeGender(patientData?.gender),
                 id: undefined,
                 hospitalPatientId: String(patientData?.id),
             };

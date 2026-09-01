@@ -6,7 +6,7 @@
 import { inspect } from 'util';
 import { PatientClient } from '../../api-manager';
 import { PatientModel, PatientVisitModel } from '../../models-manager';
-import { formatGenderForAPI, loggerService } from '../../utilities';
+import { loggerService, normalizeGender } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository } from '../repository';
 import { CancelVisitModel } from '../../models-manager/patient-visit.model';
 
@@ -19,7 +19,7 @@ class VisitService {
             if (!patient && visitData?.patient) {
                 const apiPatientData: PatientModel = {
                     ...visitData.patient,
-                    gender: formatGenderForAPI(visitData?.patient?.gender) ?? undefined,
+                    gender: normalizeGender(visitData?.patient?.gender),
                     id: undefined,
                     hospitalPatientId: visitData?.patient?.id ? String(visitData.patient.id) : undefined,
                 };

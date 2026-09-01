@@ -268,6 +268,9 @@ export default {
         BUSY: 'SQLITE_BUSY',
         RETRY_COUNT: 1,
         DELAY: 50,
+        // Rows per bulk-insert chunk. Kept low so (rows x columns) stays under
+        // SQLite's bind-variable cap, which is 999 on older builds.
+        BULK_INSERT_CHUNK_SIZE: 45,
     },
     QUEUE: {
         RETRY_COUNT: 3,
