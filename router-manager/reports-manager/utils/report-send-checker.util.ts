@@ -11,6 +11,7 @@ type ExpectedTargets = {
     FHIR: string[];
     DICOM_NODE: string[];
     VENDOR_API: string[];
+    LABMAT: string[];
 };
 
 /**
@@ -33,6 +34,12 @@ function isDeliverable(entry: ConfigurationSource | ConfigurationDestination): b
         case 'DICOM_NODE':
             return Boolean(entry.IP && entry.PORT && entry.AE_TITLE);
 
+        // VENDOR_API and LABMAT sources describe where orders are PULLED or RECEIVED
+        // from and carry no UPLOAD_PATH of their own, so they can never be a report
+        // destination themselves — the real target is a separate VENDOR_API
+        // destination reached via FORWARD_IDS. Counting a source's own id here would
+        // make delivery permanently unsatisfiable and pin transfer_status to FAILED
+        // even after a successful upload.
         default:
             return false;
     }
@@ -47,6 +54,7 @@ export function getAllExpectedTargets(
         FHIR: [],
         DICOM_NODE: [],
         VENDOR_API: [],
+        LABMAT: [],
     };
 
     // Source itself can be a target

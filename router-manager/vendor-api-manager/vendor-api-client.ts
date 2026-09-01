@@ -3,8 +3,8 @@
  * @description Generic REST client for third-party order sources.
  *
  * Vendor-neutral on purpose. Everything vendor-specific (base URL, credentials,
- * endpoint paths) comes from the `VendorApiSource` config, so adding a vendor needs
- * NO change here.
+ * endpoint paths) comes from the VendorApiSource/VendorApiConnection config, so
+ * adding a vendor needs NO change here.
  *
  * Why not reuse `utilities/axios-instance`: that is a module-level singleton whose
  * baseURL is bound to the Spark backend and whose interceptor injects Spark's own
@@ -13,35 +13,61 @@
  */
 
 import axios, { AxiosInstance } from 'axios';
+import crypto from 'crypto';
 import { VendorApiSource } from '../models-manager/configuration-service.model';
-import { VendorApiEnvelope, VendorApiRow, VendorApiToken } from '../models-manager/vendor-api.model';
+import { VendorApiConnection, VendorApiEnvelope, VendorApiRow, VendorApiToken } from '../models-manager/vendor-api.model';
 import { CONSTANT, loggerService, withRetry } from '../utilities';
 
 /** One axios instance and one token per VENDOR key — keyed, never global. */
 const clients = new Map<string, AxiosInstance>();
 const tokens = new Map<string, VendorApiToken>();
 
-function clientFor(source: VendorApiSource): AxiosInstance {
-    const existing = clients.get(source.VENDOR);
+function clientFor(conn: VendorApiConnection): AxiosInstance {
+    const existing = clients.get(conn.VENDOR);
     if (existing) return existing;
 
     const created = axios.create({
-        baseURL: source.BASE_URL.replace(/\/+$/, ''),
+        baseURL: conn.BASE_URL.replace(/\/+$/, ''),
         timeout: CONSTANT.VENDOR_API.API_TIMEOUT_MS,
         // Vendors return `status:false` with HTTP 200, and some return 4xx bodies we
         // want to log; treat only 5xx as transport failures.
         validateStatus: (s) => s < 500,
     });
-    clients.set(source.VENDOR, created);
+
+    clients.set(conn.VENDOR, created);
     return created;
 }
 
-/** Build a multipart body. Vendors seen so far all take form-data, not JSON. */
+/**
+ * Build the request body for one call. Form vendors (ITDose) get multipart/form-data.
+ * JSON vendors (Labmat) get a stringified body plus, when SIGNING_SECRET is configured,
+ * an `X-Spark-Signature` header — HMAC-SHA256 of the exact raw string being sent, per
+ * docs/labmat-integration-api.md §4. Signing the object AFTER stringifying (not before)
+ * matters: the receiver verifies against the raw bytes on the wire, not a re-serialization.
+ */
+function buildRequestBody(conn: VendorApiConnection, fields: Record<string, unknown>): { body: FormData | string; headers: Record<string, string> } {
+    if (conn.BODY_FORMAT === 'json') {
+        const body = JSON.stringify(fields);
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (conn.SIGNING_SECRET) {
+            headers['X-Spark-Signature'] = crypto.createHmac('sha256', conn.SIGNING_SECRET).update(body).digest('hex');
+        }
+        return { body, headers };
+    }
+
+    return { body: toFormData(fields as Record<string, string | undefined>), headers: {} };
+}
+
+/** Build a multipart body. Form-data vendors use string/undefined fields. */
 function toFormData(fields: Record<string, string | undefined>): FormData {
     const form = new FormData();
+
     for (const [key, value] of Object.entries(fields)) {
-        if (value !== undefined && value !== null) form.append(key, value);
+        if (value !== undefined && value !== null) {
+            form.append(key, value);
+        }
     }
+
     return form;
 }
 
@@ -52,30 +78,40 @@ function toFormData(fields: Record<string, string | undefined>): FormData {
  */
 export function parseVendorExpiry(raw: string | undefined): number | undefined {
     if (!raw) return undefined;
-    const m = String(raw).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})\s*(AM|PM)?$/i);
+
+    const m = String(raw)
+        .trim()
+        .match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})\s*(AM|PM)?$/i);
+
     if (!m) return undefined;
+
     const [, a, b, year, hh, mm, ss, ampm] = m;
+
     // Ambiguous M/D vs D/M: if the first part cannot be a month it must be the day.
     const first = Number(a);
     const second = Number(b);
     const month = first > 12 ? second : first;
     const day = first > 12 ? first : second;
+
     let hour = Number(hh);
+
     if (ampm) {
         const upper = ampm.toUpperCase();
         if (upper === 'PM' && hour < 12) hour += 12;
         if (upper === 'AM' && hour === 12) hour = 0;
     }
+
     const ms = new Date(Number(year), month - 1, day, hour, Number(mm), Number(ss)).getTime();
+
     return Number.isFinite(ms) ? ms : undefined;
 }
 
 /**
  * Pull the row array out of an envelope.
  *
- * The same vendor is inconsistent about casing — its login returns lowercase `data`
- * while its worklist returns capital `Data` — so accept either rather than trusting
- * one spelling.
+ * The same vendor is inconsistent about casing — its login returns lowercase
+ * `data` while its worklist returns capital `Data` — so accept either rather
+ * than trusting one spelling.
  */
 function envelopeRows<T>(envelope: VendorApiEnvelope<T> | undefined): T[] {
     if (Array.isArray(envelope?.Data)) return envelope.Data as T[];
@@ -122,27 +158,47 @@ export function clearToken(vendor: string): void {
 }
 
 /**
- * POST a form-data request with the vendor's bearer token.
- * Retries ONCE after a forced re-login when the vendor rejects the token — that is
- * the real safety net for expiry-parsing ambiguity.
+ * POST a vendor request with either multipart/form-data or JSON body.
+ *
+ * Authentication is optional. Vendors configured with AUTH='none' (push-only vendors
+ * with no polled VendorApiSource, e.g. Labmat) are called without a Bearer token and
+ * without the 401/403 re-login retry.
  */
-async function postForm<T>(source: VendorApiSource, path: string, fields: Record<string, string | undefined>, context: string): Promise<VendorApiEnvelope<T>> {
-    const call = async(token: string) =>
-        clientFor(source).post<VendorApiEnvelope<T>>(path, toFormData(fields), {
-            headers: { Authorization: `Bearer ${token}` },
-        });
-
-    let response = await withRetry(async() => call(await getToken(source)), context);
-
-    const unauthorized = response.status === 401 || response.status === 403;
-    if (unauthorized) {
-        loggerService.warn(`VENDOR-API [${source.VENDOR}]: ${context} got HTTP ${response.status} — refreshing token and retrying once`);
-        clearToken(source.VENDOR);
-        response = await withRetry(async() => call(await getToken(source)), `${context}-retry`);
+async function postForm<T = unknown>(conn: VendorApiConnection, source: VendorApiSource | undefined, path: string, fields: Record<string, unknown>, context: string): Promise<VendorApiEnvelope<T>> {
+    const requiresAuth = conn.AUTH !== 'none';
+    if (requiresAuth && !source) {
+        // Guards against a config mistake rather than crashing inside getToken() with an
+        // unhelpful "Cannot read properties of undefined" — e.g. a push-only destination
+        // (no matching VendorApiSource) left without an explicit AUTH: 'none'.
+        throw new Error(
+            `[${conn.VENDOR}] ${context}: AUTH requires a bearer token but no VendorApiSource is configured for this vendor — set the destination's AUTH to 'none' or add a matching source`,
+        );
     }
 
-    if (response.status >= 400) throw new Error(`[${source.VENDOR}] ${context} failed with HTTP ${response.status}`);
-    return response.data;
+    const call = async(token?: string) => {
+        const { body, headers } = buildRequestBody(conn, fields);
+        if (requiresAuth && token) headers.Authorization = `Bearer ${token}`;
+
+        return clientFor(conn).post<VendorApiEnvelope<T> | T>(path, body, { headers });
+    };
+
+    let response = requiresAuth ? await withRetry(async() => call(await getToken(source as VendorApiSource)), context) : await withRetry(async() => call(), context);
+
+    const unauthorized = response.status === 401 || response.status === 403;
+
+    // Only authenticated vendors can recover from 401/403 by re-authenticating.
+    if (requiresAuth && unauthorized) {
+        loggerService.warn(`VENDOR-API [${conn.VENDOR}]: ${context} got HTTP ${response.status} — refreshing token and retrying once`);
+        clearToken(conn.VENDOR);
+        response = await withRetry(async() => call(await getToken(source as VendorApiSource)), `${context}-retry`);
+    }
+
+    // Success for this low-level client means an HTTP 2xx response.
+    if (response.status < 200 || response.status >= 300) {
+        throw new Error(`[${conn.VENDOR}] ${context} failed with HTTP ${response.status}`);
+    }
+
+    return response.data as VendorApiEnvelope<T>;
 }
 
 /**
@@ -152,16 +208,30 @@ async function postForm<T>(source: VendorApiSource, path: string, fields: Record
  * single modality — see `buildModalityFilter` for the quoting the vendor requires.
  */
 export async function fetchWorkList(source: VendorApiSource, modalityFilter: string, fromDate: string, toDate: string): Promise<VendorApiRow[]> {
+    // Polled sources are always bearer + multipart; the connection shape is what the
+    // client speaks now that push-only destinations exist too.
+    const conn: VendorApiConnection = {
+        VENDOR: source.VENDOR,
+        BASE_URL: source.BASE_URL,
+        AUTH: 'bearer',
+        BODY_FORMAT: 'form',
+        LOGIN_PATH: source.LOGIN_PATH,
+        USERNAME: source.USERNAME,
+        PASSWORD: source.PASSWORD,
+        CLIENT: source.CLIENT,
+        STATIC_TOKEN: source.STATIC_TOKEN,
+    };
+
     // STEP 1 — the outgoing call, exactly as sent.
     loggerService.info(`VENDOR-API [1/6] REQUEST  POST ${source.BASE_URL}${source.WORKLIST_PATH}  modalityName=${modalityFilter}  FromDate="${fromDate}"  ToDate="${toDate}"`);
     const startedAt = Date.now();
 
-    const envelope = await postForm<VendorApiRow>(source, source.WORKLIST_PATH, { modalityName: modalityFilter, FromDate: fromDate, ToDate: toDate }, `${source.VENDOR}-worklist`);
+    const envelope = await postForm<VendorApiRow>(conn, source, source.WORKLIST_PATH, { modalityName: modalityFilter, FromDate: fromDate, ToDate: toDate }, `${conn.VENDOR}-worklist`);
 
     if (envelope?.status === false) {
         // The vendor interpolates modalityName straight into a SQL WHERE clause, so a
         // quoting mistake surfaces here as "Unknown column 'US' in 'where clause'".
-        throw new Error(`[${source.VENDOR}] worklist(${modalityFilter}) returned status=false: ${envelope?.message ?? ''}`);
+        throw new Error(`[${conn.VENDOR}] worklist(${modalityFilter}) returned status=false: ${envelope?.message ?? ''}`);
     }
 
     // STEP 2 — what came back. `Data` vs `data` is normalised by envelopeRows.
@@ -174,13 +244,25 @@ export async function fetchWorkList(source: VendorApiSource, modalityFilter: str
     return rows;
 }
 
-/** POST an already-built body to the vendor's report endpoint. */
-export async function uploadReport(source: VendorApiSource, uploadPath: string, fields: Record<string, string | undefined>): Promise<void> {
-    const envelope = await postForm<unknown>(source, uploadPath, fields, `${source.VENDOR}-report-upload`);
+/**
+ * POST an already-built body to the vendor's report endpoint.
+ *
+ * JSON vendors (e.g. Labmat) use HTTP 2xx as the success rule and do not require
+ * an envelope/status:true response. Existing form/envelope vendors (e.g. ITDose)
+ * keep the original status:true check. `source` is undefined for push-only vendors
+ * with no polled VendorApiSource — valid only when `conn.AUTH === 'none'`.
+ */
+export async function uploadReport(conn: VendorApiConnection, source: VendorApiSource | undefined, uploadPath: string, fields: Record<string, unknown>): Promise<void> {
+    const envelope = await postForm(conn, source, uploadPath, fields, `${conn.VENDOR}-report-upload`);
 
-    // Business failures arrive as HTTP 200 with status:false — throwing here is what
-    // lets withRetry and the persistent queue treat them as retryable failures.
+    // Labmat's JSON contract is successful when the server returns HTTP 2xx.
+    // postForm() has already asserted the 2xx status, so the response body is ignored.
+    if (conn.BODY_FORMAT === 'json') {
+        return;
+    }
+
+    // Existing envelope vendors require HTTP 2xx + status:true.
     if (envelope?.status !== true) {
-        throw new Error(`[${source.VENDOR}] report upload rejected: status=${envelope?.status}, message=${envelope?.message ?? ''}`);
+        throw new Error(`[${conn.VENDOR}] report upload rejected: status=${envelope?.status}, message=${envelope?.message ?? ''}`);
     }
 }

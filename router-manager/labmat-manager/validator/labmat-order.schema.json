@@ -10,7 +10,7 @@
         "patientId": { "type": "string", "pattern": "\\S" },
         "patientName": { "type": "string", "pattern": "\\S" },
         "patientPhoneNumber": { "type": "string", "pattern": "\\S" },
-        "patientSex": { "enum": ["Male", "Female", "Other"] }
+        "patientSex": { "enum": ["M", "F", "O"] }
       }
     },
     "visit": {
