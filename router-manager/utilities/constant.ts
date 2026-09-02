@@ -311,6 +311,10 @@ export default {
             LINUX: 'linux',
         },
     },
+    CONFIG_EDITOR: {
+        /** Secrets are shown as a fixed run of asterisks, never at their real length. */
+        MASK_LENGTH: 8,
+    },
     CONFIGURATION: {
         DEFAULT_CONFIG_DIR_NAME: '.spark-dicom-router',
         DEFAULT_CONFIG_FILE_NAME: 'config.json',

@@ -57,7 +57,7 @@ function isMacDialogCancel(error: unknown): boolean {
     return process.platform === CONSTANT.PACKAGE.PLATFORM.MAC && error instanceof Error && error.message.includes('User cancelled');
 }
 
-function readLineFromConsole(): string {
+export function readLineFromConsole(): string {
     const input: string[] = [];
     const buffer = Buffer.alloc(1);
     const inputFd = process.platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? process.stdin.fd : fs.openSync('/dev/tty', 'r');
@@ -105,7 +105,7 @@ export function promptForConfigSelection(): boolean {
         const script = [
             `$seconds = ${CONFIG_SELECTION_TIMEOUT_SECONDS}`,
             'Write-Host "DICOM Router will start with the existing configuration file."',
-            `Write-Host "Press C within ${CONFIG_SELECTION_TIMEOUT_SECONDS} seconds to select a new configuration file."`,
+            `Write-Host "Press C within ${CONFIG_SELECTION_TIMEOUT_SECONDS} seconds to review or change configuration."`,
             'while ($seconds -gt 0) {',
             '  Write-Host -NoNewline ("`rStarting in {0} seconds... " -f $seconds)',
             '  $end = (Get-Date).AddSeconds(1)',
@@ -134,7 +134,7 @@ export function promptForConfigSelection(): boolean {
     const command = [
         `seconds=${CONFIG_SELECTION_TIMEOUT_SECONDS}`,
         'printf "DICOM Router will start with the existing configuration file.\\n"',
-        `printf "Press C then Enter within ${CONFIG_SELECTION_TIMEOUT_SECONDS} seconds to select a new configuration file.\\n"`,
+        `printf "Press C then Enter within ${CONFIG_SELECTION_TIMEOUT_SECONDS} seconds to review or change configuration.\\n"`,
         'while [ "$seconds" -gt 0 ]; do',
         '  printf "\\rStarting in %s seconds... " "$seconds"',
         '  if read -r -t 1 answer < /dev/tty 2>/dev/null; then',
