@@ -340,6 +340,11 @@ export default {
         // SQLite's bind-variable cap, which is 999 on older builds.
         BULK_INSERT_CHUNK_SIZE: 45,
     },
+    RETRY: {
+        /** Cap the response body copied into a retry log line, so one huge error page
+         *  cannot flood the day's log file. */
+        MAX_ERROR_DETAIL_LENGTH: 500,
+    },
     QUEUE: {
         RETRY_COUNT: 3,
         /** Base delay before a failed item is re-attempted; multiplied by the attempt number. */
