@@ -29,13 +29,13 @@ class WorklistService {
                     ...orderData?.patient,
                     id: undefined,
                     name: orderData?.patient?.name ?? orderData?.worklist?.patientName,
-                    gender: normalizeGender(orderData?.patient?.gender ?? orderData?.worklist?.patientSex),
+                    gender: normalizeGender(orderData?.patient?.gender ?? orderData?.worklist?.patientSex) ?? undefined,
                     hospitalPatientId: patientId,
                 };
             } else {
                 patientPayload = {
                     ...orderData?.patient,
-                    gender: normalizeGender(orderData?.patient?.gender ?? existingPatient?.gender),
+                    gender: normalizeGender(orderData?.patient?.gender ?? existingPatient?.gender) ?? undefined,
                     id: existingPatient?.innovxcare_id,
                     hospitalPatientId: patientId,
                 };

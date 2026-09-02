@@ -12,8 +12,10 @@ import { GENDER_INPUT_MAP, GENDER_OUTPUT_MAP } from './mappers/gender-map';
  * @param input - A string like 'male', 'M', 'Female', etc.
  * @returns 'M', 'F', 'O', or null
  */
-export function normalizeGender(input: string | undefined | null): string | undefined {
-    if (!input) return undefined;
+export function normalizeGender(input: string | undefined | null): string | undefined | null {
+    if (input === null || input === undefined) {
+        return null;
+    }
 
     const trimmed = input.trim().toLowerCase();
     if (trimmed in GENDER_INPUT_MAP) {
