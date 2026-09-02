@@ -26,6 +26,7 @@ import { ENVIRONMENT } from './router-manager/configuration-manager';
 async function InitializingDB() {
     try {
         await initDb();
+        loggerService.startup(`Local database ready: ${ENVIRONMENT.LOCAL_DB_PATH || 'default location'}`);
 
         // Restore and initialize queues
         await FHIRMessageQueue.initialize();
@@ -74,29 +75,50 @@ async function checkIfRouterAlreadyRunning(): Promise<boolean> {
         return true;
     }
 
+    loggerService.startup(`Ports free: ${ports.join(', ')}`);
+
     return false;
 }
 
 async function startAllServers(): Promise<void> {
     try {
-        loggerService.info('Starting all servers');
+        loggerService.startup('Starting all servers');
+
         await startFHIRServer();
+        loggerService.startup(`  FHIR    listening on ${ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT}`);
+
         await startHL7Server();
+        loggerService.startup(`  HL7     listening on ${ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT}`);
+
         await startOrthancServer();
+        loggerService.startup(`  Orthanc manager listening on ${ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT}`);
+
         // Labmat is push-based, so its listener only goes up where Labmat is configured.
         if (isLabmatConfigured()) {
             await startLabmatServer();
+            loggerService.startup(`  Labmat  listening on ${ENVIRONMENT.LABMAT_PORT ?? CONSTANT.LABMAT.PORT}`);
         } else {
-            loggerService.info('LABMAT: no API key configured — ingestion server not started');
+            loggerService.startup('  Labmat  not started (no API key configured)');
         }
+
         // Polls any configured VENDOR_API source; no-op when none is configured.
         startVendorApiPolling();
+
+        loggerService.startup(`Backend: ${ENVIRONMENT.SERVER_API_URL}`);
+        loggerService.startup('Router is up. Detailed activity goes to the log file, not this terminal.');
     } catch (error) {
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
     }
 }
 
 async function bootstrap(): Promise<void> {
+    const logFile = loggerService.logFilePath;
+    if (logFile) {
+        // Printed before anything can fail: on a packaged build this is the only
+        // pointer an operator gets to where the real diagnostics are being written.
+        console.info(`Logging to ${logFile}`);
+    }
+
     if (await checkIfRouterAlreadyRunning()) {
         return;
     }

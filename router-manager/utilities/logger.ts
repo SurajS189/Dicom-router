@@ -30,6 +30,8 @@ export class Logger {
     private winstonLogger: WinstonLogger;
     private customLogDir?: string;
     private maxFiles?: number;
+    private packaged: boolean;
+    private logFile?: string;
 
     /**
      * Creates a new Logger instance.
@@ -46,6 +48,7 @@ export class Logger {
         this.maxFiles = maxFiles;
 
         const isPackaged = this.isPackagedApp();
+        this.packaged = isPackaged;
 
         if (isPackaged) {
             // packaged, file logs only
@@ -106,11 +109,10 @@ export class Logger {
                 console.error(`Failed to create log directory ${logDir}:`, err);
             });
 
+            this.logFile = path.join(logDir, `${STARTUP_TIMESTAMP}.log`);
+
             const fileTransportConfig: winston.transports.FileTransportOptions = {
-                filename: path.join(
-                    logDir,
-                    `${STARTUP_TIMESTAMP}.log`
-                ),
+                filename: this.logFile,
                 level: this.level,
                 handleExceptions: true,
                 maxsize: ENVIRONMENT.MAX_LOG_FILE_SIZE_MB * 1024 * 1024, // 10 MB
@@ -183,6 +185,32 @@ export class Logger {
     }
 
     /**
+     * Logs a startup milestone.
+     *
+     * Identical to `info`, except that a PACKAGED build also echoes it to the
+     * console. A packaged router logs to file only, so without this an operator
+     * watching the terminal sees nothing after the config prompt and cannot tell a
+     * healthy start from a wedged one. Reserved for boot — routine logging must not
+     * use it, or the terminal becomes the noise the file transport exists to avoid.
+     *
+     * @param message - The message to log.
+     */
+    public startup(message: string) {
+        this.winstonLogger.info(message);
+        if (this.packaged) {
+            console.info(message);
+        }
+    }
+
+    /**
+     * Absolute path of the file this run is logging to, or undefined when logging
+     * to the console. Shown at startup so an operator knows where to look.
+     */
+    public get logFilePath(): string | undefined {
+        return this.logFile;
+    }
+
+    /**
      * Logs an error message.
      *
      * @param message - The message to log.
@@ -207,11 +235,23 @@ function getLoggerInstance(): Logger {
     return _loggerInstance;
 }
 
+/**
+ * Lazy facade over the Logger instance, so importing this module does not build a
+ * logger (and a log file) before the configuration has been read.
+ *
+ * Every public member of Logger must be forwarded here by hand. The object is cast
+ * to Logger, so a member that is missing type-checks fine and then throws
+ * "is not a function" at runtime — add to this list whenever Logger grows.
+ */
 const loggerService: Logger = {
     info: (message: string) => getLoggerInstance().info(message),
     warn: (message: string) => getLoggerInstance().warn(message),
     error: (message: string) => getLoggerInstance().error(message),
+    startup: (message: string) => getLoggerInstance().startup(message),
     cleanupOldLogs: (dir?: string) => getLoggerInstance().cleanupOldLogs(dir),
+    get logFilePath(): string | undefined {
+        return getLoggerInstance().logFilePath;
+    },
 } as unknown as Logger;
 
 export default loggerService;
