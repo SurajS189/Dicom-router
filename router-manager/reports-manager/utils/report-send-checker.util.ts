@@ -34,12 +34,18 @@ function isDeliverable(entry: ConfigurationSource | ConfigurationDestination): b
         case 'DICOM_NODE':
             return Boolean(entry.IP && entry.PORT && entry.AE_TITLE);
 
-        // VENDOR_API and LABMAT sources describe where orders are PULLED or RECEIVED
-        // from and carry no UPLOAD_PATH of their own, so they can never be a report
-        // destination themselves — the real target is a separate VENDOR_API
-        // destination reached via FORWARD_IDS. Counting a source's own id here would
-        // make delivery permanently unsatisfiable and pin transfer_status to FAILED
-        // even after a successful upload.
+        // UPLOAD_PATH is what separates the two VENDOR_API shapes: a DESTINATION has
+        // one and is a real report target; a SOURCE describes where orders are POLLED
+        // from and has none. Counting the source would make delivery permanently
+        // unsatisfiable and pin transfer_status to FAILED even after a successful
+        // upload — but excluding the destination is just as wrong the other way:
+        // expected stays empty, isFullyDelivered() passes trivially, and a FAILED
+        // upload is still recorded as TRANSFERED.
+        case 'VENDOR_API':
+            return 'UPLOAD_PATH' in entry && Boolean(entry.UPLOAD_PATH);
+
+        // A LABMAT source only RECEIVES orders — Labmat's report callback is a
+        // separate VENDOR_API destination, handled above.
         default:
             return false;
     }
