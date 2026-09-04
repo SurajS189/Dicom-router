@@ -24,10 +24,11 @@
  *   # replay ONE known report straight into the queue (bypasses the 15-day API cap):
  *   npx tsx router-manager/radio/dev/radio-report-dev.ts --replay <worklistId> <versionId> [modality]
  */
-import '../../api-manager'; // FIRST: forces CONSTANT/utilities to init before orthanc-client
+// FIRST import: forces CONSTANT/utilities to initialize before orthanc-client (see the
+// module-load cycle note in utilities/index.ts).
+import { ReportClient } from '../../api-manager';
 import { inspect } from 'util';
 import { initDb } from '../../db-manager/knex';
-import { ReportClient } from '../../api-manager';
 import { reportProcessingQueue } from '../../reports-manager/queues/retrieve-reports.queue';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { ReportResponseItem } from '../../models-manager/report-payload.modal';

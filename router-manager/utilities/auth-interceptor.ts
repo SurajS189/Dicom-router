@@ -5,9 +5,7 @@
  */
 
 import { AxiosInstance, InternalAxiosRequestConfig, AxiosError } from 'axios';
-// NOTE: AuthClient is imported lazily inside the interceptor (at request time) to avoid a
-// module-load circular import: utilities → axios-instance → auth-interceptor → api-manager →
-// orthanc-client → utilities (CONSTANT undefined). Do NOT move this to a top-level import.
+import { AuthClient } from '../api-manager';
 
 /**
  * Attaches an authentication interceptor to the provided Axios instance.
@@ -22,7 +20,6 @@ export function attachAuthInterceptor(axiosInstance: AxiosInstance): void {
     axiosInstance.interceptors.request.use(
         async(config: InternalAxiosRequestConfig) => {
             try {
-                const { AuthClient } = await import('../api-manager');
                 const token = await AuthClient.getToken();
 
                 if (token) {

@@ -1,32 +1,26 @@
 import sql from 'mssql';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import { ENVIRONMENT } from '../configuration-manager';
+import { CONSTANT } from '../utilities';
 
-// import {ENVIRONMENT} from '../configuration-manager';
-
-
-const cfg = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.spark-dicom-router', 'config.json'), 'utf-8'));
 const config: sql.config = {
-  user: cfg.RADIO_DB_USER,
-  password: cfg.RADIO_DB_PASSWORD,
-  server: cfg.RADIO_DB_HOST || 'localhost',
-  port: cfg.RADIO_DB_PORT,
-  database: cfg.RADIO_DB_NAME,
-  options: { encrypt: true, trustServerCertificate: true },
-  pool: { max: 4, min: 0, idleTimeoutMillis: 30000 },
-  connectionTimeout: 10000,   // fail fast if the RIS host is unreachable
-  requestTimeout: 20000,      // don't let a slow/hung query freeze the poller forever
+    user: ENVIRONMENT.RADIO_DB_USER,
+    password: ENVIRONMENT.RADIO_DB_PASSWORD,
+    server: ENVIRONMENT.RADIO_DB_HOST || 'localhost',
+    port: ENVIRONMENT.RADIO_DB_PORT,
+    database: ENVIRONMENT.RADIO_DB_NAME,
+    options: { encrypt: true, trustServerCertificate: true },
+    pool: { max: 4, min: 0, idleTimeoutMillis: 30000 },
+    connectionTimeout: 10000,   // fail fast if the RIS host is unreachable
+    requestTimeout: 20000,      // don't let a slow/hung query freeze the poller forever
 };
 
-// Poll cadence from config (default 40s) — used by the poller's setInterval.
-export const POLL_INTERVAL_MS: number = cfg.RADIO_POLL_INTERVAL_MS ?? 40000;
+// Poll cadence from config — used by the poller's setInterval.
+export const POLL_INTERVAL_MS: number = ENVIRONMENT.RADIO_POLL_INTERVAL_MS ?? CONSTANT.RADIO.POLL_INTERVAL_MS;
 
 let pool: sql.ConnectionPool | null = null;
 
-
-export async function getPool():Promise<sql.ConnectionPool>{
-    if(pool &&pool.connected) return pool;
+export async function getPool(): Promise<sql.ConnectionPool> {
+    if (pool && pool.connected) return pool;
     pool = await new sql.ConnectionPool(config).connect();
     return pool;
 }
@@ -34,12 +28,11 @@ export async function getPool():Promise<sql.ConnectionPool>{
 export function dropPool(): void { pool = null; }
 
 
-export async function  queryRisStudies(lastSeen: string) {
-  console.log('Connected to SQL Server.');
-  const rows = (await getPool())
-  const result =await rows.request()
-  .input('lastSeen',sql.NVarChar,lastSeen)
-  .query(`
+export async function queryRisStudies(lastSeen: string) {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('lastSeen',sql.NVarChar,lastSeen)
+        .query(`
     SELECT
         -- one row per investigation (study)
         ptd.Pt_RegNo        AS VisitId,
@@ -99,7 +92,7 @@ export async function  queryRisStudies(lastSeen: string) {
     WHERE ptd.Pt_RegNo > @lastSeen
     ORDER BY ptd.Pt_RegNo;
   `);
-  return result.recordset;
+    return result.recordset;
 }
 
 

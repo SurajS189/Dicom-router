@@ -8,7 +8,7 @@ export  async function atomicWrite(dest:string,bytes:Buffer):Promise<void>{
     const temp = `${dest}.${process.pid}.tmp`;
     const fh = await fs.open(temp,'w');
     try{
-        await fh.writeFile(bytes)
+        await fh.writeFile(bytes);
         await fh.sync();
     }finally{
         await fh.close();

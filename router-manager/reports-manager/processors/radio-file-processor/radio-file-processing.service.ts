@@ -81,7 +81,7 @@ export async function processRISFileReport(payload: ReportResponseItem, _source:
         if (dest.TYPE === 'RIS_SFTP') {
             const sftpDest = dest as RadioSftpDestination;
             loggerService.info(`RIS-FILE: uploading ${fileName} via SFTP to ${sftpDest.HOST}:${sftpDest.PORT ?? 22} ${sftpDest.REMOTE_DIR} (dest=${dest.DEST_ID})`);
-            await withRetry(async () => {
+            await withRetry(async() => {
                 const remotePath = await sftpUpload(sftpDest, fileName, bytes); // 1. upload (tmp -> remote rename)
                 loggerService.info(`RIS-FILE: uploaded OK -> ${remotePath}; now flagging RIS (Report_Status=1)`);
                 await markReportGenerated(ptRegNo, typeOfInvest); // 2. then flag RIS
@@ -91,7 +91,7 @@ export async function processRISFileReport(payload: ReportResponseItem, _source:
             const outputDir = (dest as Extract<ConfigurationDestination, { TYPE: 'RIS_FILE' }>).OUTPUT_DIR;
             const filePath = path.join(outputDir, fileName);
             loggerService.info(`RIS-FILE: writing PDF to ${filePath} (dest=${dest.DEST_ID})`);
-            await withRetry(async () => {
+            await withRetry(async() => {
                 await atomicWrite(filePath, bytes); // 1. write file
                 loggerService.info(`RIS-FILE: file written OK -> ${filePath}; now flagging RIS (Report_Status=1)`);
                 await markReportGenerated(ptRegNo, typeOfInvest); // 2. then flag RIS

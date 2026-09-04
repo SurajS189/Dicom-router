@@ -22,7 +22,7 @@ import { reportDeliveryQueue } from './router-manager/reports-manager/queues/rep
 import { initDb } from './router-manager/db-manager/knex';
 import net from 'net';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
-import { ConfigurationSource } from './router-manager/models-manager/configuration-service.model';
+import { startRadioPolling } from './router-manager/radio/radio-polling';
 
 async function InitializingDB() {
     try {
@@ -92,34 +92,13 @@ async function startAllServers(): Promise<void> {
         }
         // Polls any configured VENDOR_API source; no-op when none is configured.
         startVendorApiPolling();
+        // Polls the legacy RIS. Gated because, unlike the servers above, this dials an
+        // external box — without a RADIO source and DB details it would retry forever.
+        if (ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES?.some((src) => src.TYPE === CONSTANT.RADIO.SOURCE) && ENVIRONMENT.RADIO_DB_HOST && ENVIRONMENT.RADIO_DB_NAME) {
+            startRadioPolling();
+        }
     } catch (error) {
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
-    }
-}
-
-/** 
- * The import is DYNAMIC on purpose. `radio-client.ts` reads config.json and pulls in the
- * `mssql` driver at module-load time, so a static import would run both on every router —
- * including sites with no RIS, where it would throw during startup. Failure here is
- * logged and swallowed: a missing/unreachable RIS must never stop HL7/FHIR/Orthanc.
- */
-async function startRadioPoller(): Promise<void> {
-    const hasRadioSource = ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES?.some((src: ConfigurationSource) => src.TYPE === CONSTANT.RADIO.SOURCE);
-
-    if (!hasRadioSource) {
-        return;
-    }
-
-    if (!ENVIRONMENT.RADIO_DB_HOST || !ENVIRONMENT.RADIO_DB_NAME) {
-        loggerService.warn('RADIO source is configured but RADIO_DB_HOST/RADIO_DB_NAME are missing; poller not started');
-        return;
-    }
-
-    try {
-        const { startRadioPolling } = await import('./router-manager/radio/radio-polling');
-        startRadioPolling();
-    } catch (error) {
-        loggerService.error(`Failed to start RADIO poller: ${inspect(error)}`);
     }
 }
 
@@ -130,7 +109,6 @@ async function bootstrap(): Promise<void> {
 
     await InitializingDB();
     await startAllServers();
-    await startRadioPoller();
 }
 
 bootstrap();

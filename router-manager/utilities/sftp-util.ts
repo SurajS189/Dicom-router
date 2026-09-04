@@ -3,7 +3,7 @@
  * @description Uploads a file to the RIS device over SFTP, atomically.
  */
 
-import fs from 'fs';
+import fs from 'fs/promises';
 import SftpClient from 'ssh2-sftp-client';
 import { RadioSftpDestination } from '../models-manager/configuration-service.model';
 import loggerService from './logger';
@@ -36,7 +36,7 @@ export async function sftpUpload(dest: RadioSftpDestination, fileName: string, b
         readyTimeout: 20000,
     };
     if (dest.PRIVATE_KEY_PATH) {
-        connectOptions.privateKey = fs.readFileSync(dest.PRIVATE_KEY_PATH);
+        connectOptions.privateKey = await fs.readFile(dest.PRIVATE_KEY_PATH);
         if (dest.PASSPHRASE) connectOptions.passphrase = dest.PASSPHRASE;
     } else {
         connectOptions.password = dest.PASSWORD;
