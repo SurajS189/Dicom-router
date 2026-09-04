@@ -151,6 +151,31 @@ The **`source` field is the only discriminator.** Stamped at ingest (`'RADIO'`,
 destinations of its own TYPE. **Requirement:** the `source` string must exactly
 equal a configured `UNIQUE_SOURCE_ID`, or the report is dropped ("No source found").
 
+⚠️ In practice this means the RADIO source's **`UNIQUE_SOURCE_ID` must be the literal
+string `RADIO`** — the mapper hardcodes `source: 'RADIO'`. Name it `radio_source_1` and
+ingest still works perfectly while report write-back silently never happens. The poller
+logs a warning at startup when it sees a `TYPE: 'RADIO'` source whose id is anything
+else, but nothing enforces it.
+
+### Polling and the watermark (as implemented)
+`Pt_RegNo` is a `yyyyMMddHHmmss` registration number, used as the watermark and
+**persisted** in local SQLite (`worklists_interval`, key `radio-ris`), so a restart
+resumes instead of re-scanning the RIS from the beginning.
+
+Two rules that are easy to get wrong:
+
+- **The watermark only advances past a visit once every study in it is pushed.** One row
+  is one study, and a visit's rows share one `Pt_RegNo`. Committing a row's `Pt_RegNo`
+  mid-visit and then failing would move the watermark past the siblings that never got
+  pushed — `WHERE Pt_RegNo > @lastSeen` excludes the whole visit next poll and those
+  studies are gone for good.
+- **Every poll re-queries `RADIO_WINDOW_SLACK_MINUTES` behind the watermark** (default
+  120). `Pt_RegNo` only moves forward, so a study added to an already-passed visit would
+  otherwise be invisible forever. Re-fetching costs nothing: patient/visit dedup on
+  `external_id` and the backend's `router_id + study_uuid` upsert make it idempotent.
+  This is the mitigation for open question #3 below, not an answer to it — a study added
+  more than the slack window later is still missed.
+
 ### The S3 fetch (already built — reuse)
 ```ts
 const version = payload.reports[0].versions[0];

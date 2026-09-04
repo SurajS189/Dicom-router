@@ -70,11 +70,11 @@ export type EnvironmentConfig = {
   HEALTH_CHECK_MAXIMUM_LOG_FILES?: number;
   HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN?: number;
   HEALTH_CHECK_RETRY_DELAY_MS?: number;
-  RADIO_SOURCE?: string;
   RADIO_POLL_INTERVAL_MS?: number;
+  RADIO_WINDOW_SLACK_MINUTES?: number;
   RADIO_DB_PORT?: number;
   RADIO_DB_HOST?: string;
   RADIO_DB_USER?: string;
   RADIO_DB_PASSWORD?: string;
-  RADIO_DB_NAME?:string
+  RADIO_DB_NAME?: string;
 }

@@ -1,6 +1,39 @@
 import sql from 'mssql';
+import { inspect } from 'util';
 import { ENVIRONMENT } from '../configuration-manager';
-import { CONSTANT } from '../utilities';
+import { CONSTANT, loggerService } from '../utilities';
+
+/**
+ * One row of the RIS query = ONE STUDY (one tblPt_Invest row), not one visit.
+ * Field names are the query's aliases, not the legacy column names.
+ */
+export interface RisStudyRow {
+    VisitId: string;            // Pt_RegNo — per-visit registration no., also the watermark
+    AccNo: number | null;       // 0 for almost every row in this RIS, hence not a key
+    StudyId: number | null;     // Invest_No — NOT unique within a visit
+    DeptNo: number | null;      // Type_of_Invest — with VisitId, the unique study key
+    ProcedureName: string | null;
+    StatStatus: boolean | null;
+    StudyDate: Date | string | null;
+    PatientName: string | null;
+    Sex: string | null;
+    Age: string | number | null;
+    Mobile: string | null;
+    Email: string | null;
+    CompanyName: string | null;
+    ReferringDoctor: string | null;
+    ReferringInstitution: string | null;
+    ReferringAddress: string | null;
+    RelativeName: string | null;
+    HistoryText: string | null;
+    PrescriptionText: string | null;
+    PNDTNo: string | null;
+    PNDTYNo: string | null;
+    PatientUId: string | null;
+    DOB: Date | string | null;
+    PatientAddress: string | null;
+    Aadhaar: string | null;
+}
 
 const config: sql.config = {
     user: ENVIRONMENT.RADIO_DB_USER,
@@ -25,10 +58,22 @@ export async function getPool(): Promise<sql.ConnectionPool> {
     return pool;
 }
 
-export function dropPool(): void { pool = null; }
+/**
+ * Drop the pool so the next call reconnects.
+ *
+ * The old pool MUST be closed, not just dereferenced: it holds up to `pool.max` live TDS
+ * sockets, and this runs on every poll failure. Dereferencing alone orphans those sockets
+ * and a flapping RIS would exhaust the server's connection limit over a few hours.
+ * Closing is best-effort and never throws — the caller is already handling an error.
+ */
+export function dropPool(): void {
+    const previous = pool;
+    pool = null;
+    void previous?.close().catch((err) => loggerService.warn(`RADIO: error closing SQL pool: ${inspect(err)}`));
+}
 
 
-export async function queryRisStudies(lastSeen: string) {
+export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> {
     const pool = await getPool();
     const result = await pool.request()
         .input('lastSeen',sql.NVarChar,lastSeen)
@@ -92,7 +137,7 @@ export async function queryRisStudies(lastSeen: string) {
     WHERE ptd.Pt_RegNo > @lastSeen
     ORDER BY ptd.Pt_RegNo;
   `);
-    return result.recordset;
+    return result.recordset as RisStudyRow[];
 }
 
 

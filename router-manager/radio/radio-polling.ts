@@ -1,45 +1,153 @@
+/**
+ * @file  radio-polling.ts
+ * @description Interval poller for the legacy RIS SQL Server.
+ *
+ * Mirrors vendor-poll.worker.ts: an explicit start/stop pair rather than a module-scope
+ * setInterval, a re-entrancy guard, and a watermark persisted in local SQLite.
+ */
+
 import { inspect } from 'util';
-import { queryRisStudies, dropPool, POLL_INTERVAL_MS } from './radio-client';
-import { mapRisRow } from './radio-mapper.util';
+import { queryRisStudies, dropPool, POLL_INTERVAL_MS, RisStudyRow } from './radio-client';
+import { mapRisRow, risStudyKey } from './radio-mapper.util';
 import { WorklistService } from '../db-manager/services';
-import { loggerService } from '../utilities';
+import { WorklistRepository, WorklistsIntervalRepository } from '../db-manager/repository';
+import { ENVIRONMENT } from '../configuration-manager';
+import { CONSTANT, loggerService } from '../utilities';
 
-let lastSeen = '0';
+/** `null` until the first poll loads it from SQLite. */
+let lastSeen: string | null = null;
 let isPolling = false;
+let timer: ReturnType<typeof setInterval> | undefined;
 
-function hasMandatory(row: any): boolean {
-    return !!(row.VisitId && row.PatientName && row.Mobile && row.ProcedureName && row.StudyDate);
+/**
+ * A row is usable only if it identifies a STUDY.
+ *
+ * `DeptNo` (Type_of_Invest) is required because it is half the study key — the query
+ * LEFT JOINs tblPt_Invest, so a visit with no investigation yields a row with a null
+ * DeptNo that would otherwise become the phantom study `<VisitId>-null`.
+ *
+ * `ProcedureName` is deliberately NOT required: it comes from a LEFT JOIN on Dept, and a
+ * Type_of_Invest with no Dept row is a referential gap in legacy data, not a reason to
+ * discard a real study. It degrades to modality 'DX' and an empty description.
+ * `Mobile` is not required either — it is placeholder '0' throughout this RIS and the
+ * mapper discards anything that isn't 10 digits regardless.
+ */
+function hasMandatory(row: RisStudyRow): boolean {
+    return !!(row.VisitId && row.DeptNo !== null && row.DeptNo !== undefined && row.PatientName && row.StudyDate);
+}
+
+/**
+ * Wind a Pt_RegNo (`yyyyMMddHHmmss`) back by `minutes`.
+ *
+ * Pt_RegNo is monotonic, so `> watermark` alone can never return a study added to a visit
+ * we have already passed. Re-querying a slack window behind the watermark catches those.
+ * Returns the input unchanged if it is not a 14-digit registration number (e.g. the '0'
+ * seed), so a first run still scans from the beginning.
+ */
+export function rewindRegNo(regNo: string, minutes: number): string {
+    if (!/^\d{14}$/.test(regNo) || minutes <= 0) return regNo;
+
+    const at = new Date(
+        Number(regNo.slice(0, 4)),
+        Number(regNo.slice(4, 6)) - 1,
+        Number(regNo.slice(6, 8)),
+        Number(regNo.slice(8, 10)),
+        Number(regNo.slice(10, 12)),
+        Number(regNo.slice(12, 14)),
+    );
+    at.setMinutes(at.getMinutes() - minutes);
+
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
+}
+
+async function loadWatermark(): Promise<string> {
+    const row = await WorklistsIntervalRepository.getByIntervalName(CONSTANT.RADIO.INTERVAL_NAME);
+    return row?.last_fetched_at ?? '0';
+}
+
+async function saveWatermark(value: string): Promise<void> {
+    await WorklistsIntervalRepository.insertOrUpdateInterval(CONSTANT.RADIO.INTERVAL_NAME, value);
 }
 
 async function pollOnce(): Promise<void> {
-    if (isPolling) return;
+    // Skip rather than overlap: a slow RIS must not stack up polls.
+    if (isPolling) {
+        loggerService.info('RADIO: previous poll still running, skipping this tick');
+        return;
+    }
     isPolling = true;
+
     try {
-        const rows = await queryRisStudies(lastSeen);
+        if (lastSeen === null) {
+            lastSeen = await loadWatermark();
+            loggerService.info(`RADIO: resuming from watermark ${lastSeen}`);
+        }
+
+        const slack = ENVIRONMENT.RADIO_WINDOW_SLACK_MINUTES ?? CONSTANT.RADIO.WINDOW_SLACK_MINUTES;
+        const rows = await queryRisStudies(rewindRegNo(lastSeen, slack));
         if (rows.length === 0) return;
 
-        let advanceTo = lastSeen;
+        // ⚠️ The watermark may only advance past a visit once EVERY study in it is done.
+        // One row is one study and a visit's rows share one Pt_RegNo, so committing a
+        // row's VisitId mid-visit and then aborting would move the watermark past the
+        // siblings that never got pushed — `WHERE Pt_RegNo > @lastSeen` excludes the whole
+        // visit next time and those studies are lost for good.
+        let committed = lastSeen;
+        let visitId: string | null = null;
+        let visitComplete = true;
+        let aborted = false;
         let pushed = 0;
+        let skipped = 0;
+        let known = 0;
+
         for (const row of rows) {
+            if (row.VisitId !== visitId) {
+                if (visitId !== null && visitComplete) committed = visitId;
+                visitId = row.VisitId;
+                visitComplete = true;
+            }
+
+            // A skipped row is "done" — it must not hold its visit's watermark back forever.
             if (!hasMandatory(row)) {
-                loggerService.warn(`RADIO: skipping row missing mandatory field(s); visit=${row.VisitId}`);
-                // advance past it so a permanently-invalid row can't wedge the watermark forever
-                advanceTo = row.VisitId;
+                loggerService.warn(`RADIO: skipping row missing mandatory field(s); visit=${row.VisitId} dept=${row.DeptNo}`);
+                skipped++;
                 continue;
             }
+
+            // createAndStoreServiceRequest ALWAYS calls the backend — it has no local
+            // short-circuit for a study it already ingested. Without this check the
+            // re-scan window would re-POST every study of the last WINDOW_SLACK_MINUTES
+            // on every tick. One indexed SQLite lookup keeps the window essentially free.
+            if (await WorklistRepository.getByExternalId(risStudyKey(row))) {
+                known++;
+                continue;
+            }
+
             try {
                 await WorklistService.createAndStoreServiceRequest(mapRisRow(row));
-                advanceTo = row.VisitId;
                 pushed++;
             } catch (err) {
-                const detail = (err as any)?.response?.data ?? err;
-                loggerService.error(`RADIO: push failed at visit=${row.VisitId}; will retry next poll: ${inspect(detail, { depth: 6 })}`);
+                const detail = (err as { response?: { data?: unknown } })?.response?.data ?? err;
+                loggerService.error(`RADIO: push failed at visit=${row.VisitId} dept=${row.DeptNo}; whole visit retries next poll: ${inspect(detail, { depth: 6 })}`);
+                visitComplete = false;
+                aborted = true;
                 break;
             }
         }
-        lastSeen = advanceTo;
-        if (pushed) loggerService.info(`RADIO: pushed ${pushed}/${rows.length} record(s); watermark=${lastSeen}`);
+
+        // The final visit only counts when the loop ran to completion.
+        if (!aborted && visitId !== null && visitComplete) committed = visitId;
+
+        if (committed !== lastSeen) {
+            lastSeen = committed;
+            await saveWatermark(lastSeen);
+        }
+        if (pushed || skipped) {
+            loggerService.info(`RADIO: pushed ${pushed}, skipped ${skipped}, already known ${known} of ${rows.length} row(s); watermark=${lastSeen}`);
+        }
     } catch (err) {
+        // Watermark is deliberately NOT advanced here, so the window is re-scanned.
         dropPool();
         loggerService.error(`RADIO poll failed: ${inspect(err)}`);
     } finally {
@@ -47,8 +155,22 @@ async function pollOnce(): Promise<void> {
     }
 }
 
+/** Start polling the RIS. The caller is responsible for checking that RADIO is configured. */
 export function startRadioPolling(): void {
-    loggerService.info('RADIO poller started');
-    pollOnce();
-    setInterval(pollOnce, POLL_INTERVAL_MS);
+    // Report-out routes by `worklist.source`, which the mapper hardcodes to 'RADIO', and
+    // findSourceAndDestinationsById() matches that against UNIQUE_SOURCE_ID. A source named
+    // anything else ingests fine but silently never delivers a report, so say so at boot.
+    const misnamed = ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES?.some((src) => src.TYPE === CONSTANT.RADIO.SOURCE && src.UNIQUE_SOURCE_ID !== CONSTANT.RADIO.SOURCE);
+    if (misnamed) {
+        loggerService.warn(`RADIO: source UNIQUE_SOURCE_ID must be exactly '${CONSTANT.RADIO.SOURCE}' or report write-back will never route to its destinations`);
+    }
+
+    loggerService.info(`RADIO: starting poller every ${POLL_INTERVAL_MS}ms`);
+    void pollOnce(); // poll immediately rather than waiting a full interval
+    timer = setInterval(() => void pollOnce(), POLL_INTERVAL_MS);
+}
+
+export function stopRadioPolling(): void {
+    if (timer) clearInterval(timer);
+    timer = undefined;
 }

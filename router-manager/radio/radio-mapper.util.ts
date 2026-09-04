@@ -1,67 +1,96 @@
-
 import type { ServiceRequestModel } from '../models-manager';
 import { studyUidFromKey } from '../utilities';
+import type { RisStudyRow } from './radio-client';
 
+/**
+ * The RIS has no modality column, so it is derived from the free-text procedure name.
+ *
+ * Matched on WORD BOUNDARIES, never substrings: 'FRACTURE' contains 'CT', so a substring
+ * test sends every X-ray fracture study to the worklist (and the MWL) as a CT.
+ */
+const MODALITY_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+    [/\bMRI?\b/, 'MR'],
+    [/\bCT\b/, 'CT'],
+    [/\b(?:USG|US|ULTRA\w*|SONO\w*|DOPPLER)\b/, 'US'],
+    [/\bMAMMO\w*\b/, 'MG'],
+    [/\bPET\b/, 'PT'],
+    [/\b(?:X-?RAY|XR)\b/, 'XR'],
+];
 
-
-
-function deriveModality(name:string){
-    const s = (name || '').toUpperCase();
-    if (s.includes('MRI')) return 'MR';
-    if (s.includes('CT')) return 'CT';
-    if (s.includes('DOPPLER') || s.includes('ULTRA') || s.includes('SONO') || s.includes('USG')) return 'US';
-    if (s.includes('MAMMO')) return 'MG';
-    if (s.includes('PET')) return 'PT';
-    if (s.includes('X-RAY') || s.includes('XRAY')) return 'XR';
-    return  'DX';
+function deriveModality(name: string | null): string {
+    const text = (name ?? '').toUpperCase();
+    for (const [pattern, modality] of MODALITY_PATTERNS) {
+        if (pattern.test(text)) return modality;
+    }
+    return 'DX';
 }
 
-function cleanEmail(v: any): string | undefined {
+/**
+ * SQL Server returns NULL for every absent column, but the shared models (and the
+ * backend's Joi schemas behind them) accept `string | undefined`, never null. Normalise
+ * at this boundary rather than letting nulls leak into the pipeline.
+ */
+function text(v: string | null | undefined): string | undefined {
+    const trimmed = (v ?? '').trim();
+    return trimmed === '' ? undefined : trimmed;
+}
+
+function cleanEmail(v: unknown): string | undefined {
     return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v ?? '')) ? String(v) : undefined;   // backend: Joi.email()|null
 }
-function cleanPhone(v: any): string | undefined {
+function cleanPhone(v: unknown): string | undefined {
     const d = String(v ?? '').replace(/\D/g, '');
     return d.length === 10 ? d : undefined;                                              // backend: /^\d{10}$/|null
 }
-function cleanAge(v: any): string | undefined {
+function cleanAge(v: unknown): string | undefined {
     const n = parseInt(String(v ?? ''), 10);
     return Number.isFinite(n) && n >= 0 && n <= 150 ? String(n) : undefined;             // patient.age: Joi.number 0..150
 }
 
-export function mapRisRow(row: any): ServiceRequestModel {
-    const studyKey = `${row.VisitId}-${row.DeptNo}`;   // Pt_RegNo + Type_of_Invest — verified unique in live Radio DB (Invest_No repeats within a visit)
+/**
+ * `Pt_RegNo + Type_of_Invest` — verified unique against the live Radio DB. `Invest_No`
+ * repeats within a visit and must NOT be used. Exported because the poller needs the same
+ * key to check whether a study is already ingested; two copies of this would silently
+ * drift and re-push (or lose) studies.
+ */
+export function risStudyKey(row: RisStudyRow): string {
+    return `${row.VisitId}-${row.DeptNo}`;
+}
+
+export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
+    const studyKey = risStudyKey(row);
     const accNo = row.AccNo;
     const hasRealAcc = accNo != null && String(accNo).trim() !== '' && Number(accNo) !== 0;
     const age = cleanAge(row.Age);
     return {
         patient: {
             id: row.VisitId,
-            name: row.PatientName,
-            gender: row.Sex,
+            name: text(row.PatientName),
+            gender: text(row.Sex),
             age,
             email: cleanEmail(row.Email),
-            address: row.PatientAddress,
+            address: text(row.PatientAddress),
             phone: cleanPhone(row.Mobile),
-            dob: row.DOB,
+            dob: row.DOB ? String(row.DOB) : undefined,
         },
         visit: {
             id: row.VisitId,
         },
         worklist: {
             patientID: row.VisitId,
-            patientName: row.PatientName,
-            patientSex: row.Sex,
+            patientName: text(row.PatientName),
+            patientSex: text(row.Sex),
             patientAge: age,
-            studyDescription: row.ProcedureName,
+            studyDescription: text(row.ProcedureName),
             studyNumber: row.StudyId != null ? String(row.StudyId) : undefined,   // backend Joi.string(); SQL gives a number
             modality: deriveModality(row.ProcedureName),
-            anatomy: row.ProcedureName,
+            anatomy: text(row.ProcedureName),
             studyDate: row.StudyDate ? new Date(row.StudyDate) : null,
             ascensionNumber: hasRealAcc ? String(accNo) : studyKey,
             studyUUID: studyUidFromKey(studyKey),
-            referringPhysician: row.ReferringDoctor,
-            institutionName: row.ReferringInstitution,
-            institutionAddress: row.ReferringAddress,
+            referringPhysician: text(row.ReferringDoctor),
+            institutionName: text(row.ReferringInstitution),
+            institutionAddress: text(row.ReferringAddress),
             source: 'RADIO',
             externalId: studyKey,
         },
