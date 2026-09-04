@@ -140,7 +140,7 @@ retrieve-reports.worker.ts (interval)
   → reportProcessingQueue.enqueue(report)
   → ReportProcessingQueue.handle(report)
       → findSourceAndDestinationsById(report.source)   // ROUTES by source
-      → processHL7 / processFHIR / processDCM  (+ NEW: processRISFileReport)
+      → processHL7 / processFHIR / processDCM  (+ NEW: processRISSftpReport)
 ```
 
 ### Source routing — how RADIO vs Labmat is decided
@@ -181,18 +181,21 @@ co-located and split-box sites, and encrypts patient reports in transit.
 **Plain FTP is rejected** — it sends credentials and PHI in clear text, and its
 passive port range is a firewall burden.
 
-The previous `RIS_FILE` destination (local `fs` write via `atomicWrite`) is the
-fallback for a co-located box; `RIS_SFTP` is the target design.
+`RIS_SFTP` is the only RIS transport. A local-file destination was prototyped and
+then dropped: it carried its own atomic-write helper for a path SFTP already covers,
+and a co-located box can point SFTP at localhost.
 
 ### Remote path
 Reports are dropped into the **existing Radio install's own reports folder** (no new
 directory is created), e.g. `C:\Shree International\Radio\Aug2026`.
 
 ```
-${REMOTE_DIR}/${Pt_RegNo}/<Type_of_Invest>.pdf     ← subfolder layout TBC, see below
+${REMOTE_DIR}/${Pt_RegNo}-i-${Type_of_Invest}.pdf     ← as implemented: FLAT, no subfolder
 ```
 Filename = a per-study discriminator (`Type_of_Invest`; NOT `Invest_No`, which repeats,
-and NOT modality alone — a visit can have 2 same-modality studies → collision).
+and NOT modality alone — a visit can have 2 same-modality studies → collision). The
+literal `-i-` separator matters: both ids are numeric, so `20260722164752-16.pdf`
+would be ambiguous to parse back.
 
 ### ⚠️ THE MONTH-ROTATION TRAP
 The Radio reports folder is **month-stamped and rotates**: the site was on

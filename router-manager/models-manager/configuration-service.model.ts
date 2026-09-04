@@ -105,15 +105,9 @@ export type DICOMDestination = {
     AE_TITLE?: string;
 };
 
-export type RadioDestination = {
-    DEST_ID: string;
-    TYPE: 'RIS_FILE';
-    OUTPUT_DIR: string;
-};
-
 /**
- * Push reports to the RIS device over SFTP. Preferred over RIS_FILE for split-box sites:
- * no OS-level SMB mount, and the transfer is encrypted (reports are PHI).
+ * Push reports to the RIS device over SFTP: no OS-level SMB mount to go stale, and the
+ * transfer is encrypted (reports are PHI).
  * Auth is password OR private key — supply exactly one.
  */
 export type RadioSftpDestination = {
@@ -149,7 +143,7 @@ export type VendorApiDestination = {
     SIGNING_SECRET?: string;
 };
 
-export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination | RadioDestination | RadioSftpDestination;
+export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination | RadioSftpDestination;
 
 export type CONFIGURATION_SERVICE = {
     SOURCES?: ConfigurationSource[];

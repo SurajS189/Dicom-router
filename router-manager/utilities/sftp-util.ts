@@ -18,8 +18,7 @@ function remoteJoin(dir: string, name: string): string {
  *
  * Writes to `<fileName>.tmp` first and then issues a REMOTE RENAME. Rename is atomic on
  * the target filesystem, so the RIS can never observe a half-transferred PDF — the same
- * guarantee `atomicWrite` gives locally. Streaming straight to the final name would let
- * the RIS pick up a truncated report.
+ * Streaming straight to the final name would let the RIS pick up a truncated report.
  *
  * The connection is always closed, including on failure — a leaked handle would exhaust
  * the server's session limit after a few retries.

@@ -12,7 +12,6 @@ type ExpectedTargets = {
     DICOM_NODE: string[];
     VENDOR_API: string[];
     LABMAT: string[];
-    RIS_FILE: string[];
     RIS_SFTP: string[];
 };
 
@@ -35,9 +34,6 @@ function isDeliverable(entry: ConfigurationSource | ConfigurationDestination): b
 
         case 'DICOM_NODE':
             return Boolean(entry.IP && entry.PORT && entry.AE_TITLE);
-
-        case 'RIS_FILE':
-            return Boolean(entry.OUTPUT_DIR);
 
         case 'RIS_SFTP':
             return Boolean(entry.HOST && entry.USERNAME && entry.REMOTE_DIR && (entry.PASSWORD || entry.PRIVATE_KEY_PATH));
@@ -63,7 +59,6 @@ export function getAllExpectedTargets(
         DICOM_NODE: [],
         VENDOR_API: [],
         LABMAT: [],
-        RIS_FILE: [],
         RIS_SFTP: [],
     };
 

@@ -4,8 +4,8 @@
  *
  * Exercises the real delivery path:
  *   ReportClient.getReports(from,to) → reportProcessingQueue.enqueue()
- *   → ReportProcessingQueue.handle() → processRISFileReport()
- *      → S3 fetch → atomicWrite(<Pt_RegNo>-i-<Type_of_Invest>.pdf) → markReportGenerated()
+ *   → ReportProcessingQueue.handle() → processRISSftpReport()
+ *      → S3 fetch → sftpUpload(<Pt_RegNo>-i-<Type_of_Invest>.pdf) → markReportGenerated()
  *
  * WHY IT CALLS ReportClient DIRECTLY INSTEAD OF ReportService.fetchReports():
  * `fetchReports` clamps its from-date to CONSTANT.REPORTS.REPORTS_FETCH_MAX_LOOKBACK_DAYS
