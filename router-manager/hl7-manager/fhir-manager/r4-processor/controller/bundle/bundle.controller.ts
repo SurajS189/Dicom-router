@@ -7,11 +7,11 @@
 import { CONSTANT, loggerService } from '../../../../../utilities';
 import { WorklistService } from '../../../../../db-manager/services';
 import { Bundle } from 'fhir/r4';
-import { validateBundleRequestResource } from '../../utils/validator/bundle/bundle.validator';
 import { fhirToModelBundleCreation } from '../../utils/mapper/bundle/fhir-to-model.bundle.util';
 import { inspect } from 'util';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
+import { createFhirResourceValidator } from '../../utils/validator/fhir-resource-validator.factory';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -41,6 +41,10 @@ export async function createBundle(data: Bundle) {
 
 export async function processBundle(data: Bundle) {
     try {
+        const validateBundleRequestResource = createFhirResourceValidator({
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE,
+            label: CONSTANT.FHIR.RESOURCE_TYPE.BUNDLE,
+        });
         const validationResult = validateBundleRequestResource(data);
         if (!validationResult.isValid) {
             loggerService.error(`FHIR Bundle R4 request validation failed: ${inspect(validationResult.message)}`);

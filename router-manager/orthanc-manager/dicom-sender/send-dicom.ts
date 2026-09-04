@@ -11,7 +11,26 @@ import { loggerService } from '../../utilities';
 import { SendDCMArgs, SendDCMResult } from '../../models-manager/dicom-send.model';
 import { sendFileViaStorescu } from './send-file-via-storescu';
 import { buildEncapsulatedDocumentKArgs } from './utils/map-to-args.util';
+import { PatientRepository } from '../../db-manager/repository';
 export class DICOMSender {
+    /**
+     * Resolves the DICOM PatientID for a report.
+     *
+     * Studies are stored locally with the PatientID they arrived with, kept on
+     * the patient row as external_id. The reports API returns the internal id
+     * instead, so it is mapped back here.
+     */
+    static async resolveDicomPatientId(internalPatientId?: string | null): Promise<string | null> {
+        if (!internalPatientId) {
+            return null;
+        }
+
+        const patient = await PatientRepository.getByInnovxcareId(internalPatientId);
+        const dicomPatientId = patient?.external_id;
+
+        return typeof dicomPatientId === 'string' && dicomPatientId.trim() !== '' ? dicomPatientId : null;
+    }
+
     static async sendDCM(args: SendDCMArgs): Promise<SendDCMResult> {
         const { payload, targetIp, targetPort, targetAETitle } = args;
 
@@ -28,6 +47,20 @@ export class DICOMSender {
         };
 
         if (!payload.reports || payload.reports.length === 0) {
+            return result;
+        }
+
+        // The report payload carries the internal patient id, which is not a DICOM
+        // identifier. Filing the document under it puts the report on a different
+        // patient than the images it belongs to, so resolve the DICOM PatientID
+        // captured when the study first arrived. Sending is skipped rather than
+        // risking a report filed against the wrong patient.
+        const dicomPatientId = await DICOMSender.resolveDicomPatientId(payload.patientId);
+
+        if (!dicomPatientId) {
+            loggerService.error(
+                `DicomSender: No DICOM PatientID found for patient ${payload.patientId} on report ${payload.id}. Skipping send to ${targetIp}:${targetPort}.`,
+            );
             return result;
         }
 
@@ -52,7 +85,13 @@ export class DICOMSender {
             }
 
             // Fetch download URLs
-            const urls = await ReportClient.getDownloadUrlsByVersion(version.id);
+            let urls;
+            try {
+                urls = await ReportClient.getDownloadUrlsByVersion(version.id);
+            } catch (err) {
+                loggerService.error(`Failed to fetch download URLs for report ${report.id}, version ${version.id} - ${(err as Error).message}`);
+                continue;
+            }
 
             // Ensure InstanceNumber uniqueness within a series
             let instanceCounter = 1;
@@ -72,6 +111,7 @@ export class DICOMSender {
                     if (pdf.binary) {
                         const kArgs = buildEncapsulatedDocumentKArgs({
                             payload,
+                            patientId: dicomPatientId,
                             instanceNumber: instanceCounter++,
                             studyInstanceUid,
                             seriesInstanceUid,
@@ -84,7 +124,7 @@ export class DICOMSender {
                         result.sent.pdf = true;
                     }
                 } catch (err) {
-                    loggerService.error(`PDF send failed for ${targetIp}:${targetPort} – ${(err as Error).message}`);
+                    loggerService.error(`PDF send failed for ${targetIp}:${targetPort} - ${(err as Error).message}`);
                 }
             }
 
@@ -96,6 +136,7 @@ export class DICOMSender {
                     if (html.text) {
                         const kArgs = buildEncapsulatedDocumentKArgs({
                             payload,
+                            patientId: dicomPatientId,
                             instanceNumber: instanceCounter++,
                             studyInstanceUid,
                             seriesInstanceUid,

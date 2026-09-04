@@ -111,7 +111,10 @@ end
 
 -- Generic notifier using HttpPost for external URLs
 local function notifyWebhook(eventName, payloadTable)
-  local jsonPayload = DumpJson(payloadTable)
+  -- keepStrings=true: without it DumpJson turns numeric-looking strings into
+  -- JSON numbers, so a zero-padded PatientID such as "02020095" is sent as
+  -- 2020095 and no longer matches the identifier on the images.
+  local jsonPayload = DumpJson(payloadTable, true)
   local ok, err = HttpPost(
     WEBHOOK_URL,
     jsonPayload,
@@ -364,7 +367,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
 
     -- Build webhook payload
     local payload = {
-      event = "OnStableSeries",
+      event = "OnStoredInstance",
       stableSeries = {
         seriesId = seriesUID,
         studyId = studyUID,
@@ -375,6 +378,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         modality = finalModality,
         retries = 0,
         priority = 2,
+        imagePush = true,
       },
       worklist = {
         patientID = itags.PatientID or "",
@@ -398,10 +402,63 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
     }
 
     -- Send notification
-    notifyWebhook("OnStableSeries", payload)
+    notifyWebhook("OnStoredInstance", payload)
 
     return  -- Important: DO NOT continue to normal processing
   end
+
+  local seriesId = itags.SeriesInstanceUID or ""
+  if seriesId == "" then
+    print("OnStoredInstance: SeriesInstanceUID not found in tags. Skipping.")
+    return
+  end
+  seenSeries = seenSeries or {}
+  if seenSeries[seriesId] then
+    print("OnStoredInstance: Series " .. seriesId .. " already processed. Skipping.")
+    return
+  end
+
+  local seriesUID = itags.SeriesInstanceUID or "UNKNOWN_SERIES"
+  local studyUID = itags.StudyInstanceUID or "UNKNOWN_STUDY"
+  local modality = itags.Modality or ""
+
+  local payload = {
+    event = "OnStoredInstance",
+    stableSeries = {
+      seriesId = seriesUID,
+      studyId = studyUID,
+      timestamp = GetTimestamp(),
+      modality = modality,
+      retries = 0,
+      priority = 3,
+      imagePush = false,
+    },
+    worklist = {
+      patientID = itags.PatientID or "",
+      patientName = itags.PatientName or "",
+      patientSex = itags.PatientSex or "",
+      studyDate = itags.StudyDate or "",
+      studyNumber = itags.StudyID or "",
+      studyDescription = itags.StudyDescription or "",
+      modality = modality,
+      anatomy = "",
+      referringPhysician = itags.ReferringPhysicianName or "",
+      reportingDoctor = "",
+      patientAge = itags.PatientAge or "",
+      studyUUID = studyUID or "",
+      numberOfSeries = "",
+      numberOfImages = "1",
+      ascensionNumber = itags.AccessionNumber or "",
+      institutionName = itags.InstitutionName or "",
+      institutionAddress = "",
+    }
+  }
+  -- Mark this series as seen to avoid duplicate notifications
+  seenSeries[seriesId] = true
+  -- Send notification
+  notifyWebhook("OnStoredInstance", payload)
+  return
+
 end
 
 ----------------------------------------------------------------
@@ -595,6 +652,7 @@ function OnStableSeries(seriesId, tags)
     modality = modality,
     retries = 0,
     priority = priority,
+    imagePush = true,
   }
 
   -- Build worklist part (attempt to populate sensible fields from study/series tags)

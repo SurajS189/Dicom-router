@@ -73,7 +73,6 @@ web_modules/
 .yarn-integrity
 
 # Lock files
-package-lock.json
 yarn.lock
 
 # dotenv environment variable files

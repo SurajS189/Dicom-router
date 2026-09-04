@@ -84,7 +84,7 @@ export async function cleanupOldWorklistFiles() {
             }
         }
     } catch (error) {
-        loggerService.error(`Error in cleanupOldWorklistFiles: ${error}`);
+        loggerService.error(`Error in cleanupOldWorklistFiles: ${inspect(error)}`);
     }
 }
 

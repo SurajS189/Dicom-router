@@ -9,6 +9,7 @@ import { ENVIRONMENT } from '../configuration-manager';
 import { ServiceRequestModel, WorklistModel } from '../models-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { WorklistUpdateModel } from '../models-manager/worklist.model';
+import { ReportDeliveryModel, ReportDeliveryRecord } from '../models-manager/report-delivery.model';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
 
@@ -104,13 +105,17 @@ export class WorklistClient {
 
     /**
      * Update a worklist item by its ID using the provided worklist data.
-     * Sends a POST request to the API and retries on failure using `withRetry`.
+     * Sends a PUT request to the API and retries on failure using `withRetry`.
      *
+     * @param id - The worklist id.
      * @param payload - The worklist model containing updated worklist details
      * @returns The API response data confirming the update
      */
     static async updateWorklistById(id: string, payload: WorklistUpdateModel) {
         loggerService.info('WorklistClient: updateWorklistById called.');
+        if (typeof id !== 'string' || id.trim().length === 0) {
+            throw new Error('WorklistClient: updateWorklistById, Worklist ID must be a non-empty string.');
+        }
         try {
             return await withRetry(async() => {
                 const response = await axiosInstance.put(`${API_BASE}/study/worklist/${id}`, payload);
@@ -143,5 +148,54 @@ export class WorklistClient {
             throw error;
         }
     }
-}
 
+    /**
+     * Record ONE report-delivery attempt (success or failure) for audit.
+     *
+     * Called from the delivery-audit queue, NOT inline after the upload — see
+     * ReportDeliveryQueue for why that separation matters.
+     *
+     * @param delivery - the attempt to record
+     */
+    static async recordReportDelivery(delivery: ReportDeliveryModel) {
+        loggerService.info(`WorklistClient: recordReportDelivery called for ${delivery.worklistId} (${delivery.status}).`);
+        try {
+            return await withRetry(async() => {
+                const response = await axiosInstance.post(`${API_BASE}/study/report-delivery`, { ...delivery });
+
+                // A 2xx is NOT proof the row was written. The backend's dicom router ends
+                // with a catch-all `.use('/', (req, res) => res.sendStatus(200))`, so a
+                // server that predates this endpoint answers 200 with the body "OK" and
+                // persists nothing. Trusting that would silently lose the audit row — and
+                // the duplicate guard reads that same trail, so the next run would re-upload
+                // a report the vendor already has. Assert on the created record instead.
+                const created = response.data?.data;
+                if (!created?.id) {
+                    throw new Error(`report-delivery not persisted for worklist ${delivery.worklistId}: backend returned HTTP ${response.status} without a record (is the endpoint deployed?)`);
+                }
+                return response.data;
+            }, 'recordReportDelivery');
+        } catch (error) {
+            loggerService.error(`WorklistClient: recordReportDelivery, Failed to record delivery: ${inspect(error)}`);
+            throw error;
+        }
+    }
+
+    /**
+     * Every recorded delivery attempt for a worklist, newest first.
+     * Used to decide whether a report has ALREADY been delivered, so we do not
+     * re-upload it to the external system.
+     */
+    static async getReportDeliveries(worklistId: string): Promise<ReportDeliveryRecord[]> {
+        loggerService.info(`WorklistClient: getReportDeliveries called for ${worklistId}.`);
+        try {
+            return await withRetry(async() => {
+                const response = await axiosInstance.get(`${API_BASE}/study/report-delivery/${worklistId}`);
+                return Array.isArray(response.data) ? response.data : [];
+            }, 'getReportDeliveries');
+        } catch (error) {
+            loggerService.error(`WorklistClient: getReportDeliveries, Failed to fetch deliveries: ${inspect(error)}`);
+            throw error;
+        }
+    }
+}

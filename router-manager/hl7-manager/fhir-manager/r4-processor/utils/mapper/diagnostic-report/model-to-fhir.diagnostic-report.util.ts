@@ -100,6 +100,7 @@ export function buildDiagnosticReport(modal: ReportResponseItem, presentedForm: 
         issued: new Date().toISOString(),
         presentedForm: presentedForm.map((item) => ({
             contentType: item.contentType,
+            title: item.title,
             data: item.base64data,
         })),
     };

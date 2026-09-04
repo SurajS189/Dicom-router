@@ -1,0 +1,38 @@
+{
+  "$id": "labmat-order.schema.json",
+  "type": "object",
+  "required": ["patient", "visit", "studies"],
+  "properties": {
+    "patient": {
+      "type": "object",
+      "required": ["patientId", "patientName", "patientPhoneNumber"],
+      "properties": {
+        "patientId": { "type": "string", "pattern": "\\S" },
+        "patientName": { "type": "string", "pattern": "\\S" },
+        "patientPhoneNumber": { "type": "string", "pattern": "\\S" },
+        "patientSex": { "enum": ["M", "F", "O"] }
+      }
+    },
+    "visit": {
+      "type": "object",
+      "required": ["visitId"],
+      "properties": {
+        "visitId": { "type": "string", "pattern": "\\S" }
+      }
+    },
+    "studies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["studyDescription", "procedureModality", "accessionNumber", "studyInstanceUID"],
+        "properties": {
+          "studyDescription": { "type": "string", "pattern": "\\S" },
+          "procedureModality": { "enum": ["MR", "CT", "PT", "US", "MG", "XR", "DX"] },
+          "accessionNumber": { "type": "string", "pattern": "\\S" },
+          "studyInstanceUID": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$" }
+        }
+      }
+    }
+  }
+}

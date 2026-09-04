@@ -61,15 +61,15 @@ const toNumberOrUndefined = (val: string): number | undefined => {
 /**
  * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
  *
- * @param {StableSeriesData} data - Object containing series information (`seriesId`, `exportFolder`, `seriesFolder`).
+ * @param {StableSeriesData} data - Object containing series information (`seriesId`, `studyId`, `seriesFolder`).
  * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
  *
  */
 export async function imagePushHandler(data: StableSeriesData, worklist: any): Promise<void> {
-    const { seriesId, studyId, exportFolder, seriesFolder } = data;
+    const { seriesId, studyId, seriesFolder } = data;
 
-    if (!seriesId || !studyId || !exportFolder) {
-        throw new Error('Missing seriesId or studyId or exportFolder.');
+    if (!seriesId || !studyId || !seriesFolder) {
+        throw new Error('Missing seriesId or studyId or seriesFolder.');
     }
 
     const seriesFolderPath = seriesFolder;

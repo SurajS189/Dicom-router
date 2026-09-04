@@ -17,4 +17,10 @@ export type PatientModel = {
   innovxcareId?: string
   age?: string
   hospitalPatientId?: string
+  // Fields already accepted by the backend patient schema (used by Labmat mapping)
+  occupation?: string
+  company?: string
+  healthComplaint?: string
+  emergencyContactName?: string
+  emerContactRelationship?: string
 }

@@ -33,11 +33,54 @@ export type DICOMSource = {
 
 export type RadioSource = {
     UNIQUE_SOURCE_ID: string;
-    TYPE: 'RADIO'; 
+    TYPE: 'RADIO';
     FORWARD_IDS?: string[];
-}
+};
 
-export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource | RadioSource;
+export type LabmatSource = {
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'LABMAT';
+    FORWARD_IDS?: string[];
+};
+
+/**
+ * A third-party system exposing a REST API that we POLL for orders.
+ *
+ * Deliberately vendor-neutral: everything that differs between vendors (base URL,
+ * credentials, endpoint paths, the form-field names their API expects) lives here in
+ * config. `VENDOR` selects the per-vendor mapper that turns their response rows into
+ * `ServiceRequestModel` — that mapper is the ONLY code a new vendor needs.
+ */
+export type VendorApiSource = {
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'VENDOR_API';
+    /** Selects the mapper + report adapter, e.g. 'ITDOSE'. */
+    VENDOR: string;
+    BASE_URL: string;
+
+    /** Login endpoint + the form fields it expects. Omit LOGIN_PATH for a static token. */
+    LOGIN_PATH?: string;
+    USERNAME?: string;
+    PASSWORD?: string;
+    CLIENT?: string;
+    /** Static bearer token, used when the vendor has no login endpoint. */
+    STATIC_TOKEN?: string;
+
+    /** Order-fetch endpoint. */
+    WORKLIST_PATH: string;
+    /** Vendor's name for each modality it can be queried with, e.g. ['MRI','CT']. */
+    MODALITIES?: string[];
+
+    POLL_INTERVAL_MS?: number;
+    /** Re-scan this far behind the watermark so edits/late rows are not missed. */
+    WINDOW_SLACK_MINUTES?: number;
+    FETCH_DEFAULT_LOOKBACK_HOURS?: number;
+    FETCH_MAX_LOOKBACK_DAYS?: number;
+
+    FORWARD_IDS?: string[];
+};
+
+export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource | VendorApiSource | LabmatSource | RadioSource;
 
 export type HL7Destination = {
     DEST_ID: string;
@@ -66,7 +109,7 @@ export type RadioDestination = {
     DEST_ID: string;
     TYPE: 'RIS_FILE';
     OUTPUT_DIR: string;
-}
+};
 
 /**
  * Push reports to the RIS device over SFTP. Preferred over RIS_FILE for split-box sites:
@@ -82,10 +125,31 @@ export type RadioSftpDestination = {
     PASSWORD?: string;
     PRIVATE_KEY_PATH?: string;  // takes precedence over PASSWORD when set
     PASSPHRASE?: string;        // for an encrypted private key
-    REMOTE_DIR: string;         // e.g. C:/Shree International/Radio/Aug2026
+    REMOTE_DIR: string;         // e.g. C:/Shree International/Radio/Sep2026
 };
 
-export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | RadioDestination | RadioSftpDestination;
+/**
+ * Push the finished report back to a third-party REST API.
+ * `VENDOR` selects the adapter that builds the vendor-specific request body.
+ */
+export type VendorApiDestination = {
+    DEST_ID: string;
+    TYPE: 'VENDOR_API';
+    /** Must match a VendorApiSource.VENDOR so credentials/token are shared. */
+    VENDOR: string;
+    /** Report-upload endpoint, relative to the source's BASE_URL. */
+    UPLOAD_PATH: string;
+    /** Set when the vendor is NOT a polled source (push-only, e.g. Labmat). */
+    BASE_URL?: string;
+    /** 'bearer' (default, token from the matching source) or 'none'. */
+    AUTH?: 'bearer' | 'none';
+    /** 'form' (default, multipart) or 'json'. */
+    BODY_FORMAT?: 'form' | 'json';
+    /** HMAC-SHA256 secret for X-Spark-Signature (Labmat §4). Omit to send no signature. */
+    SIGNING_SECRET?: string;
+};
+
+export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination | RadioDestination | RadioSftpDestination;
 
 export type CONFIGURATION_SERVICE = {
     SOURCES?: ConfigurationSource[];

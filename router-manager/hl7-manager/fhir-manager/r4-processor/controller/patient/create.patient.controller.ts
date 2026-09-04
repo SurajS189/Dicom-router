@@ -6,12 +6,12 @@
 
 import { Patient } from 'fhir/r4';
 import { fhirToModelPatientCreation } from '../../utils/mapper/patient/fhir-to-model.patient.util';
-import { validatePatientResource } from '../../utils/validator/patient/patient.validator';
 import { CONSTANT, loggerService } from '../../../../../utilities';
 import { PatientService } from '../../../../../db-manager/services';
 import { inspect } from 'util';
 import { FHIRQueuePayload } from '../../../../../models-manager/fhir-queue.model';
 import FHIRMessageQueue from '../../../worker/fhir-message-queue';
+import { createFhirResourceValidator } from '../../utils/validator/fhir-resource-validator.factory';
 
 const { STATUS_CODE } = CONSTANT;
 
@@ -41,6 +41,10 @@ export async function createPatient(data: Patient) {
 
 export async function processPatient(data: Patient) {
     try {
+        const validatePatientResource = createFhirResourceValidator({
+            resourceType: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
+            label: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
+        });
         const validationResult = validatePatientResource(data);
         if (!validationResult.isValid) {
             loggerService.error(`FHIR Patient R4 validation failed: ${inspect(validationResult.message)}`);
