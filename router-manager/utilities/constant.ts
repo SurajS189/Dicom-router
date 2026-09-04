@@ -254,7 +254,7 @@ export default {
     },
     RADIO:{
         SOURCE:'RADIO',
-        POLL_INTERVAL_MS: 4000,       
+        POLL_INTERVAL_MS: 40000,       
     },
     LOCAL_DB: {
         DEFAULT_DIR_NAME: 'local-db',

@@ -23,7 +23,9 @@ async function pollOnce(): Promise<void> {
     for (const row of rows) {
       if (!hasMandatory(row)) {
         loggerService.warn(`RADIO: skipping row missing mandatory field(s); visit=${row.VisitId}`);
-        advanceTo = row.VisitId;                
+        // advance past it so a permanently-invalid row can't wedge the watermark forever
+        advanceTo = row.VisitId;
+        continue;                
       }
       try {
         await WorklistService.createAndStoreServiceRequest(mapRisRow(row));
