@@ -10,7 +10,7 @@ export type PatientModel = {
   email?: string
   address?: string
   phone?: string
-  gender?: string
+  gender?: string | null
   dob?: string
   emergencyContact?: string
   uidNumber?: string

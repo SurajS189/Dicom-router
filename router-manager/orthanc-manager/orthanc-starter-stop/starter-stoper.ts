@@ -93,11 +93,14 @@ async function executeStartOrthanc(): Promise<void> {
     const options: Parameters<typeof spawn>[2] = {
         detached: true,
         stdio: 'ignore',
-        ...(platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? { windowsHide: true } : {})
+        // Node >= 18.20.2 refuses to spawn .cmd/.bat directly (CVE-2024-27980), so the
+        // Windows launcher has to go through a shell or every start fails with EINVAL.
+        ...(platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? { windowsHide: true, shell: true } : {})
     };
 
     if (platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
-        command = startPath;
+        // quoted because shell: true re-parses the string and the path may contain spaces
+        command = `"${startPath}"`;
         args = [];
     } else {
         // macOS/Linux: try to ensure executable bit; non-fatal if it fails
