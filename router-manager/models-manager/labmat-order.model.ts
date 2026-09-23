@@ -9,7 +9,7 @@ export type LabmatPatient = {
     patientId: string;          
     patientName: string;        
     patientAge?: string;        
-    patientSex?: string;        
+    patientSex?: string | null;
     patientDob?: string;        
     patientAddress?: string;
     patientPhoneNumber: string; 
