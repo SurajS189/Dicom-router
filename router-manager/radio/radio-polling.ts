@@ -63,7 +63,19 @@ export function rewindRegNo(regNo: string, minutes: number): string {
 
 async function loadWatermark(): Promise<string> {
     const row = await WorklistsIntervalRepository.getByIntervalName(CONSTANT.RADIO.INTERVAL_NAME);
-    return row?.last_fetched_at ?? '0';
+    if (row?.last_fetched_at) return row.last_fetched_at;
+
+    // FIRST RUN ONLY. Seeding at '0' ingests the entire RIS history, which on a live
+    // install is six figures of studies pushed one backend call at a time. RADIO_START_FROM
+    // lets a site begin at a chosen Pt_RegNo instead. Once a watermark is stored this is
+    // never consulted again, so changing it later cannot rewind an existing install.
+    const seed = ENVIRONMENT.RADIO_START_FROM;
+    if (seed && /^\d{14}$/.test(seed)) {
+        loggerService.info(`RADIO: no stored watermark, seeding from RADIO_START_FROM=${seed}`);
+        return seed;
+    }
+    if (seed) loggerService.warn(`RADIO: ignoring RADIO_START_FROM='${seed}' — expected 14 digits (yyyyMMddHHmmss)`);
+    return '0';
 }
 
 async function saveWatermark(value: string): Promise<void> {

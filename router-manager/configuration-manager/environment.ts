@@ -163,6 +163,7 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         RADIO_DB_USER: loadedConfig.RADIO_DB_USER,
         RADIO_DB_PASSWORD: loadedConfig.RADIO_DB_PASSWORD,
         RADIO_DB_NAME: loadedConfig.RADIO_DB_NAME,
+        RADIO_START_FROM: loadedConfig.RADIO_START_FROM,
         RADIO_POLL_INTERVAL_MS: loadedConfig.RADIO_POLL_INTERVAL_MS ?? CONSTANT.RADIO.POLL_INTERVAL_MS,
         RADIO_WINDOW_SLACK_MINUTES: loadedConfig.RADIO_WINDOW_SLACK_MINUTES ?? CONSTANT.RADIO.WINDOW_SLACK_MINUTES,
     });

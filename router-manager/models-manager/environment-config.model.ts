@@ -77,4 +77,6 @@ export type EnvironmentConfig = {
   RADIO_DB_USER?: string;
   RADIO_DB_PASSWORD?: string;
   RADIO_DB_NAME?: string;
+  /** Pt_RegNo (yyyyMMddHHmmss) to start from on a FIRST run; ignored once a watermark is stored. */
+  RADIO_START_FROM?: string;
 }
