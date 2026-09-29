@@ -35,6 +35,11 @@ export type EnvironmentConfig = {
   REPORT_SENDING_APPLICATION: string;
   REPORT_SENDING_FACILITY: string;
   REPORT_DEFAULT_SOURCE?: string;
+  /**
+   * Worklist sources that become MWL (.wl) files for the modality.
+   * Defaults to [REPORT_DEFAULT_SOURCE] when unset; '*' allows every source.
+   */
+  MWL_SOURCES?: string[];
   REPORT_FETCH_INTERVAL_NAME?: string;
   DEBUG_WORKLISTS_FETCH?: boolean;
   DEBUG_WORKLISTS_FETCH_FROM?: string;
