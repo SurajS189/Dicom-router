@@ -323,6 +323,16 @@ export default {
         LOG_MAX_FILE_AGE_DAYS: 7,
         MAX_LOG_FILE_SIZE_MB: 10,
     },
+    RADIO: {
+        SOURCE: 'RADIO',
+        POLL_INTERVAL_MS: 40000,
+        // Re-query this far behind the watermark every poll. Pt_RegNo only moves forward,
+        // so without a look-back a study added to an ALREADY-SEEN visit is invisible
+        // forever. Re-fetching is free: the pipeline dedups on external_id / study_uuid.
+        WINDOW_SLACK_MINUTES: 120,
+        /** Local SQLite worklists_interval key holding the Pt_RegNo watermark. */
+        INTERVAL_NAME: 'radio-ris',
+    },
     LOCAL_DB: {
         DEFAULT_DIR_NAME: 'local-db',
         NAME: 'innovxcare_router_local',

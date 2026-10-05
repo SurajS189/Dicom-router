@@ -22,6 +22,7 @@ import { reportDeliveryQueue } from './router-manager/reports-manager/queues/rep
 import { initDb } from './router-manager/db-manager/knex';
 import net from 'net';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
+import { startRadioPolling } from './router-manager/radio/radio-polling';
 
 async function InitializingDB() {
     try {
@@ -91,6 +92,11 @@ async function startAllServers(): Promise<void> {
         }
         // Polls any configured VENDOR_API source; no-op when none is configured.
         startVendorApiPolling();
+        // Polls the legacy RIS. Gated because, unlike the servers above, this dials an
+        // external box — without a RADIO source and DB details it would retry forever.
+        if (ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES?.some((src) => src.TYPE === CONSTANT.RADIO.SOURCE) && ENVIRONMENT.RADIO_DB_HOST && ENVIRONMENT.RADIO_DB_NAME) {
+            startRadioPolling();
+        }
     } catch (error) {
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
     }

@@ -12,6 +12,7 @@ import { findSourceAndDestinationsById } from '../../utilities/find-source-desti
 import { processDCMReport } from '../processors/dcm-processor/dcm-processing.service';
 import { processHL7Report } from '../processors/hl7-processor/hl7-processing.service';
 import { processFHIRReport } from '../processors/r4-processor/fhir-processing.service';
+import { processRISSftpReport } from '../processors/radio-sftp-processor/radio-sftp-processing.service';
 import { processVendorApiReport } from '../processors/vendor-api-processor/vendor-api-processing.service';
 import { getAllExpectedTargets, isFullyDelivered } from '../utils/report-send-checker.util';
 
@@ -41,7 +42,10 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
             const fhirResult = await processFHIRReport(payload, source, destinations);
             const dcmResult = await processDCMReport(payload, source, destinations);
             const vendorResult = await processVendorApiReport(payload, source, destinations);
-            loggerService.info(`SendTo results for report id: ${payload.id} - HL7: ${JSON.stringify(hl7Result)}, FHIR: ${JSON.stringify(fhirResult)}, DCM: ${JSON.stringify(dcmResult)}, VENDOR_API: ${JSON.stringify(vendorResult)}`);
+            const radioResult = await processRISSftpReport(payload, source, destinations);
+            loggerService.info(
+                `SendTo results for report id: ${payload.id} - HL7: ${JSON.stringify(hl7Result)}, FHIR: ${JSON.stringify(fhirResult)}, DCM: ${JSON.stringify(dcmResult)}, VENDOR_API: ${JSON.stringify(vendorResult)}, RIS: ${JSON.stringify(radioResult)}`,
+            );
 
             const expectedTargets = getAllExpectedTargets(source, destinations);
             loggerService.info(`Expected targets for report id: ${payload.id} - ${JSON.stringify(expectedTargets)}`);
@@ -53,9 +57,12 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
                 dcmResult?.sentTo?.map((t) => t.ID),
             );
             const vendorDelivered = isFullyDelivered(expectedTargets.VENDOR_API, vendorResult?.sentTo);
+            const radioDelivered = isFullyDelivered([...expectedTargets.RIS_SFTP, ...expectedTargets.RIS_FILE], radioResult?.sentTo);
 
-            loggerService.info(`Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}, VENDOR_API: ${vendorDelivered}`);
-            const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered && vendorDelivered;
+            loggerService.info(
+                `Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}, VENDOR_API: ${vendorDelivered}, RIS: ${radioDelivered}`,
+            );
+            const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered && vendorDelivered && radioDelivered;
 
             const worklistUpdatePayload: WorklistUpdateModel = {
                 transferStatus: fullyDelivered ? CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED : CONSTANT.REPORTS.TRANSFER_STATUS.FAILED,

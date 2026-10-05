@@ -35,6 +35,11 @@ export type EnvironmentConfig = {
   REPORT_SENDING_APPLICATION: string;
   REPORT_SENDING_FACILITY: string;
   REPORT_DEFAULT_SOURCE?: string;
+  /**
+   * Worklist sources that become MWL (.wl) files for the modality.
+   * Defaults to [REPORT_DEFAULT_SOURCE] when unset; '*' allows every source.
+   */
+  MWL_SOURCES?: string[];
   REPORT_FETCH_INTERVAL_NAME?: string;
   DEBUG_WORKLISTS_FETCH?: boolean;
   DEBUG_WORKLISTS_FETCH_FROM?: string;
@@ -70,4 +75,13 @@ export type EnvironmentConfig = {
   HEALTH_CHECK_MAXIMUM_LOG_FILES?: number;
   HEALTH_CHECK_RETRY_COUNT_WHEN_DOWN?: number;
   HEALTH_CHECK_RETRY_DELAY_MS?: number;
+  RADIO_POLL_INTERVAL_MS?: number;
+  RADIO_WINDOW_SLACK_MINUTES?: number;
+  RADIO_DB_PORT?: number;
+  RADIO_DB_HOST?: string;
+  RADIO_DB_USER?: string;
+  RADIO_DB_PASSWORD?: string;
+  RADIO_DB_NAME?: string;
+  /** Pt_RegNo (yyyyMMddHHmmss) to start from on a FIRST run; ignored once a watermark is stored. */
+  RADIO_START_FROM?: string;
 }
