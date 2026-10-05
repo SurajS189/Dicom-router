@@ -41,7 +41,22 @@ const config: sql.config = {
     server: ENVIRONMENT.RADIO_DB_HOST || 'localhost',
     port: ENVIRONMENT.RADIO_DB_PORT,
     database: ENVIRONMENT.RADIO_DB_NAME,
-    options: { encrypt: true, trustServerCertificate: true },
+    /*
+     * A legacy RIS SQL Server offers only TLS 1.0, and SQL Server encrypts the LOGIN
+     * packet whatever `encrypt` says — so the handshake happens either way and Node 24's
+     * OpenSSL 3 rejects it outright (ERR_SSL_UNSUPPORTED_PROTOCOL). Both settings below
+     * are required: SECLEVEL 0 because OpenSSL 3 bars TLS 1.0's cipher suites even once
+     * the protocol version is allowed.
+     *
+     * This is a floor, not a forced downgrade — a server that can do TLS 1.2 still
+     * negotiates it. Applied unconditionally because a RIS old enough to need this is
+     * the only thing this client ever talks to.
+     */
+    options: {
+        encrypt: true,
+        trustServerCertificate: true,
+        cryptoCredentialsDetails: { minVersion: 'TLSv1', ciphers: 'DEFAULT:@SECLEVEL=0' },
+    },
     pool: { max: 4, min: 0, idleTimeoutMillis: 30000 },
     connectionTimeout: 10000,   // fail fast if the RIS host is unreachable
     requestTimeout: 20000,      // don't let a slow/hung query freeze the poller forever
