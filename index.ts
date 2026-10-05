@@ -22,11 +22,15 @@ import { reportDeliveryQueue } from './router-manager/reports-manager/queues/rep
 import { initDb } from './router-manager/db-manager/knex';
 import net from 'net';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
+import { AuthClient, OrthancClient } from './router-manager/api-manager';
+import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
+import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
 import { startRadioPolling } from './router-manager/radio/radio-polling';
 
 async function InitializingDB() {
     try {
         await initDb();
+        report('ok', 'Database', ENVIRONMENT.LOCAL_DB_PATH || 'default location (~/.spark-dicom-router/local-db)');
 
         // Restore and initialize queues
         await FHIRMessageQueue.initialize();
@@ -38,6 +42,7 @@ async function InitializingDB() {
         await VendorOrderQueue.initialize();
         startTrasherSystem();
     } catch (error) {
+        report('fail', 'Database', (error as Error)?.message ?? 'initialisation failed');
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
     }
 }
@@ -75,40 +80,69 @@ async function checkIfRouterAlreadyRunning(): Promise<boolean> {
         return true;
     }
 
+    report('ok', 'Ports', `free — ${ports.join(', ')}`);
+
     return false;
 }
 
 async function startAllServers(): Promise<void> {
     try {
-        loggerService.info('Starting all servers');
+        await check('Spark backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
+        await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => Boolean(await OrthancClient.checkOrthancStatus()));
+
         await startFHIRServer();
+        report('ok', 'FHIR listener', `port ${ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT}`);
+
         await startHL7Server();
+        report('ok', 'HL7 listener', `port ${ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT}`);
+
         await startOrthancServer();
+        report('ok', 'Orthanc manager', `port ${ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT}`);
+
         // Labmat is push-based, so its listener only goes up where Labmat is configured.
         if (isLabmatConfigured()) {
             await startLabmatServer();
+            report('ok', 'Labmat listener', `port ${ENVIRONMENT.LABMAT_PORT ?? CONSTANT.LABMAT.PORT}`);
         } else {
-            loggerService.info('LABMAT: no API key configured — ingestion server not started');
+            report('skip', 'Labmat listener', 'not configured (no API key)');
         }
+
         // Polls any configured VENDOR_API source; no-op when none is configured.
         startVendorApiPolling();
+        const vendors = getVendorApiSources();
+        if (vendors.length) {
+            const interval = vendors[0].POLL_INTERVAL_MS ?? CONSTANT.VENDOR_API.POLL_INTERVAL_MS;
+            report('ok', 'Vendor polling', `${vendors.map((v) => v.VENDOR).join(', ')} every ${interval / 1000}s`);
+        } else {
+            report('skip', 'Vendor polling', 'no VENDOR_API source configured');
+        }
+
         // Polls the legacy RIS. Gated because, unlike the servers above, this dials an
         // external box — without a RADIO source and DB details it would retry forever.
         if (ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES?.some((src) => src.TYPE === CONSTANT.RADIO.SOURCE) && ENVIRONMENT.RADIO_DB_HOST && ENVIRONMENT.RADIO_DB_NAME) {
             startRadioPolling();
+            report('ok', 'RIS polling', `${ENVIRONMENT.RADIO_DB_HOST}/${ENVIRONMENT.RADIO_DB_NAME}`);
+        } else {
+            report('skip', 'RIS polling', 'no RADIO source or DB details configured');
         }
     } catch (error) {
+        report('fail', 'Startup', (error as Error)?.message ?? 'one or more servers failed');
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
     }
 }
 
 async function bootstrap(): Promise<void> {
+    const logFile = loggerService.logFilePath;
+    beginReport();
+    report('ok', 'Configuration', `${process.env.HOME ?? '~'}/.spark-dicom-router/config.json`);
+
     if (await checkIfRouterAlreadyRunning()) {
         return;
     }
 
     await InitializingDB();
     await startAllServers();
+    endReport(logFile);
 }
 
 bootstrap();

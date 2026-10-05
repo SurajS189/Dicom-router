@@ -311,6 +311,10 @@ export default {
             LINUX: 'linux',
         },
     },
+    CONFIG_EDITOR: {
+        /** Secrets are shown as a fixed run of asterisks, never at their real length. */
+        MASK_LENGTH: 8,
+    },
     CONFIGURATION: {
         DEFAULT_CONFIG_DIR_NAME: '.spark-dicom-router',
         DEFAULT_CONFIG_FILE_NAME: 'config.json',
@@ -349,6 +353,11 @@ export default {
         // Rows per bulk-insert chunk. Kept low so (rows x columns) stays under
         // SQLite's bind-variable cap, which is 999 on older builds.
         BULK_INSERT_CHUNK_SIZE: 45,
+    },
+    RETRY: {
+        /** Cap the response body copied into a retry log line, so one huge error page
+         *  cannot flood the day's log file. */
+        MAX_ERROR_DETAIL_LENGTH: 500,
     },
     QUEUE: {
         RETRY_COUNT: 3,

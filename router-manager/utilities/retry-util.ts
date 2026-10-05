@@ -6,6 +6,10 @@
 
 import pRetry from 'p-retry';
 import { CONSTANT } from '.';
+// Imported directly rather than through the barrel: the barrel imports this file,
+// and going back through it would deepen that cycle.
+import loggerService from './logger';
+import safeStringify from './safe-stringify';
 
 /**
  * Wrap a function with retry logic.
@@ -21,8 +25,18 @@ export async function withRetry<T>(
 ): Promise<T> {
     return pRetry(fn, {
         retries,
-        onFailedAttempt: (error) => {
-            console.warn(`[${context}] Attempt ${error.attemptNumber} failed. ${error.retriesLeft} retries left.`);
+        onFailedAttempt: ({ error, attemptNumber, retriesLeft }) => {
+            // The REASON has to be in here. In a packaged build the logger is
+            // file-only and console output is captured nowhere, so an attempt count
+            // on its own leaves a production failure with no recoverable cause.
+            // A server that answered gets its status and body attached, since that
+            // is what distinguishes a rejected payload from an unreachable host.
+            const { response } = error as Error & { response?: { status?: number; data?: unknown } };
+            const detail = response
+                ? `HTTP ${response.status} ${safeStringify(response.data).slice(0, CONSTANT.RETRY.MAX_ERROR_DETAIL_LENGTH)}`
+                : error.message;
+
+            loggerService.warn(`[${context}] Attempt ${attemptNumber} failed (${retriesLeft} retries left): ${detail}`);
         },
     });
 }
