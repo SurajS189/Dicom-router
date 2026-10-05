@@ -15,6 +15,7 @@ import { processFHIRReport } from '../processors/r4-processor/fhir-processing.se
 import { processRISSftpReport } from '../processors/radio-sftp-processor/radio-sftp-processing.service';
 import { processVendorApiReport } from '../processors/vendor-api-processor/vendor-api-processing.service';
 import { getAllExpectedTargets, isFullyDelivered } from '../utils/report-send-checker.util';
+import { vendorReportRetryQueue } from './vendor-report-retry.queue';
 
 export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
     constructor() {
@@ -35,7 +36,18 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
                 return;
             }
 
-            const { source, destinations } = result;
+            const { source } = result;
+            let { destinations } = result;
+
+            // A version is also created when a report is ASSIGNED (e.g. resident → consultant),
+            // so only a finalized report goes to vendors such as ITDose; the finalized
+            // version arrives in a later fetch. Older backends send no status: unfiltered.
+            const notFinal = Boolean(payload.status) && payload.status !== CONSTANT.REPORTS.WORKLIST_STATUS_COMPLETED;
+            const vendorDeferred = notFinal && destinations.some((d) => d.TYPE === 'VENDOR_API');
+            if (vendorDeferred) {
+                loggerService.info(`VENDOR-API: report ${payload.id} is not finalized (status=${payload.status}) — not sending to vendors yet`);
+                destinations = destinations.filter((d) => d.TYPE !== 'VENDOR_API');
+            }
 
             // Delegate FHIR,Hl7,DCM processing to separate service
             const hl7Result = await processHL7Report(payload, source, destinations);
@@ -64,8 +76,18 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
             );
             const fullyDelivered = hl7Delivered && fhirDelivered && dcmDelivered && vendorDelivered && radioDelivered;
 
+            // Vendor uploads that failed get a long-running retry of their own, so an
+            // outage at the vendor does not leave the report FAILED for good.
+            const failedVendorDestinations = expectedTargets.VENDOR_API.filter((id) => !vendorResult?.sentTo?.includes(id));
+            for (const destinationId of failedVendorDestinations) {
+                await vendorReportRetryQueue.enqueue({ report: payload, destinationId, othersDelivered: hl7Delivered && fhirDelivered && dcmDelivered && radioDelivered, queuedAt: new Date().toISOString() });
+                loggerService.warn(`VENDOR-API: report ${payload.id} queued for retry to ${destinationId}`);
+            }
+
+            // A preliminary report still owes the vendor its final version: PENDING, not TRANSFERED.
+            const { TRANSFER_STATUS } = CONSTANT.REPORTS;
             const worklistUpdatePayload: WorklistUpdateModel = {
-                transferStatus: fullyDelivered ? CONSTANT.REPORTS.TRANSFER_STATUS.TRANSFERED : CONSTANT.REPORTS.TRANSFER_STATUS.FAILED,
+                transferStatus: !fullyDelivered ? TRANSFER_STATUS.FAILED : vendorDeferred ? TRANSFER_STATUS.PENDING : TRANSFER_STATUS.TRANSFERED,
             };
 
             if (payload?.id) {
