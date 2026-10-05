@@ -247,6 +247,8 @@ export default {
     },
     DICOM_TAGS: {
         STUDY_INSTANCE_UID: '0020000D',
+        ACCESSION_NUMBER: '00080050',
+        PATIENT_ID: '00100020',
     },
     ORTHANC: {
         FOLDER_NAME: 'Orthanc',
@@ -283,6 +285,8 @@ export default {
         REPORTS_RETRIVE_PROCESS_INTERVAL_MS: 3600000, // 1 hour
         REPORTS_FETCH_DEFAULT_LOOKBACK_HOURS: 24,
         REPORTS_FETCH_MAX_LOOKBACK_DAYS: 10,
+        /** tb_worklist.status once the radiologist has finalized the report. */
+        WORKLIST_STATUS_COMPLETED: 'completed',
         TRANSFER_STATUS: {
             PENDING: 'PENDING',
             TRANSFERED: 'TRANSFERED',
@@ -365,6 +369,15 @@ export default {
         RETRY_BACKOFF_MS: 30000,
         RETENTION_DAYS: 14,
         CONCURRENCY: 1,
+        /**
+         * Queues whose items must survive an outage longer than three quick attempts
+         * (scan uploads, vendor report delivery): attempts ramp 30s, 60s ... then repeat
+         * at the cap, for roughly a day, and are replayed after a restart.
+         */
+        LONG_RETRY: {
+            MAX_ATTEMPTS: 300,
+            MAX_BACKOFF_MS: 5 * 60 * 1000,
+        },
     },
     CONFIGURATION_SERVICE: {
         SOURCES: [
