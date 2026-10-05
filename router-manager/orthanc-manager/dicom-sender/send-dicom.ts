@@ -17,15 +17,16 @@ export class DICOMSender {
      * Resolves the DICOM PatientID for a report.
      *
      * Studies are stored locally with the PatientID they arrived with, kept on
-     * the patient row as external_id. The reports API returns the internal id
-     * instead, so it is mapped back here.
+     * the patient row as external_id. The reports API returns the worklist's
+     * patient_id: the internal id on worklists created before the backend fix,
+     * the hospital id (= external_id) on newer ones. Both are mapped here.
      */
-    static async resolveDicomPatientId(internalPatientId?: string | null): Promise<string | null> {
-        if (!internalPatientId) {
+    static async resolveDicomPatientId(reportPatientId?: string | null): Promise<string | null> {
+        if (!reportPatientId) {
             return null;
         }
 
-        const patient = await PatientRepository.getByInnovxcareId(internalPatientId);
+        const patient = (await PatientRepository.getByInnovxcareId(reportPatientId)) ?? (await PatientRepository.getByExternalId(reportPatientId));
         const dicomPatientId = patient?.external_id;
 
         return typeof dicomPatientId === 'string' && dicomPatientId.trim() !== '' ? dicomPatientId : null;
