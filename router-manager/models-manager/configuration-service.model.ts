@@ -31,6 +31,12 @@ export type DICOMSource = {
     FORWARD_IDS?: string[];
 };
 
+export type RadioSource = {
+    UNIQUE_SOURCE_ID: string;
+    TYPE: 'RADIO';
+    FORWARD_IDS?: string[];
+};
+
 export type LabmatSource = {
     UNIQUE_SOURCE_ID: string;
     TYPE: 'LABMAT';
@@ -74,7 +80,7 @@ export type VendorApiSource = {
     FORWARD_IDS?: string[];
 };
 
-export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource | VendorApiSource | LabmatSource;
+export type ConfigurationSource = HL7Source | FHIRSource | DICOMSource | VendorApiSource | LabmatSource | RadioSource;
 
 export type HL7Destination = {
     DEST_ID: string;
@@ -100,6 +106,33 @@ export type DICOMDestination = {
 };
 
 /**
+ * Write the report straight to a local folder. For a router co-located with the RIS,
+ * where RIS_SFTP would mean running an SSH server just to hand a file to the same box.
+ */
+export type RadioFileDestination = {
+    DEST_ID: string;
+    TYPE: 'RIS_FILE';
+    OUTPUT_DIR: string;
+};
+
+/**
+ * Push reports to the RIS device over SFTP: no OS-level SMB mount to go stale, and the
+ * transfer is encrypted (reports are PHI).
+ * Auth is password OR private key — supply exactly one.
+ */
+export type RadioSftpDestination = {
+    DEST_ID: string;
+    TYPE: 'RIS_SFTP';
+    HOST: string;
+    PORT?: number;              // default 22
+    USERNAME: string;
+    PASSWORD?: string;
+    PRIVATE_KEY_PATH?: string;  // takes precedence over PASSWORD when set
+    PASSPHRASE?: string;        // for an encrypted private key
+    REMOTE_DIR: string;         // e.g. C:/Shree International/Radio/Sep2026
+};
+
+/**
  * Push the finished report back to a third-party REST API.
  * `VENDOR` selects the adapter that builds the vendor-specific request body.
  */
@@ -120,7 +153,7 @@ export type VendorApiDestination = {
     SIGNING_SECRET?: string;
 };
 
-export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination;
+export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination | RadioSftpDestination | RadioFileDestination;
 
 export type CONFIGURATION_SERVICE = {
     SOURCES?: ConfigurationSource[];

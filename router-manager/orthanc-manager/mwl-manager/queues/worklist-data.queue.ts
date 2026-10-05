@@ -8,8 +8,8 @@ import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { PersistentQueue } from '../../../db-manager/utilities';
 import { loggerService } from '../../../utilities';
 import { inspect } from 'util';
+import { getAllowedSources, isSourceAllowed } from '../utils/mwl-source-filter.util';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';
-import { ENVIRONMENT } from '../../../configuration-manager';
 
 export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
     constructor() {
@@ -27,11 +27,11 @@ export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
                 return;
             }
 
-            if(payload?.source === ENVIRONMENT.REPORT_DEFAULT_SOURCE) {
+            if (isSourceAllowed(payload?.source)) {
                 await convertJsonToDicomJson(payload, payload?.id);
                 loggerService.info(`Processed worklist data with id: ${payload.id} ~ ${payload?.patient_name} successfully.`);
             } else {
-                loggerService.info(`Skipping worklist item with id: ${payload.id} ~ ${payload?.patient_name} for source: ${payload?.source} as it does not match the expected source: ${ENVIRONMENT.REPORT_DEFAULT_SOURCE}`);
+                loggerService.info(`Skipping worklist item with id: ${payload.id} ~ ${payload?.patient_name} for source: ${payload?.source} as it is not in the allowed sources: ${getAllowedSources().join(', ')}`);
             }
         } catch (error) {
             loggerService.error(`Failed processing worklist data: ${inspect(error)}`);

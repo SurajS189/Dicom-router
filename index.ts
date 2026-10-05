@@ -25,6 +25,7 @@ import { ENVIRONMENT } from './router-manager/configuration-manager';
 import { AuthClient, OrthancClient } from './router-manager/api-manager';
 import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
 import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
+import { startRadioPolling } from './router-manager/radio/radio-polling';
 
 async function InitializingDB() {
     try {
@@ -114,6 +115,15 @@ async function startAllServers(): Promise<void> {
             report('ok', 'Vendor polling', `${vendors.map((v) => v.VENDOR).join(', ')} every ${interval / 1000}s`);
         } else {
             report('skip', 'Vendor polling', 'no VENDOR_API source configured');
+        }
+
+        // Polls the legacy RIS. Gated because, unlike the servers above, this dials an
+        // external box — without a RADIO source and DB details it would retry forever.
+        if (ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES?.some((src) => src.TYPE === CONSTANT.RADIO.SOURCE) && ENVIRONMENT.RADIO_DB_HOST && ENVIRONMENT.RADIO_DB_NAME) {
+            startRadioPolling();
+            report('ok', 'RIS polling', `${ENVIRONMENT.RADIO_DB_HOST}/${ENVIRONMENT.RADIO_DB_NAME}`);
+        } else {
+            report('skip', 'RIS polling', 'no RADIO source or DB details configured');
         }
     } catch (error) {
         report('fail', 'Startup', (error as Error)?.message ?? 'one or more servers failed');
