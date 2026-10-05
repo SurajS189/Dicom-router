@@ -15,7 +15,7 @@ generated reports back onto the RIS device.
   (`WorklistService.createAndStoreServiceRequest`). Source tag = `RADIO`.
 - **Report-out:** once a report is signed in the cloud, the router fetches the PDF
   from S3, writes it to a folder on the RIS device, and flags the RIS DB row.
-- Driver: `mssql`. Poller: `radio-polling.ts`. Mapper: `radio-mapper.utli.ts`.
+- Driver: `mssql`. Poller: `radio-polling.ts`. Mapper: `radio-mapper.util.ts`.
   DB access: `radio-client.ts`.
 
 ---
@@ -289,7 +289,7 @@ the MSSQL connection, which is independent of how the file travels. It still nee
 13. `markReportGenerated(ptRegNo, typeOfInvest)` — unchanged, over the mssql pool.
 14. `sftpUpload(dest, remotePath, bytes)` — connect → `mkdir -p` remote → put to
     `<name>.tmp` → **remote rename** → close. Must close the handle in a `finally`.
-15. Path builder `${REMOTE_DIR}/${Pt_RegNo}/${Type_of_Invest}.pdf`.
+15. Path builder `${REMOTE_DIR}/${Pt_RegNo}-i-${Type_of_Invest}.pdf` (flat, see §6).
 16. `processRISSftpReport(payload, source, destinations)` (sibling of processHL7/FHIR/DCM):
     fetch (§6 S3 reuse) → sftpUpload (file first) → markReportGenerated (flag second) →
     return `{ sentTo: [...] }`.
@@ -301,7 +301,7 @@ the MSSQL connection, which is independent of how the file travels. It still nee
 **G. Test**
 18. Connectivity first: `sftp user@host` by hand from the router box before any code.
 19. One study: file at right remote path + `Report_Status` flips.
-20. CT+MRI: two files (`…/Pt_RegNo/16.pdf`, `…/Pt_RegNo/4.pdf`), two rows flagged.
+20. CT+MRI: two files (`…/<Pt_RegNo>-i-16.pdf`, `…/<Pt_RegNo>-i-4.pdf`), two rows flagged.
 21. Kill between upload and flag → next cycle re-flags, no dup/partial file.
 22. Drop the network mid-upload → confirm only a `.tmp` is left, never a partial `.pdf`.
 

@@ -57,7 +57,7 @@ export class ReportProcessingQueue extends PersistentQueue<ReportResponseItem> {
                 dcmResult?.sentTo?.map((t) => t.ID),
             );
             const vendorDelivered = isFullyDelivered(expectedTargets.VENDOR_API, vendorResult?.sentTo);
-            const radioDelivered = isFullyDelivered(expectedTargets.RIS_SFTP, radioResult?.sentTo);
+            const radioDelivered = isFullyDelivered([...expectedTargets.RIS_SFTP, ...expectedTargets.RIS_FILE], radioResult?.sentTo);
 
             loggerService.info(
                 `Report id: ${payload.id} delivery status - HL7: ${hl7Delivered}, FHIR: ${fhirDelivered}, DCM: ${dcmDelivered}, VENDOR_API: ${vendorDelivered}, RIS: ${radioDelivered}`,

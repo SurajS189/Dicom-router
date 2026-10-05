@@ -13,6 +13,7 @@ type ExpectedTargets = {
     VENDOR_API: string[];
     LABMAT: string[];
     RIS_SFTP: string[];
+    RIS_FILE: string[];
 };
 
 /**
@@ -38,6 +39,11 @@ function isDeliverable(entry: ConfigurationSource | ConfigurationDestination): b
         case 'RIS_SFTP':
             return Boolean(entry.HOST && entry.USERNAME && entry.REMOTE_DIR && (entry.PASSWORD || entry.PRIVATE_KEY_PATH));
 
+        // Without an explicit case this falls to `default: return false`, is never counted
+        // as an expected target, and a FAILED delivery would report as fully delivered.
+        case 'RIS_FILE':
+            return Boolean(entry.OUTPUT_DIR);
+
         // VENDOR_API and LABMAT sources describe where orders are PULLED or RECEIVED
         // from and carry no UPLOAD_PATH of their own, so they can never be a report
         // destination themselves — the real target is a separate VENDOR_API
@@ -60,6 +66,7 @@ export function getAllExpectedTargets(
         VENDOR_API: [],
         LABMAT: [],
         RIS_SFTP: [],
+        RIS_FILE: [],
     };
 
     // Source itself can be a target. The cast is needed because a source TYPE need not be

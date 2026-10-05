@@ -1,8 +1,10 @@
 import { ReportResponseItem } from '../../../models-manager/report-payload.modal';
-import { ConfigurationDestination, ConfigurationSource, RadioSftpDestination } from '../../../models-manager/configuration-service.model';
+import { ConfigurationDestination, ConfigurationSource, RadioFileDestination, RadioSftpDestination } from '../../../models-manager/configuration-service.model';
 import { ReportClient } from '../../../api-manager';
 import { attachmentsAsBinary } from '../../../utilities/report-util';
 import { sftpUpload } from '../../../utilities/sftp-util';
+import { atomicWrite } from '../../../utilities/file-util';
+import path from 'path';
 import { WorklistRepository } from '../../../db-manager/repository';
 import { markReportGenerated } from '../../../radio/radio-report-writer';
 import { withRetry, loggerService } from '../../../utilities';
@@ -11,10 +13,11 @@ import { withRetry, loggerService } from '../../../utilities';
  * Delivers a signed report back to the RIS device over SFTP.
  */
 export async function processRISSftpReport(payload: ReportResponseItem, _source: ConfigurationSource, destination: ConfigurationDestination[]): Promise<{ sentTo: string[] } | null> {
-    const risDests = destination?.filter((d): d is RadioSftpDestination => d.TYPE === 'RIS_SFTP');
-    if (!risDests?.length) return null;
+    const risDests = destination?.filter((d): d is RadioSftpDestination => d.TYPE === 'RIS_SFTP') ?? [];
+    const fileDests = destination?.filter((d): d is RadioFileDestination => d.TYPE === 'RIS_FILE') ?? [];
+    if (!risDests.length && !fileDests.length) return null;
 
-    loggerService.info(`RIS-SFTP: START report id=${payload.id} source=${payload.source} -> ${risDests.length} RIS dest(s)`);
+    loggerService.info(`RIS-SFTP: START report id=${payload.id} source=${payload.source} -> ${risDests.length} SFTP + ${fileDests.length} file dest(s)`);
 
     const local = await WorklistRepository.getByInnovxcareId(payload.id ?? '');
     const externalID: string | undefined = local?.external_id;
@@ -80,5 +83,21 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
         loggerService.info(`RIS-SFTP: ✅ DELIVERED ${fileName} (upload + RIS flag done)`);
         sentTo.push(dest.DEST_ID);
     }
+
+    // Same contract as the SFTP branch, minus the network: atomicWrite lands the PDF via
+    // a temp file + rename, so the RIS can never read a half-written report, and the flag
+    // is still set only once the file exists.
+    for (const dest of fileDests) {
+        const target = path.join(dest.OUTPUT_DIR, fileName);
+        loggerService.info(`RIS-FILE: writing ${fileName} to ${dest.OUTPUT_DIR} (dest=${dest.DEST_ID})`);
+        await withRetry(async() => {
+            await atomicWrite(target, bytes);
+            loggerService.info(`RIS-FILE: written OK -> ${target}; now flagging RIS (Report_Status=1)`);
+            await markReportGenerated(ptRegNo, typeOfInvest);
+        }, 'ris-file-report');
+        loggerService.info(`RIS-FILE: ✅ DELIVERED ${fileName} (write + RIS flag done)`);
+        sentTo.push(dest.DEST_ID);
+    }
+
     return { sentTo };
 }
