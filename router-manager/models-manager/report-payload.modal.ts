@@ -27,6 +27,8 @@ export type ReportResponseItem = {
     source?: string | null;
     modality?: string | null;
     transferStatus?: string | null;
+    /** Worklist status (notStarted | inProgress | completed). Absent from older backends. */
+    status?: string | null;
     reports?: ReportAttachment[];
 };
 

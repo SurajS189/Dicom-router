@@ -9,6 +9,7 @@ import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/serv
 import { startOrthancServer } from './router-manager/orthanc-manager/server';
 import { isLabmatConfigured, startLabmatServer } from './router-manager/labmat-manager/server';
 import LabmatOrderQueue from './router-manager/labmat-manager/worker/labmat-order-queue';
+import { vendorReportRetryQueue } from './router-manager/reports-manager/queues/vendor-report-retry.queue';
 import VendorOrderQueue from './router-manager/vendor-api-manager/workers/vendor-order-queue';
 import { startVendorApiPolling } from './router-manager/vendor-api-manager/workers/vendor-poll.worker';
 import { inspect } from 'util';
@@ -38,6 +39,7 @@ async function InitializingDB() {
         await OrthancStableSeriesQueue.initialize();
         await reportProcessingQueue.initialize();
         await reportDeliveryQueue.initialize();
+        await vendorReportRetryQueue.initialize();
         await LabmatOrderQueue.initialize();
         await VendorOrderQueue.initialize();
         startTrasherSystem();
