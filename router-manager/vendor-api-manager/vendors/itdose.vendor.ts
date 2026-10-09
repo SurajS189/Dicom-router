@@ -8,7 +8,7 @@
  *   datetimeplo  "2026-07-24 14:51:39"
  *   Age/SEX/FullAddress/Email        ALWAYS empty in practice
  *   Mobile       "9466340054"        sometimes empty
- *   DOB          "8/22/2011"         M/D/YYYY, appears derived from the age
+ *   DOB          "8/22/2011"         synthesized by ITDose from the age, so NOT forwarded
  *   AccessionNumber "2741723"        unique per STUDY
  *   Test_ID      "LSHHI2741723"      = site prefix + AccessionNumber; the report key
  *   ModalityName "MRI"
@@ -57,21 +57,6 @@ export function parsePatientName(raw: string | undefined): { name?: string; ageY
     const unit = (unitPart || 'Y').toUpperCase();
     const ageYears = unit.startsWith('Y') ? Math.floor(numeric) : 0;
     return { name, ageYears, sex };
-}
-
-/** "8/22/2011" (M/D/YYYY) -> "2011-08-22". Returns undefined if unparseable. */
-export function parseVendorDob(raw: string | undefined): string | undefined {
-    const text = clean(raw);
-    if (!text) return undefined;
-    const match = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (!match) return undefined;
-    const [, a, b, year] = match;
-    const first = Number(a);
-    const second = Number(b);
-    const month = first > 12 ? second : first;
-    const day = first > 12 ? first : second;
-    if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
-    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 /** "2026-07-24 14:51:39" parsed as LOCAL time (bare `new Date(str)` would assume UTC). */
@@ -132,7 +117,8 @@ export const itdoseVendor: VendorDefinition = {
                 name,
                 gender: normalizeGender(sex),
                 age,
-                dob: parseVendorDob(clean(row.DOB)),
+                // No dob: ITDose's DOB column is computed from the age, not a real birth
+                // date, and would reach the modality worklist as PatientBirthDate.
                 phone: cleanPhone(row.Mobile),
                 email: clean(row.Email),
                 address: clean(row.FullAddress),
