@@ -7,6 +7,7 @@
 import axios from 'axios';
 import { exec, spawn } from 'child_process';
 import path from 'path';
+import fs from 'fs/promises';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { getDefaultOrthancStartCommandPath } from '../../configuration-manager/path-utils';
 import { OrthancClient } from '../../api-manager';
@@ -20,6 +21,17 @@ const commandPath = ENVIRONMENT.ORTHANC_START_COMMAND_PATH || defaultOrthancPath
 const orthancStartCommandFilePath = path.resolve(commandPath);
 let isProcessing = false;
 
+// Restart backoff. The status check runs every few seconds; without this, an Orthanc that
+// cannot start (bad modality name, port in use, missing VC++ runtime) is relaunched on
+// every tick forever, which buries the real error under an endless stream of restarts.
+const RESTART_BACKOFF_BASE_MS = 15000;
+const RESTART_BACKOFF_MAX_MS = 5 * 60 * 1000;
+let failedStartAttempts = 0;
+let nextStartAllowedAt = 0;
+
+// Orthanc writes its own log here (Windows), so its crash reason can be shown in the router log.
+const orthancLogFilePath = path.join(path.dirname(orthancStartCommandFilePath), 'orthanc.log');
+const ORTHANC_LOG_TAIL_BYTES = 2048;
 
 /**
  * Checks if Orthanc server is running by querying its status endpoint.
@@ -38,17 +50,19 @@ async function checkSystemStatus() {
     try {
         if (await OrthancClient.checkOrthancStatus()) {
             loggerService.info(`Orthanc is running...`);
+            failedStartAttempts = 0;
+            nextStartAllowedAt = 0;
         } else {
-            await executeStartOrthanc();
+            await startOrthancWithBackoff();
         }
     } catch (error: unknown) {
         if (axios.isAxiosError(error)) {
             if (error.response) {
-                await executeStartOrthanc();
                 loggerService.warn(`Orthanc responded with error status: ${error.response.status}`);
+                await startOrthancWithBackoff();
             } else if (error.request) {
-                await executeStartOrthanc();
                 loggerService.warn(`No response from Orthanc server. Network error or server down.`);
+                await startOrthancWithBackoff();
             } else {
                 loggerService.warn(`Axios error: ${error.message}`);
             }
@@ -82,6 +96,53 @@ async function stopOrthanc(): Promise<void> {
     loggerService.info('Orthanc stopped successfully');
 }
 
+/**
+ * Start Orthanc unless a recent attempt is still inside its backoff window. Each failed
+ * attempt doubles the wait (15s, 30s, 60s ... capped at 5 min); a healthy status check resets it.
+ */
+async function startOrthancWithBackoff(): Promise<void> {
+    const now = Date.now();
+    if (now < nextStartAllowedAt) {
+        loggerService.info(`Orthanc still down; next start attempt in ${Math.ceil((nextStartAllowedAt - now) / 1000)}s`);
+        return;
+    }
+
+    failedStartAttempts++;
+    const delay = Math.min(RESTART_BACKOFF_BASE_MS * 2 ** (failedStartAttempts - 1), RESTART_BACKOFF_MAX_MS);
+    nextStartAllowedAt = now + delay;
+
+    if (failedStartAttempts > 1) {
+        loggerService.error(
+            `Orthanc is still not responding after ${failedStartAttempts - 1} start attempt(s). Retrying now, then waiting ${delay / 1000}s. ` +
+                `Check ${orthancLogFilePath}, or run Orthanc.exe orthanc.json from that folder to see the error.`,
+        );
+    }
+
+    try {
+        await executeStartOrthanc();
+    } catch (error) {
+        loggerService.error(`Failed to launch Orthanc: ${inspect(error)}`);
+    }
+}
+
+/** Last few lines of Orthanc's own log file, or '' if it cannot be read. */
+async function readOrthancLogTail(): Promise<string> {
+    try {
+        const fh = await fs.open(orthancLogFilePath, 'r');
+        try {
+            const { size } = await fh.stat();
+            const length = Math.min(size, ORTHANC_LOG_TAIL_BYTES);
+            const buffer = Buffer.alloc(length);
+            await fh.read(buffer, 0, length, size - length);
+            return buffer.toString('utf-8').trim();
+        } finally {
+            await fh.close();
+        }
+    } catch {
+        return '';
+    }
+}
+
 // Start Orthanc based on platform
 async function executeStartOrthanc(): Promise<void> {
     const startPath = orthancStartCommandFilePath;
@@ -93,15 +154,16 @@ async function executeStartOrthanc(): Promise<void> {
     const options: Parameters<typeof spawn>[2] = {
         detached: true,
         stdio: 'ignore',
-        // Node >= 18.20.2 refuses to spawn .cmd/.bat directly (CVE-2024-27980), so the
-        // Windows launcher has to go through a shell or every start fails with EINVAL.
-        ...(platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? { windowsHide: true, shell: true } : {})
+        // Windows: launch Orthanc.exe itself, hidden, from its own folder (orthanc.json uses
+        // relative paths). Going through run-orthanc.cmd needed a shell (Node refuses to spawn
+        // .cmd directly, CVE-2024-27980) and the script relaunches itself via PowerShell, so
+        // every restart flashed a PowerShell window. An .exe needs neither.
+        ...(platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS ? { windowsHide: true, cwd: path.dirname(startPath) } : {}),
     };
 
     if (platform === CONSTANT.PACKAGE.PLATFORM.WINDOWS) {
-        // quoted because shell: true re-parses the string and the path may contain spaces
-        command = `"${startPath}"`;
-        args = [];
+        command = path.join(path.dirname(startPath), 'Orthanc.exe');
+        args = ['orthanc.json', `--logfile=${orthancLogFilePath}`];
     } else {
         // macOS/Linux: try to ensure executable bit; non-fatal if it fails
         command = '/bin/bash';
@@ -121,6 +183,13 @@ async function executeStartOrthanc(): Promise<void> {
         child.once('spawn', () => {
             child.unref();
             resolve();
+        });
+
+        // Orthanc normally runs for the router's lifetime, so an exit here usually means it
+        // crashed on startup. Put its own reason in the router log instead of only ECONNREFUSED.
+        child.once('exit', async(code, signal) => {
+            const tail = await readOrthancLogTail();
+            loggerService.error(`Orthanc exited (code=${code ?? 'none'}, signal=${signal ?? 'none'}).${tail ? ` Last Orthanc log lines:\n${tail}` : ''}`);
         });
     });
 }
