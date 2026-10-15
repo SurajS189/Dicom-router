@@ -4,6 +4,7 @@
  * @author Quest-Global
  */
 
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -42,7 +43,7 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
                 FHIR_PORT: CONSTANT.FHIR.PORT,
                 ORTHANC_MANAGER_PORT: CONSTANT.ORTHANC.PORT,
                 LABMAT_PORT: CONSTANT.LABMAT.PORT,
-                LABMAT_API_KEY_HASH: '',
+                LABMAT_API_KEY: '',
                 SERVER_API_URL: CONSTANT.SERVER_API_URL,
                 SERVER_API_USERNAME: '',
                 SERVER_API_PASSWORD: '',
@@ -107,7 +108,9 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         FHIR_PORT: loadedConfig.FHIR_PORT ?? CONSTANT.FHIR.PORT,
         ORTHANC_MANAGER_PORT: loadedConfig.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
         LABMAT_PORT: loadedConfig.LABMAT_PORT ?? CONSTANT.LABMAT.PORT,
-        LABMAT_API_KEY_HASH: loadedConfig.LABMAT_API_KEY_HASH ?? '',
+        // CS sets the plain LABMAT_API_KEY; the middleware compares hashes, so derive it here.
+        // LABMAT_API_KEY_HASH is still honoured for installs configured before the plain key.
+        LABMAT_API_KEY_HASH: loadedConfig.LABMAT_API_KEY ? crypto.createHash('sha256').update(loadedConfig.LABMAT_API_KEY).digest('hex') : (loadedConfig.LABMAT_API_KEY_HASH ?? ''),
         DICOM_AETITLE: loadedConfig.DICOM_AETITLE || CONSTANT.ORTHANC.DICOM_AETITLE,
         DICOM_PORT: loadedConfig.DICOM_PORT || CONSTANT.ORTHANC.DICOM_PORT,
         SERVER_API_URL: loadedConfig.SERVER_API_URL,

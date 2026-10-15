@@ -206,9 +206,14 @@ co-located and split-box sites, and encrypts patient reports in transit.
 **Plain FTP is rejected** — it sends credentials and PHI in clear text, and its
 passive port range is a firewall burden.
 
-`RIS_SFTP` is the only RIS transport. A local-file destination was prototyped and
-then dropped: it carried its own atomic-write helper for a path SFTP already covers,
-and a co-located box can point SFTP at localhost.
+`RIS_SFTP` is the transport when the router and the RIS are on different machines.
+`RIS_FILE` (`OUTPUT_DIR`) writes straight to a local folder for a router installed on
+the RIS machine itself, with the same file-first-then-flag contract.
+
+**Windows SFTP account (verified 2026-10-15):** use a dedicated LOCAL user (e.g.
+`risupload`) with Modify on the `Radio` folder (`(OI)(CI)M`, so future month folders are
+covered). The doctor's login on the test laptop is Azure AD (`azuread\…`), and Windows
+OpenSSH key login for Azure AD accounts does not work.
 
 ### Remote path
 Reports are dropped into the **existing Radio install's own reports folder** (no new
@@ -229,18 +234,17 @@ The Radio reports folder is **month-stamped and rotates**: the site was on
 keep succeeding into a folder Radio no longer reads, and the failure is invisible
 (files land, flag flips, nobody sees the report).
 
-Options, pending vendor confirmation:
-- **(a) Derive it** — config holds the BASE (`C:\Shree International\Radio`) and the
-  router appends `MMMYYYY` from the date. Removes the monthly manual step. Needs the
-  exact folder-name format confirmed (`Aug2026` vs `Reports_Jul2026` — the two observed
-  samples are NOT the same pattern, so this is not yet safely derivable).
-- **(b) Keep it manual** — someone edits config.json every month. Fragile; it WILL be
-  forgotten.
+**Implemented:** put `{MMMYYYY}` in `REMOTE_DIR` / `OUTPUT_DIR`, e.g.
+`C:/Shree International/Radio/{MMMYYYY}` → `…/Radio/OCT2026` (`resolveMonthDir` in
+`radio-sftp-processing.service.ts`; self-check `radio/dev/month-dir-check.ts`). The live
+site folder is `OCT2026`; Windows paths are case-insensitive, so this also matches a
+folder Radio creates as `Oct2026`. A missing month folder is created on first delivery.
+A dir without the token is used unchanged.
 
-**Also undecided: WHICH month.** If a study performed in July is reported in August,
-does its PDF belong in `Jul2026` (study date) or `Aug2026` (report date)? Almost
-certainly report date, but it must be confirmed — getting it wrong misfiles every
-cross-month report.
+**Still to confirm with the vendor: WHICH month.** The router uses the DELIVERY month. If a
+study performed in July is reported in August, does its PDF belong in `JUL2026` (study
+date) or `AUG2026` (report date)? The older `…\Reports_Jul2026` sample also used a
+different pattern — confirm the current one is `MMMYYYY` at every site.
 
 **Path contains SPACES** (`Shree International`) → quote it everywhere: PowerShell,
 `icacls`, sftp remote paths. Spaces are also a known pain for `ChrootDirectory`, which is

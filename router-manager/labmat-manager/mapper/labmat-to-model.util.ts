@@ -16,6 +16,12 @@ function extractAgeYears(age: string | undefined): string | undefined {
     return match ? match[0] : undefined;
 }
 
+/** Earliest parseable studyDate in the order, or undefined if none has one. */
+export function earliestStudyDate(studies: { studyDate?: string }[]): Date | undefined {
+    const times = studies.map((s) => Date.parse(s.studyDate ?? '')).filter(Number.isFinite);
+    return times.length ? new Date(Math.min(...times)) : undefined;
+}
+
 /**
  * Map one Labmat order to an array of ServiceRequestModel — one per study.
  *
@@ -49,6 +55,8 @@ export function mapLabmatOrderToServiceRequests(order: LabmatOrder, source: stri
         id: v.visitId,                                    // external id -> dedup key
         referringType: ref?.referralType,
         markUrgent: studies.some((s) => s.statStatus === true), // any STAT study -> urgent visit
+        // The contract has no order time; the earliest study time is the closest real one.
+        visitDate: earliestStudyDate(studies),
         // TODO(Gap-1): visit.prescriptionOrderText has no backend home yet.
     };
 

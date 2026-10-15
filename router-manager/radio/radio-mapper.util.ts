@@ -31,7 +31,7 @@ function deriveModality(name: string | null): string {
  * at this boundary rather than letting nulls leak into the pipeline.
  */
 function text(v: string | null | undefined): string | undefined {
-    const trimmed = (v ?? '').trim();
+    const trimmed = (v ?? '').replace(/\s+/g, ' ').trim();   // RIS has 'LUMBAR SPINE ', 'Obsteric  3D_4D'
     return trimmed === '' ? undefined : trimmed;
 }
 
@@ -57,11 +57,19 @@ export function risStudyKey(row: RisStudyRow): string {
     return `${row.VisitId}-${row.DeptNo}`;
 }
 
+/** Pt_RegNo (`yyyyMMddHHmmss`, RIS local time) → its registration moment; undefined if malformed. */
+export function parseRegNo(regNo: string): Date | undefined {
+    const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(regNo);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : undefined;
+}
+
 export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
     const studyKey = risStudyKey(row);
     const accNo = row.AccNo;
     const hasRealAcc = accNo != null && String(accNo).trim() !== '' && Number(accNo) !== 0;
     const age = cleanAge(row.Age);
+    const scan = text(row.ProcedureName);
+    const view = text(row.ViewName);
     return {
         patient: {
             id: row.VisitId,
@@ -75,16 +83,17 @@ export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
         },
         visit: {
             id: row.VisitId,
+            visitDate: parseRegNo(String(row.VisitId)), // real registration time, not the poll time
         },
         worklist: {
             patientID: row.VisitId,
             patientName: text(row.PatientName),
             patientSex: text(row.Sex),
             patientAge: age,
-            studyDescription: text(row.ProcedureName),
+            studyDescription: [scan, view].filter(Boolean).join(' - ') || undefined,   // 'CT Scan - LUMBAR SPINE'
             studyNumber: row.StudyId != null ? String(row.StudyId) : undefined,   // backend Joi.string(); SQL gives a number
             modality: deriveModality(row.ProcedureName),
-            anatomy: text(row.ProcedureName),
+            anatomy: view ?? scan,
             studyDate: row.StudyDate ? new Date(row.StudyDate) : null,
             ascensionNumber: hasRealAcc ? String(accNo) : studyKey,
             studyUUID: studyUidFromKey(studyKey),

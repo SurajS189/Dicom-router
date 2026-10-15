@@ -338,6 +338,8 @@ export default {
         // so without a look-back a study added to an ALREADY-SEEN visit is invisible
         // forever. Re-fetching is free: the pipeline dedups on external_id / study_uuid.
         WINDOW_SLACK_MINUTES: 120,
+        /** A fresh router (no stored watermark, no RADIO_START_FROM) starts this far back. */
+        DEFAULT_LOOKBACK_HOURS: 24,
         /** Local SQLite worklists_interval key holding the Pt_RegNo watermark. */
         INTERVAL_NAME: 'radio-ris',
     },
