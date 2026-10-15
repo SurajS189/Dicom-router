@@ -53,7 +53,10 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
 
 export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayload> {
     constructor() {
-        super('Orthanc-StableSeriesQueue');
+        // A scan is already on the machine's side as "sent", so giving up after three
+        // quick attempts silently loses it during any internet outage. Keep retrying
+        // (the zip stays on disk until it uploads; re-uploading is idempotent).
+        super('Orthanc-StableSeriesQueue', { maxAttempts: CONSTANT.QUEUE.LONG_RETRY.MAX_ATTEMPTS, maxBackoffMs: CONSTANT.QUEUE.LONG_RETRY.MAX_BACKOFF_MS });
     }
 
     /**
@@ -74,6 +77,17 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
 
             // Create Worklist entry if needed
             let innovxcareId = await worklistMapRepository.getByStudyInstanceId(worklist?.studyUUID as string);
+
+            // Some machines generate their own StudyInstanceUID instead of using the one
+            // from the worklist. Fall back to the accession number they copied from the
+            // .wl, otherwise the scan becomes a new exam and the order is never fulfilled.
+            if (!innovxcareId && worklist?.ascensionNumber) {
+                innovxcareId = await worklistMapRepository.getByAccessionNumber(String(worklist.ascensionNumber), worklist?.patientID ? String(worklist.patientID) : undefined);
+                if (innovxcareId && worklist?.studyUUID) {
+                    await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID);
+                    loggerService.info(`Matched seriesId=${stableSeries?.seriesId} to worklist ${innovxcareId} by accession number ${worklist.ascensionNumber} (machine used its own StudyInstanceUID)`);
+                }
+            }
 
             if (innovxcareId) {
                 stableSeries.studyId = innovxcareId;

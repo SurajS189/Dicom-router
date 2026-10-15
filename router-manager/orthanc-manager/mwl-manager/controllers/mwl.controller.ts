@@ -149,7 +149,10 @@ export async function convertAndSaveDicomToTxt(dataset: DicomJsonDataset, filena
         if (!studyInstanceUID) {
             loggerService.warn(`studyInstanceUID is missing in DICOM dataset for worklist: ${filename}`);
         } else {
-            await worklistMapRepository.insertOrUpdate(filename, studyInstanceUID as string);
+            await worklistMapRepository.insertOrUpdate(filename, studyInstanceUID as string, {
+                accessionNumber: dataset[CONSTANT.DICOM_TAGS.ACCESSION_NUMBER]?.Value?.[0] as string | undefined,
+                patientId: dataset[CONSTANT.DICOM_TAGS.PATIENT_ID]?.Value?.[0] as string | undefined,
+            });
         }
     } catch (error) {
         loggerService.error(`Error writing file via execSaveFile: ${inspect(error)}`);

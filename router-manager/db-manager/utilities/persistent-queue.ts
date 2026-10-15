@@ -12,14 +12,25 @@ import { PersistentQueueItem } from '../../models-manager';
 import { runWithRetry } from './run-with-retry';
 import knex from '../knex';
 
+export type PersistentQueueOptions = {
+    /** Attempts before an item is given up on. Default CONSTANT.QUEUE.RETRY_COUNT. */
+    maxAttempts?: number;
+    /** Upper bound on the linear backoff between attempts. Default: no cap. */
+    maxBackoffMs?: number;
+};
+
 export class PersistentQueue<T> {
     private queue: PQueue;
+    private readonly maxAttempts: number;
+    private readonly maxBackoffMs: number;
     private initialized = false;
     /** Pending in-process re-attempts, so shutdown can cancel them. */
     private retryTimers = new Set<ReturnType<typeof setTimeout>>();
 
-    constructor(public queueName: string) {
+    constructor(public queueName: string, options: PersistentQueueOptions = {}) {
         loggerService.info(`Queue initialized: ${queueName}`);
+        this.maxAttempts = options.maxAttempts ?? CONSTANT.QUEUE.RETRY_COUNT;
+        this.maxBackoffMs = options.maxBackoffMs ?? Number.POSITIVE_INFINITY;
         this.queue = new PQueue({
             concurrency: ENVIRONMENT.QUEUE_CONCURRENCY,
             autoStart: true,
@@ -45,7 +56,7 @@ export class PersistentQueue<T> {
                         queue_name: this.queueName,
                         status: 0,
                     })
-                    .andWhere('retry_count', '<', CONSTANT.QUEUE.RETRY_COUNT)
+                    .andWhere('retry_count', '<', this.maxAttempts)
                     .orderBy([
                         { column: 'priority', order: 'desc' },
                         { column: 'id', order: 'asc' },
@@ -139,7 +150,7 @@ export class PersistentQueue<T> {
             if (item.id) await this.markDone(item.id);
         } catch (error: any) {
             const attempt = (item.retryCount ?? 0) + 1;
-            loggerService.error(`[${this.queueName}] Processing failed on attempt ${attempt}/${CONSTANT.QUEUE.RETRY_COUNT}: ${error.message}`);
+            loggerService.error(`[${this.queueName}] Processing failed on attempt ${attempt}/${this.maxAttempts}: ${error.message}`);
 
             if (item.id) {
                 await this.incrementRetry(item.id, error.message);
@@ -149,9 +160,9 @@ export class PersistentQueue<T> {
             // this the only replay was initialize() at startup — so a failure that
             // outlived the handler's own retries sat untouched until the router was
             // restarted, which on an on-prem service can be days.
-            if (attempt < CONSTANT.QUEUE.RETRY_COUNT) {
-                const delayMs = attempt * CONSTANT.QUEUE.RETRY_BACKOFF_MS;
-                loggerService.warn(`[${this.queueName}] Re-queuing ${item.id} in ${delayMs}ms (attempt ${attempt + 1}/${CONSTANT.QUEUE.RETRY_COUNT})`);
+            if (attempt < this.maxAttempts) {
+                const delayMs = Math.min(attempt * CONSTANT.QUEUE.RETRY_BACKOFF_MS, this.maxBackoffMs);
+                loggerService.warn(`[${this.queueName}] Re-queuing ${item.id} in ${delayMs}ms (attempt ${attempt + 1}/${this.maxAttempts})`);
 
                 const timer = setTimeout(() => {
                     this.retryTimers.delete(timer);
@@ -167,7 +178,7 @@ export class PersistentQueue<T> {
                 return;
             }
 
-            loggerService.error(`[${this.queueName}] Item ${item.id} exhausted ${CONSTANT.QUEUE.RETRY_COUNT} attempts; it stays status=0 and will NOT be replayed (initialize() skips retry_count >= ${CONSTANT.QUEUE.RETRY_COUNT})`);
+            loggerService.error(`[${this.queueName}] Item ${item.id} exhausted ${this.maxAttempts} attempts; it stays status=0 and will NOT be replayed (initialize() skips retry_count >= ${this.maxAttempts})`);
         }
     }
 
