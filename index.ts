@@ -137,7 +137,9 @@ async function bootstrap(): Promise<void> {
     report('ok', 'Configuration', `${process.env.HOME ?? '~'}/.spark-dicom-router/config.json`);
 
     if (await checkIfRouterAlreadyRunning()) {
-        return;
+        // Exit, don't return: modules start setInterval pollers at import time, so a returned
+        // duplicate kept polling and (relaunched by the health-checker) left a window open each time.
+        process.exit(0);
     }
 
     await InitializingDB();

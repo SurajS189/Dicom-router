@@ -99,6 +99,7 @@ function startRouterBinary(): boolean {
 
     const child = spawn(binaryPath, [], {
         detached: true,
+        windowsHide: true, // a restart must not pop a console window; the router logs to its own file
         stdio: 'ignore', // change to 'inherit' if we want logs
     });
 

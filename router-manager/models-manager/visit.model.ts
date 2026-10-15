@@ -12,4 +12,7 @@ export type VisitModel = {
     // Fields already accepted by the backend visit schema (used by Labmat mapping)
     referringType?: string;
     markUrgent?: boolean;
+    // Source system's registration time → backend visit_date. Leave undefined when unknown
+    // (the backend then defaults to now). Needs the backend's visit schema to accept it.
+    visitDate?: Date;
 };

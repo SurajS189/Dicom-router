@@ -57,6 +57,12 @@ export function risStudyKey(row: RisStudyRow): string {
     return `${row.VisitId}-${row.DeptNo}`;
 }
 
+/** Pt_RegNo (`yyyyMMddHHmmss`, RIS local time) → its registration moment; undefined if malformed. */
+export function parseRegNo(regNo: string): Date | undefined {
+    const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(regNo);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : undefined;
+}
+
 export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
     const studyKey = risStudyKey(row);
     const accNo = row.AccNo;
@@ -75,6 +81,7 @@ export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
         },
         visit: {
             id: row.VisitId,
+            visitDate: parseRegNo(String(row.VisitId)), // real registration time, not the poll time
         },
         worklist: {
             patientID: row.VisitId,

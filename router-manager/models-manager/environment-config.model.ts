@@ -11,6 +11,8 @@ export type EnvironmentConfig = {
   FHIR_PORT?: number;
   ORTHANC_MANAGER_PORT?: number;
   LABMAT_PORT?: number;
+  /** Plain shared key Labmat sends in X-API-Key; hashed into LABMAT_API_KEY_HASH at load. */
+  LABMAT_API_KEY?: string;
   LABMAT_API_KEY_HASH?: string;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
