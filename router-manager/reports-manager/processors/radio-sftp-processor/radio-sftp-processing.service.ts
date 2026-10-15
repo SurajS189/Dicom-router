@@ -10,6 +10,20 @@ import { markReportGenerated } from '../../../radio/radio-report-writer';
 import { withRetry, loggerService } from '../../../utilities';
 
 /**
+ * Radio files reports in a month folder that rotates (`…/Radio/OCT2026`), so a fixed dir
+ * goes stale on the 1st and reports land where Radio no longer looks. `{MMMYYYY}` in the
+ * configured dir is replaced with the delivery month; Windows paths are case-insensitive,
+ * so `OCT2026` also matches a folder Radio created as `Oct2026`. A dir without the token
+ * is returned unchanged.
+ * ponytail: delivery month, not study month — confirm with the vendor for cross-month reports.
+ */
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];   // not toLocaleString: pkg's Node may ship without full ICU
+
+export function resolveMonthDir(dir: string, now: Date = new Date()): string {
+    return dir.replace('{MMMYYYY}', `${MONTHS[now.getMonth()]}${now.getFullYear()}`);
+}
+
+/**
  * Delivers a signed report back to the RIS device over SFTP.
  */
 export async function processRISSftpReport(payload: ReportResponseItem, _source: ConfigurationSource, destination: ConfigurationDestination[]): Promise<{ sentTo: string[] } | null> {
@@ -70,7 +84,8 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
     const fileName = `${ptRegNo}-i-${typeOfInvest}.pdf`;
 
     const sentTo: string[] = [];
-    for (const dest of risDests) {
+    for (const configured of risDests) {
+        const dest = { ...configured, REMOTE_DIR: resolveMonthDir(configured.REMOTE_DIR) };
         loggerService.info(`RIS-SFTP: uploading ${fileName} to ${dest.HOST}:${dest.PORT ?? 22} ${dest.REMOTE_DIR} (dest=${dest.DEST_ID})`);
         // ⚠️ ORDERING RULE: land the FILE first, set the RIS flag SECOND. The flag is the
         // RIS's only "report exists" signal — flagging first would advertise a report that
@@ -88,8 +103,9 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
     // a temp file + rename, so the RIS can never read a half-written report, and the flag
     // is still set only once the file exists.
     for (const dest of fileDests) {
-        const target = path.join(dest.OUTPUT_DIR, fileName);
-        loggerService.info(`RIS-FILE: writing ${fileName} to ${dest.OUTPUT_DIR} (dest=${dest.DEST_ID})`);
+        const outputDir = resolveMonthDir(dest.OUTPUT_DIR);
+        const target = path.join(outputDir, fileName);
+        loggerService.info(`RIS-FILE: writing ${fileName} to ${outputDir} (dest=${dest.DEST_ID})`);
         await withRetry(async() => {
             await atomicWrite(target, bytes);
             loggerService.info(`RIS-FILE: written OK -> ${target}; now flagging RIS (Report_Status=1)`);

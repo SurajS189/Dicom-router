@@ -112,7 +112,7 @@ export type DICOMDestination = {
 export type RadioFileDestination = {
     DEST_ID: string;
     TYPE: 'RIS_FILE';
-    OUTPUT_DIR: string;
+    OUTPUT_DIR: string;         // `{MMMYYYY}` supported, as for RIS_SFTP REMOTE_DIR
 };
 
 /**
@@ -129,7 +129,7 @@ export type RadioSftpDestination = {
     PASSWORD?: string;
     PRIVATE_KEY_PATH?: string;  // takes precedence over PASSWORD when set
     PASSPHRASE?: string;        // for an encrypted private key
-    REMOTE_DIR: string;         // e.g. C:/Shree International/Radio/Sep2026
+    REMOTE_DIR: string;         // e.g. C:/Shree International/Radio/{MMMYYYY} -> …/OCT2026 (rotates monthly)
 };
 
 /**
