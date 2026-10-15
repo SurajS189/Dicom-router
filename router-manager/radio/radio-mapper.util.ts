@@ -31,7 +31,7 @@ function deriveModality(name: string | null): string {
  * at this boundary rather than letting nulls leak into the pipeline.
  */
 function text(v: string | null | undefined): string | undefined {
-    const trimmed = (v ?? '').trim();
+    const trimmed = (v ?? '').replace(/\s+/g, ' ').trim();   // RIS has 'LUMBAR SPINE ', 'Obsteric  3D_4D'
     return trimmed === '' ? undefined : trimmed;
 }
 
@@ -68,6 +68,8 @@ export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
     const accNo = row.AccNo;
     const hasRealAcc = accNo != null && String(accNo).trim() !== '' && Number(accNo) !== 0;
     const age = cleanAge(row.Age);
+    const scan = text(row.ProcedureName);
+    const view = text(row.ViewName);
     return {
         patient: {
             id: row.VisitId,
@@ -88,10 +90,10 @@ export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
             patientName: text(row.PatientName),
             patientSex: text(row.Sex),
             patientAge: age,
-            studyDescription: text(row.ProcedureName),
+            studyDescription: [scan, view].filter(Boolean).join(' - ') || undefined,   // 'CT Scan - LUMBAR SPINE'
             studyNumber: row.StudyId != null ? String(row.StudyId) : undefined,   // backend Joi.string(); SQL gives a number
             modality: deriveModality(row.ProcedureName),
-            anatomy: text(row.ProcedureName),
+            anatomy: view ?? scan,
             studyDate: row.StudyDate ? new Date(row.StudyDate) : null,
             ascensionNumber: hasRealAcc ? String(accNo) : studyKey,
             studyUUID: studyUidFromKey(studyKey),

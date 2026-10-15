@@ -13,6 +13,7 @@ export interface RisStudyRow {
     StudyId: number | null;     // Invest_No — NOT unique within a visit
     DeptNo: number | null;      // Type_of_Invest — with VisitId, the unique study key
     ProcedureName: string | null;
+    ViewName: string | null;    // Invest_View.InvestView_InView — the "View" next to Scan/Test in Radio
     StatStatus: boolean | null;
     StudyDate: Date | string | null;
     PatientName: string | null;
@@ -99,7 +100,8 @@ export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> 
         ptd.Acc_No          AS AccNo,
         pti.Invest_No       AS StudyId,
         pti.Type_of_Invest  AS DeptNo,
-        d.Investigation     AS ProcedureName,   -- derive modality/anatomy from this in code
+        d.Investigation     AS ProcedureName,   -- Scan/Test; modality is derived from this in code
+        iv.InvestView_InView AS ViewName,       -- View, e.g. 'LUMBAR SPINE'
         pti.Report_Status   AS StatStatus,
         ptd.Pt_Rep_Date     AS StudyDate,
 
@@ -131,6 +133,7 @@ export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> 
     FROM dbo.tblPt_Details ptd
     LEFT JOIN dbo.tblPt_Invest pti ON pti.Pt_RegNo = ptd.Pt_RegNo
     LEFT JOIN dbo.Dept        d    ON d.Dept_No    = pti.Type_of_Invest
+    LEFT JOIN dbo.Invest_View iv   ON iv.View_No   = pti.In_View   -- View_No verified unique: can't multiply rows
     OUTER APPLY (
         SELECT TOP 1 adr.FP, adr.CentreName, adr.Address
         FROM dbo.RefDr rd
