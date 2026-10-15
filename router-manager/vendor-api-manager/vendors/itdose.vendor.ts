@@ -126,6 +126,7 @@ export const itdoseVendor: VendorDefinition = {
             },
             visit: {
                 id: patientId,
+                visitDate: studyDate ?? undefined, // datetimeplo = registration time, not the poll time
             },
             worklist: {
                 patientID: patientId,

@@ -8,7 +8,7 @@
 
 import { inspect } from 'util';
 import { queryRisStudies, dropPool, POLL_INTERVAL_MS, RisStudyRow } from './radio-client';
-import { mapRisRow, risStudyKey } from './radio-mapper.util';
+import { mapRisRow, parseRegNo, risStudyKey } from './radio-mapper.util';
 import { WorklistService } from '../db-manager/services';
 import { WorklistRepository, WorklistsIntervalRepository } from '../db-manager/repository';
 import { ENVIRONMENT } from '../configuration-manager';
@@ -41,22 +41,18 @@ function hasMandatory(row: RisStudyRow): boolean {
  *
  * Pt_RegNo is monotonic, so `> watermark` alone can never return a study added to a visit
  * we have already passed. Re-querying a slack window behind the watermark catches those.
- * Returns the input unchanged if it is not a 14-digit registration number (e.g. the '0'
- * seed), so a first run still scans from the beginning.
+ * Returns the input unchanged if it is not a 14-digit registration number.
  */
 export function rewindRegNo(regNo: string, minutes: number): string {
-    if (!/^\d{14}$/.test(regNo) || minutes <= 0) return regNo;
-
-    const at = new Date(
-        Number(regNo.slice(0, 4)),
-        Number(regNo.slice(4, 6)) - 1,
-        Number(regNo.slice(6, 8)),
-        Number(regNo.slice(8, 10)),
-        Number(regNo.slice(10, 12)),
-        Number(regNo.slice(12, 14)),
-    );
+    const at = parseRegNo(regNo);
+    if (!at || minutes <= 0) return regNo;
     at.setMinutes(at.getMinutes() - minutes);
 
+    return toRegNo(at);
+}
+
+/** Format a local-time Date as a Pt_RegNo (`yyyyMMddHHmmss`). */
+export function toRegNo(at: Date): string {
     const pad = (n: number): string => String(n).padStart(2, '0');
     return `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
 }
@@ -65,17 +61,21 @@ async function loadWatermark(): Promise<string> {
     const row = await WorklistsIntervalRepository.getByIntervalName(CONSTANT.RADIO.INTERVAL_NAME);
     if (row?.last_fetched_at) return row.last_fetched_at;
 
-    // FIRST RUN ONLY. Seeding at '0' ingests the entire RIS history, which on a live
-    // install is six figures of studies pushed one backend call at a time. RADIO_START_FROM
-    // lets a site begin at a chosen Pt_RegNo instead. Once a watermark is stored this is
-    // never consulted again, so changing it later cannot rewind an existing install.
+    // FIRST RUN ONLY. Seeding at '0' would ingest the entire RIS history, which on a live
+    // install is six figures of studies pushed one backend call at a time — so a fresh
+    // router starts DEFAULT_LOOKBACK_HOURS back, and RADIO_START_FROM lets a site pick an
+    // exact Pt_RegNo instead. Once a watermark is stored this is never consulted again,
+    // so changing it later cannot rewind an existing install.
     const seed = ENVIRONMENT.RADIO_START_FROM;
     if (seed && /^\d{14}$/.test(seed)) {
         loggerService.info(`RADIO: no stored watermark, seeding from RADIO_START_FROM=${seed}`);
         return seed;
     }
     if (seed) loggerService.warn(`RADIO: ignoring RADIO_START_FROM='${seed}' — expected 14 digits (yyyyMMddHHmmss)`);
-    return '0';
+
+    const fallback = rewindRegNo(toRegNo(new Date()), CONSTANT.RADIO.DEFAULT_LOOKBACK_HOURS * 60);
+    loggerService.info(`RADIO: no stored watermark, seeding ${CONSTANT.RADIO.DEFAULT_LOOKBACK_HOURS}h back from ${fallback}`);
+    return fallback;
 }
 
 async function saveWatermark(value: string): Promise<void> {
