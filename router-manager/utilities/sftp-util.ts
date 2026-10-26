@@ -14,7 +14,8 @@ function remoteJoin(dir: string, name: string): string {
 }
 
 /**
- * Upload `bytes` to `<REMOTE_DIR>/<fileName>` atomically.
+ * Upload `bytes` to `<REMOTE_DIR>/<fileName>` atomically. Returns null, uploading
+ * nothing, when that file already exists.
  *
  * Writes to `<fileName>.tmp` first and then issues a REMOTE RENAME. Rename is atomic on
  * the target filesystem, so the RIS can never observe a half-transferred PDF — the same
@@ -23,7 +24,7 @@ function remoteJoin(dir: string, name: string): string {
  * The connection is always closed, including on failure — a leaked handle would exhaust
  * the server's session limit after a few retries.
  */
-export async function sftpUpload(dest: RadioSftpDestination, fileName: string, bytes: Buffer): Promise<string> {
+export async function sftpUpload(dest: RadioSftpDestination, fileName: string, bytes: Buffer): Promise<string | null> {
     const sftp = new SftpClient();
     const remotePath = remoteJoin(dest.REMOTE_DIR, fileName);
     const tempPath = `${remotePath}.tmp`;
@@ -50,15 +51,13 @@ export async function sftpUpload(dest: RadioSftpDestination, fileName: string, b
             await sftp.mkdir(dest.REMOTE_DIR, true);
         }
 
-        await sftp.put(bytes, tempPath);
-
-        // Windows/OpenSSH rename fails if the target already exists — drop a previous
-        // delivery first so re-sends (report revisions) overwrite cleanly.
+        // Never replace an existing report: it may be one the doctor made in Radio itself.
         if (await sftp.exists(remotePath)) {
-            loggerService.info(`SFTP: ${remotePath} exists — removing before rename (re-delivery)`);
-            await sftp.delete(remotePath);
+            loggerService.warn(`SFTP: ${remotePath} already exists — not overwriting`);
+            return null;
         }
 
+        await sftp.put(bytes, tempPath);
         await sftp.rename(tempPath, remotePath);
         return remotePath;
     } finally {

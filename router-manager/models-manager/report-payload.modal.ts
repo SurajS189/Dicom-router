@@ -39,5 +39,7 @@ export type DownloadUrlResponse = {
     pdfDownloadUrl?: string | null;
     htmlLocation?: string | null;
     htmlDownloadUrl?: string | null;
+    docxLocation?: string | null;       // null for old versions without a Word file
+    docxDownloadUrl?: string | null;
     shortPdfUrl?: string | null;
 };

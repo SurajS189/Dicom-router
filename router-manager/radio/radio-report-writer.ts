@@ -3,6 +3,26 @@ import { getPool } from './radio-client';
 import { loggerService } from '../utilities';
 
 /**
+ * The study's `In_View` (the view/test id, e.g. 1919 = "MRI Brain with Venography").
+ * Radio names a report file `<Pt_RegNo>i<In_View>.pdf`, and our external_id only carries
+ * Pt_RegNo + Type_of_Invest, so it is looked up at delivery time.
+ */
+export async function getInView(ptRegNo: string, typeOfInvest: string): Promise<string> {
+    const pool = await getPool();
+    const result = await pool
+        .request()
+        .input('ptRegNo', sql.NVarChar, ptRegNo)
+        .input('typeOfInvest', sql.Int, Number(typeOfInvest))
+        .query('SELECT TOP 1 In_View FROM dbo.tblPt_Invest WHERE Pt_RegNo = @ptRegNo AND Type_of_Invest = @typeOfInvest');
+
+    const inView = result.recordset[0]?.In_View;
+    if (inView === null || inView === undefined) {
+        throw new Error(`RIS: no In_View for Pt_RegNo=${ptRegNo} Type_of_Invest=${typeOfInvest} — cannot build Radio's report file name`);
+    }
+    return String(inView).trim();
+}
+
+/**
  * Flag a study as reported in the RIS.
  *
  * `Report_Status` is the RIS's ONLY signal that a report exists for a study, so a write

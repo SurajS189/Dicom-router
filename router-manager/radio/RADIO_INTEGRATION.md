@@ -220,12 +220,19 @@ Reports are dropped into the **existing Radio install's own reports folder** (no
 directory is created), e.g. `C:\Shree International\Radio\Aug2026`.
 
 ```
-${REMOTE_DIR}/${Pt_RegNo}-i-${Type_of_Invest}.pdf     ← as implemented: FLAT, no subfolder
+${REMOTE_DIR}/${Pt_RegNo}i${In_View}.pdf     ← e.g. …/Reports_Oct2026_PDFs/20261023105231i1919.pdf
 ```
-Filename = a per-study discriminator (`Type_of_Invest`; NOT `Invest_No`, which repeats,
-and NOT modality alone — a visit can have 2 same-modality studies → collision). The
-literal `-i-` separator matters: both ids are numeric, so `20260722164752-16.pdf`
-would be ambiguous to parse back.
+**Verified 2026-10-23 on Radio's OWN reports at the SERVER site** (5 files, each matching
+the study's `tblPt_Invest.In_View`): Radio finds a report only by this exact name. The
+earlier `<Pt_RegNo>-i-<Type_of_Invest>.pdf` landed fine and flipped the flag, but the
+Radio UI never showed it. `In_View` is the view/test id (1919 = "MRI Brain with
+Venography"), looked up at delivery by `getInView()` since external_id only carries
+`Pt_RegNo-Type_of_Invest`. That site's folder is `D:\Shree International\Radio\Reports_Oct2026_PDFs`
+→ `OUTPUT_DIR: "D:/Shree International/Radio/Reports_{MMMYYYY}_PDFs"`.
+
+**An existing file is never overwritten** — the doctor may have reported the study in Radio
+itself (seen at that site: Radio's report at 13:51, Spark's at 17:54). Known limit: a Spark
+amendment of a report the router already delivered is skipped too.
 
 ### ⚠️ THE MONTH-ROTATION TRAP
 The Radio reports folder is **month-stamped and rotates**: the site was on
@@ -293,7 +300,7 @@ the MSSQL connection, which is independent of how the file travels. It still nee
 13. `markReportGenerated(ptRegNo, typeOfInvest)` — unchanged, over the mssql pool.
 14. `sftpUpload(dest, remotePath, bytes)` — connect → `mkdir -p` remote → put to
     `<name>.tmp` → **remote rename** → close. Must close the handle in a `finally`.
-15. Path builder `${REMOTE_DIR}/${Pt_RegNo}-i-${Type_of_Invest}.pdf` (flat, see §6).
+15. Path builder `${REMOTE_DIR}/${Pt_RegNo}i${In_View}.pdf` (flat, see §6).
 16. `processRISSftpReport(payload, source, destinations)` (sibling of processHL7/FHIR/DCM):
     fetch (§6 S3 reuse) → sftpUpload (file first) → markReportGenerated (flag second) →
     return `{ sentTo: [...] }`.
@@ -305,7 +312,7 @@ the MSSQL connection, which is independent of how the file travels. It still nee
 **G. Test**
 18. Connectivity first: `sftp user@host` by hand from the router box before any code.
 19. One study: file at right remote path + `Report_Status` flips.
-20. CT+MRI: two files (`…/<Pt_RegNo>-i-16.pdf`, `…/<Pt_RegNo>-i-4.pdf`), two rows flagged.
+20. CT+MRI: two files (`…/<Pt_RegNo>i<In_View-1>.pdf`, `…/<Pt_RegNo>i<In_View-2>.pdf`), two rows flagged.
 21. Kill between upload and flag → next cycle re-flags, no dup/partial file.
 22. Drop the network mid-upload → confirm only a `.tmp` is left, never a partial `.pdf`.
 
@@ -335,9 +342,13 @@ the MSSQL connection, which is independent of how the file travels. It still nee
    two different patterns, so it is not safely derivable today. Who creates next month's
    folder, and does it exist before the 1st? And for a cross-month report (July study,
    August sign-off) does the PDF go in the STUDY-date folder or the REPORT-date folder?
-0d. **Folder layout inside the month dir:** RESOLVED by vendor — FLAT, named
-   `<Pt_RegNo>-i-<Type_of_Invest>.pdf` (note the literal `-i-`). Still open: is `.docx`
-   also expected alongside the PDF? (S3 produces `.docx`/`.rtf` too.)
+0d. **Folder layout inside the month dir:** RESOLVED (verified on Radio's own files 2026-10-23) — FLAT, named
+   `<Pt_RegNo>i<In_View>.pdf` (the earlier `-i-<Type_of_Invest>` was wrong).
+0e. **Word file:** RESOLVED (2026-10-24, Radiology.exe + live test) — "View Report" opens
+   `Reports_<Mon><YYYY>\<Pt_RegNo>i<In_View>.doc` in Word and never reads the `_PDFs` copy; when
+   the .doc is missing it fails with Word error 5174 or offers a blank template. Set `WORD_DIR`
+   on the destination: the router fetches the version's `.docx` (backend `docxDownloadUrl`) and
+   saves it under that `.doc` name. Text-from-PDF conversion was tried and Radio showed it blank.
 
 ---
 
