@@ -45,6 +45,7 @@ async function runCommand(cmd: string, args: string[], env?: Record<string, stri
         const proc = spawn(cmd, args, {
             stdio: ['ignore', 'pipe', 'pipe'],
             env,
+            windowsHide: true, // router runs detached (no console); without this each storescu/dcmencap run flashes a window
         });
 
         let stderr = '';

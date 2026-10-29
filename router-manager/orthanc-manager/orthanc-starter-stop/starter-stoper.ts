@@ -83,7 +83,7 @@ async function stopOrthanc(): Promise<void> {
 
     loggerService.warn(`[invokeCommandToKill] Executing stop command: ${command}\n`);
     await new Promise<void>((resolve) => {
-        exec(command, (error, stdout, stderr) => {
+        exec(command, { windowsHide: true }, (error, stdout, stderr) => {
             if (error) {
                 loggerService.warn(
                     `[stopOrthanc] Command failed: ${command}\n${stderr || error.message}`
