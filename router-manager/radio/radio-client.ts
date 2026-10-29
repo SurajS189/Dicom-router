@@ -158,5 +158,11 @@ export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> 
     return result.recordset as RisStudyRow[];
 }
 
-
-
+/** Radio's report date for one registration number (read-only). Null when Radio has none. */
+export async function getRisReportDate(ptRegNo: string): Promise<Date | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('regNo', sql.NVarChar(50), ptRegNo)
+        .query('SELECT TOP 1 Pt_Rep_Date AS ReportDate FROM dbo.tblPt_Details WHERE Pt_RegNo = @regNo');
+    return result.recordset[0]?.ReportDate ?? null;
+}
