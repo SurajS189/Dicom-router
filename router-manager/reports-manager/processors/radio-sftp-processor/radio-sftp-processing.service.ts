@@ -8,7 +8,7 @@ import { writtenFiles } from '../../../radio/radio-written-files';
 import path from 'path';
 import { WorklistRepository } from '../../../db-manager/repository';
 import { getRisReportDate } from '../../../radio/radio-client';
-import { uploadExternalPdf, writeExternalPdfLocal } from './radio-ext-report';
+import { reportsFolderName, uploadExternalPdf, writeExternalPdfLocal } from './radio-ext-report';
 import { getInView, markReportGenerated } from '../../../radio/radio-report-writer';
 import { withRetry, loggerService } from '../../../utilities';
 
@@ -117,7 +117,7 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
     // is delivered there too, under Radio's .doc name — Word reads docx content by its bytes.
     const docName = fileName.replace(/\.pdf$/, '.doc');
     let docBytes: Buffer | undefined;
-    if ([...risDests, ...fileDests].some((d) => d.WORD_DIR)) {
+    if (risDests.some((d) => d.WORD_DIR) || fileDests.length) {
         if (!urls.docxDownloadUrl) {
             loggerService.warn(`RIS: WORD_DIR is set but report ${payload.id} version ${chosen?.versionNumber ?? '?'} has no Word file — sending the PDF only`);
         } else {
@@ -170,12 +170,17 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
     // a temp file + rename, so the RIS can never read a half-written report, and the flag
     // is still set only once the file exists.
     for (const dest of fileDests) {
-        const outputDir = resolveMonthDir(dest.OUTPUT_DIR);
-        const target = path.join(outputDir, fileName);
-        loggerService.info(`RIS-FILE: writing ${fileName} to ${outputDir} (dest=${dest.DEST_ID})`);
+        // Only the parent folder is configured. The month folders come from Radio's report date
+        // and are created when missing.
+        const radioDate = await getRisReportDate(ptRegNo).catch(() => null);
+        const reportDate = radioDate ?? new Date();
+        const pdfDir = path.join(dest.OUTPUT_DIR, reportsFolderName(reportDate, true));
+        const docDir = path.join(dest.OUTPUT_DIR, reportsFolderName(reportDate, false));
+        const target = path.join(pdfDir, fileName);
+        loggerService.info(`RIS-FILE: writing ${fileName} to ${pdfDir} (dest=${dest.DEST_ID})`);
         await withRetry(async() => {
             const wrotePdf = await putLocal(target, bytes);
-            const docTarget = dest.WORD_DIR && docBytes ? path.join(resolveMonthDir(dest.WORD_DIR), docName) : undefined;
+            const docTarget = docBytes ? path.join(docDir, docName) : undefined;
             const wroteDoc = docTarget && docBytes ? await putLocal(docTarget, docBytes) : false;
             if (wroteDoc) loggerService.info(`RIS-FILE: written Word copy -> ${docTarget}`);
             // Still flag when both already exist — see the SFTP branch above.
@@ -186,11 +191,10 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
         }, 'ris-file-report');
 
         // External Report copy on the same PC (Radio and router together, no SFTP). Never fails the delivery above.
-        const reportDate = await getRisReportDate(ptRegNo).catch(() => null);
-        if (!reportDate) {
+        if (!radioDate) {
             loggerService.warn(`RIS-FILE: no Radio report date for ${ptRegNo} — External Report copy skipped`);
         } else {
-            await withRetry(() => writeExternalPdfLocal(outputDir, ptRegNo, inView, reportDate, bytes), 'ris-ext-report-local').then(
+            await withRetry(() => writeExternalPdfLocal(dest.OUTPUT_DIR, ptRegNo, inView, radioDate, bytes), 'ris-ext-report-local').then(
                 (target) => loggerService.info(`RIS-FILE: ✅ External Report copy -> ${target}`),
                 (err) => loggerService.warn(`RIS-FILE: External Report copy failed for ${ptRegNo}: ${(err as Error).message} — .doc/.pdf already delivered`),
             );
