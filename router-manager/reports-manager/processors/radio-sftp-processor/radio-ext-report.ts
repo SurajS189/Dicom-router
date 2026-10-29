@@ -49,3 +49,10 @@ export async function writeExternalPdfLocal(baseDir: string, regNo: string, inVi
     }
     return target;
 }
+
+const MONTHS_UPPER = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+/** Radio's Word and PDF folders under the parent folder: Reports_OCT2026 or Reports_OCT2026_PDFs. */
+export function reportsFolderName(reportDate: Date, pdf: boolean): string {
+    return `Reports_${MONTHS_UPPER[reportDate.getMonth()]}${reportDate.getFullYear()}${pdf ? '_PDFs' : ''}`;
+}

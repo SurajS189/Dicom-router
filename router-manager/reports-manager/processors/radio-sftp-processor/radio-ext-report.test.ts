@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { extReportPath, writeExternalPdfLocal } from './radio-ext-report';
+import { extReportPath, reportsFolderName, writeExternalPdfLocal } from './radio-ext-report';
 
 const P = 'C:\\Shree International\\Radio';
 
@@ -31,4 +31,9 @@ test('local copy creates the ExtReports folder, replaces an old copy, and leaves
     const target = await writeExternalPdfLocal(base, '20261028120654', 840, date, Buffer.from('new'));
     assert.equal(fs.readFileSync(target, 'utf8'), 'new');
     assert.deepEqual(fs.readdirSync(path.dirname(target)), ['Ext20261028120654i840.pdf']);
+});
+
+test('Word and PDF folders follow Radio naming: Reports_OCT2026 and Reports_OCT2026_PDFs', () => {
+    assert.equal(reportsFolderName(new Date(2026, 9, 29), false), 'Reports_OCT2026');
+    assert.equal(reportsFolderName(new Date(2026, 9, 29), true), 'Reports_OCT2026_PDFs');
 });
