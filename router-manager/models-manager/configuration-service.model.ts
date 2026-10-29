@@ -113,6 +113,7 @@ export type RadioFileDestination = {
     DEST_ID: string;
     TYPE: 'RIS_FILE';
     OUTPUT_DIR: string;         // `{MMMYYYY}` supported, as for RIS_SFTP REMOTE_DIR
+    WORD_DIR?: string;          // also save a Word (.doc) copy here, e.g. …/Reports_{MMMYYYY}
 };
 
 /**
@@ -130,6 +131,7 @@ export type RadioSftpDestination = {
     PRIVATE_KEY_PATH?: string;  // takes precedence over PASSWORD when set
     PASSPHRASE?: string;        // for an encrypted private key
     REMOTE_DIR: string;         // e.g. C:/Shree International/Radio/{MMMYYYY} -> …/OCT2026 (rotates monthly)
+    WORD_DIR?: string;          // also upload a Word (.doc) copy here, e.g. …/Reports_{MMMYYYY}
 };
 
 /**

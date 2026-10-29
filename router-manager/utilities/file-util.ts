@@ -22,3 +22,14 @@ export async function atomicWrite(dest: string, bytes: Buffer): Promise<void> {
     }
     await fs.rename(temp, dest);
 }
+
+/** atomicWrite, unless `dest` already exists. Returns false when it skipped. */
+export async function atomicWriteIfAbsent(dest: string, bytes: Buffer): Promise<boolean> {
+    try {
+        await fs.access(dest);
+        return false;
+    } catch {
+        await atomicWrite(dest, bytes);
+        return true;
+    }
+}
