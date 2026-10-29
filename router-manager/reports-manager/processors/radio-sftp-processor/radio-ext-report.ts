@@ -5,6 +5,8 @@
  *              from Radiology.exe). The month and year come from Radio's report date, not
  *              the upload time.
  */
+import fs from 'fs/promises';
+import path from 'path';
 import { RadioSftpDestination } from '../../../models-manager/configuration-service.model';
 import { sftpReplace } from '../../../utilities/sftp-util';
 
@@ -27,4 +29,23 @@ export async function uploadExternalPdf(dest: RadioSftpDestination, regNo: strin
     const base = dest.REMOTE_DIR.replace(/[\\/]+$/, '').replace(/[\\/][^\\/]+$/, '');
     await sftpReplace(dest, `${base}/${extFolderName(reportDate)}`, `Ext${regNo}i${inView}.pdf`, pdf);
     return extReportPath(regNo, inView, reportDate, base);
+}
+
+/**
+ * Same copy for a Radio PC that is also the router (a file destination, no SFTP).
+ * Creates the ExtReports folder when missing, writes `<name>.part`, then renames over any old copy.
+ */
+export async function writeExternalPdfLocal(baseDir: string, regNo: string, inView: number | string, reportDate: Date, pdf: Buffer): Promise<string> {
+    const dir = path.join(baseDir, extFolderName(reportDate));
+    const target = path.join(dir, `Ext${regNo}i${inView}.pdf`);
+    await fs.mkdir(dir, { recursive: true });
+    const part = `${target}.part`;
+    try {
+        await fs.writeFile(part, pdf);
+        await fs.rename(part, target);
+    } catch (err) {
+        await fs.rm(part, { force: true });
+        throw err;
+    }
+    return target;
 }

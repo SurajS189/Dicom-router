@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extReportPath } from './radio-ext-report';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { extReportPath, writeExternalPdfLocal } from './radio-ext-report';
 
 const P = 'C:\\Shree International\\Radio';
 
@@ -19,4 +22,13 @@ test('January report, single-digit view number', () => {
 test('the report date decides the month, not the upload date (31 Oct reported, uploaded 1 Nov)', () => {
     const reportDate = new Date(2026, 9, 31);
     assert.match(extReportPath('20261031090000', 1, reportDate), /ExtReports_Oct2026\\/);
+});
+
+test('local copy creates the ExtReports folder, replaces an old copy, and leaves no .part file', async() => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-'));
+    const date = new Date(2026, 9, 28);
+    await writeExternalPdfLocal(base, '20261028120654', 840, date, Buffer.from('old'));
+    const target = await writeExternalPdfLocal(base, '20261028120654', 840, date, Buffer.from('new'));
+    assert.equal(fs.readFileSync(target, 'utf8'), 'new');
+    assert.deepEqual(fs.readdirSync(path.dirname(target)), ['Ext20261028120654i840.pdf']);
 });
