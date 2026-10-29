@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { extReportPath, reportsFolderName, writeExternalPdfLocal } from './radio-ext-report';
+import { extReportPath, monthDirFor, reportsFolderName, writeExternalPdfLocal } from './radio-ext-report';
 
 const P = 'C:\\Shree International\\Radio';
 
@@ -36,4 +36,9 @@ test('local copy creates the ExtReports folder, replaces an old copy, and leaves
 test('Word and PDF folders follow Radio naming: Reports_OCT2026 and Reports_OCT2026_PDFs', () => {
     assert.equal(reportsFolderName(new Date(2026, 9, 29), false), 'Reports_OCT2026');
     assert.equal(reportsFolderName(new Date(2026, 9, 29), true), 'Reports_OCT2026_PDFs');
+});
+
+test('a configured {MMMYYYY} folder takes the Radio report month, not today', () => {
+    assert.equal(monthDirFor('C:/Shree International/Radio/Reports_{MMMYYYY}_PDFs', new Date(2026, 9, 31)), 'C:/Shree International/Radio/Reports_OCT2026_PDFs');
+    assert.equal(monthDirFor('C:/Shree International/Radio/Reports_{MMMYYYY}', new Date(2026, 10, 1)), 'C:/Shree International/Radio/Reports_NOV2026');
 });
