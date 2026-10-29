@@ -7,7 +7,7 @@ import { atomicWriteIfAbsent } from '../../../utilities/file-util';
 import path from 'path';
 import { WorklistRepository } from '../../../db-manager/repository';
 import { getRisReportDate } from '../../../radio/radio-client';
-import { uploadExternalPdf } from './radio-ext-report';
+import { uploadExternalPdf, writeExternalPdfLocal } from './radio-ext-report';
 import { getInView, markReportGenerated } from '../../../radio/radio-report-writer';
 import { withRetry, loggerService } from '../../../utilities';
 
@@ -159,6 +159,17 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
             await markReportGenerated(ptRegNo, typeOfInvest);
             loggerService.info(`RIS-FILE: ✅ DELIVERED ${fileName} (write + RIS flag done)`);
         }, 'ris-file-report');
+
+        // External Report copy on the same PC (Radio and router together, no SFTP). Never fails the delivery above.
+        const reportDate = await getRisReportDate(ptRegNo).catch(() => null);
+        if (!reportDate) {
+            loggerService.warn(`RIS-FILE: no Radio report date for ${ptRegNo} — External Report copy skipped`);
+        } else {
+            await withRetry(() => writeExternalPdfLocal(outputDir, ptRegNo, inView, reportDate, bytes), 'ris-ext-report-local').then(
+                (target) => loggerService.info(`RIS-FILE: ✅ External Report copy -> ${target}`),
+                (err) => loggerService.warn(`RIS-FILE: External Report copy failed for ${ptRegNo}: ${(err as Error).message} — .doc/.pdf already delivered`),
+            );
+        }
         sentTo.push(dest.DEST_ID);
     }
 
