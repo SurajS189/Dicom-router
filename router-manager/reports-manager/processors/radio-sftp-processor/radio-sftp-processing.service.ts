@@ -8,7 +8,7 @@ import { writtenFiles } from '../../../radio/radio-written-files';
 import path from 'path';
 import { WorklistRepository } from '../../../db-manager/repository';
 import { getRisReportDate } from '../../../radio/radio-client';
-import { reportsFolderName, uploadExternalPdf, writeExternalPdfLocal } from './radio-ext-report';
+import { monthDirFor, reportsFolderName, uploadExternalPdf, writeExternalPdfLocal } from './radio-ext-report';
 import { getInView, markReportGenerated } from '../../../radio/radio-report-writer';
 import { withRetry, loggerService } from '../../../utilities';
 
@@ -69,6 +69,11 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
     const dash = externalID.indexOf('-');
     const ptRegNo = externalID.slice(0, dash);
     const typeOfInvest = externalID.slice(dash + 1);
+
+    // Radio's own report date picks every month folder. Without it no folder can be chosen, so the
+    // delivery fails here and is retried on a later poll, instead of guessing from today's date.
+    const radioDate = await getRisReportDate(ptRegNo).catch(() => null);
+    if (!radioDate) throw new Error(`no Radio report date for ${ptRegNo}; delivery retries on a later poll`);
     // Newest version first — but a version is NOT guaranteed to have a PDF, and the
     // payload does not carry pdf_location, so we can only find out by asking. Verified
     // in prod data: report 21676c06 has versions 2-5 with no PDF and version 1 with one.
@@ -135,14 +140,14 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
     // which files the router wrote if amendments must reach Radio.
     const sentTo: string[] = [];
     for (const configured of risDests) {
-        const dest = { ...configured, REMOTE_DIR: resolveMonthDir(configured.REMOTE_DIR) };
+        const dest = { ...configured, REMOTE_DIR: monthDirFor(configured.REMOTE_DIR, radioDate) };
         loggerService.info(`RIS-SFTP: uploading ${fileName} to ${dest.HOST}:${dest.PORT ?? 22} ${dest.REMOTE_DIR} (dest=${dest.DEST_ID})`);
         // ⚠️ ORDERING RULE: land the FILE first, set the RIS flag SECOND. The flag is the
         // RIS's only "report exists" signal — flagging first would advertise a report that
         // hasn't arrived. The reverse order is safe: a file not yet flagged self-heals.
         await withRetry(async() => {
             const remotePath = await putSftp(dest, dest.REMOTE_DIR, fileName, bytes); // 1. upload (tmp -> remote rename)
-            const docPath = configured.WORD_DIR && docBytes ? await putSftp(dest, resolveMonthDir(configured.WORD_DIR), docName, docBytes) : null;
+            const docPath = configured.WORD_DIR && docBytes ? await putSftp(dest, monthDirFor(configured.WORD_DIR, radioDate), docName, docBytes) : null;
             if (docPath) loggerService.info(`RIS-SFTP: uploaded Word copy -> ${docPath}`);
             // Still flag when both already exist: a retry after a failed flag lands here, and
             // the flag is idempotent (a report the doctor made in Radio is already flagged).
@@ -154,7 +159,7 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
 
         // Same PDF bytes for Radio's "Attach External Report" viewer. A failure here is logged
         // and never undoes the .doc/.pdf delivery above.
-        const reportDate = await getRisReportDate(ptRegNo).catch(() => null);
+        const reportDate = radioDate;
         if (!reportDate) {
             loggerService.warn(`RIS-SFTP: no Radio report date for ${ptRegNo} — External Report copy skipped`);
         } else {
@@ -172,8 +177,7 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
     for (const dest of fileDests) {
         // Only the parent folder is configured. The month folders come from Radio's report date
         // and are created when missing.
-        const radioDate = await getRisReportDate(ptRegNo).catch(() => null);
-        const reportDate = radioDate ?? new Date();
+        const reportDate = radioDate;
         const pdfDir = path.join(dest.OUTPUT_DIR, reportsFolderName(reportDate, true));
         const docDir = path.join(dest.OUTPUT_DIR, reportsFolderName(reportDate, false));
         const target = path.join(pdfDir, fileName);

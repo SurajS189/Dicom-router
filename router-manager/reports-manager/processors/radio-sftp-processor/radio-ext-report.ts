@@ -56,3 +56,8 @@ const MONTHS_UPPER = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'S
 export function reportsFolderName(reportDate: Date, pdf: boolean): string {
     return `Reports_${MONTHS_UPPER[reportDate.getMonth()]}${reportDate.getFullYear()}${pdf ? '_PDFs' : ''}`;
 }
+
+/** Fills the {MMMYYYY} part of a configured folder from Radio's report date, e.g. Reports_OCT2026_PDFs. */
+export function monthDirFor(dir: string, reportDate: Date): string {
+    return dir.replace('{MMMYYYY}', `${MONTHS_UPPER[reportDate.getMonth()]}${reportDate.getFullYear()}`);
+}
