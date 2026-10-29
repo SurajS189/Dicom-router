@@ -2,8 +2,9 @@ import { ReportResponseItem } from '../../../models-manager/report-payload.modal
 import { ConfigurationDestination, ConfigurationSource, RadioFileDestination, RadioSftpDestination } from '../../../models-manager/configuration-service.model';
 import { ReportClient } from '../../../api-manager';
 import { attachmentsAsBinary } from '../../../utilities/report-util';
-import { sftpUpload } from '../../../utilities/sftp-util';
-import { atomicWriteIfAbsent } from '../../../utilities/file-util';
+import { sftpReplace, sftpUpload } from '../../../utilities/sftp-util';
+import { atomicWrite, atomicWriteIfAbsent } from '../../../utilities/file-util';
+import { writtenFiles } from '../../../radio/radio-written-files';
 import path from 'path';
 import { WorklistRepository } from '../../../db-manager/repository';
 import { getRisReportDate } from '../../../radio/radio-client';
@@ -28,6 +29,30 @@ export function resolveMonthDir(dir: string, now: Date = new Date()): string {
 /**
  * Delivers a signed report back to the RIS device over SFTP.
  */
+/**
+ * Writes a Word or PDF to a Radio SFTP folder. A file the router wrote before is replaced by a
+ * newer version; any other file already there was not written by the router and is kept.
+ */
+async function putSftp(dest: RadioSftpDestination, dir: string, name: string, bytes: Buffer): Promise<string | null> {
+    const key = `sftp://${dest.HOST}/${dir.replace(/\\/g, '/')}/${name}`;
+    const owned = await writtenFiles.wasWrittenByRouter(key);
+    const remote = owned ? await sftpReplace(dest, dir, name, bytes) : await sftpUpload({ ...dest, REMOTE_DIR: dir }, name, bytes);
+    if (remote) await writtenFiles.recordWrittenFile(key);
+    return remote;
+}
+
+/** Same rule for a Radio folder on this PC. */
+async function putLocal(target: string, bytes: Buffer): Promise<boolean> {
+    if (await writtenFiles.wasWrittenByRouter(target)) {
+        await atomicWrite(target, bytes);
+        await writtenFiles.recordWrittenFile(target);
+        return true;
+    }
+    const wrote = await atomicWriteIfAbsent(target, bytes);
+    if (wrote) await writtenFiles.recordWrittenFile(target);
+    return wrote;
+}
+
 export async function processRISSftpReport(payload: ReportResponseItem, _source: ConfigurationSource, destination: ConfigurationDestination[]): Promise<{ sentTo: string[] } | null> {
     const risDests = destination?.filter((d): d is RadioSftpDestination => d.TYPE === 'RIS_SFTP') ?? [];
     const fileDests = destination?.filter((d): d is RadioFileDestination => d.TYPE === 'RIS_FILE') ?? [];
@@ -116,8 +141,8 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
         // RIS's only "report exists" signal — flagging first would advertise a report that
         // hasn't arrived. The reverse order is safe: a file not yet flagged self-heals.
         await withRetry(async() => {
-            const remotePath = await sftpUpload(dest, fileName, bytes); // 1. upload (tmp -> remote rename)
-            const docPath = configured.WORD_DIR && docBytes ? await sftpUpload({ ...dest, REMOTE_DIR: resolveMonthDir(configured.WORD_DIR) }, docName, docBytes) : null;
+            const remotePath = await putSftp(dest, dest.REMOTE_DIR, fileName, bytes); // 1. upload (tmp -> remote rename)
+            const docPath = configured.WORD_DIR && docBytes ? await putSftp(dest, resolveMonthDir(configured.WORD_DIR), docName, docBytes) : null;
             if (docPath) loggerService.info(`RIS-SFTP: uploaded Word copy -> ${docPath}`);
             // Still flag when both already exist: a retry after a failed flag lands here, and
             // the flag is idempotent (a report the doctor made in Radio is already flagged).
@@ -149,9 +174,9 @@ export async function processRISSftpReport(payload: ReportResponseItem, _source:
         const target = path.join(outputDir, fileName);
         loggerService.info(`RIS-FILE: writing ${fileName} to ${outputDir} (dest=${dest.DEST_ID})`);
         await withRetry(async() => {
-            const wrotePdf = await atomicWriteIfAbsent(target, bytes);
+            const wrotePdf = await putLocal(target, bytes);
             const docTarget = dest.WORD_DIR && docBytes ? path.join(resolveMonthDir(dest.WORD_DIR), docName) : undefined;
-            const wroteDoc = docTarget && docBytes ? await atomicWriteIfAbsent(docTarget, docBytes) : false;
+            const wroteDoc = docTarget && docBytes ? await putLocal(docTarget, docBytes) : false;
             if (wroteDoc) loggerService.info(`RIS-FILE: written Word copy -> ${docTarget}`);
             // Still flag when both already exist — see the SFTP branch above.
             if (!wrotePdf && !wroteDoc) loggerService.warn(`RIS-FILE: ⏭ ${target} already exists — not overwritten; flagging RIS only`);
