@@ -13,7 +13,6 @@
  */
 
 import axios, { AxiosInstance } from 'axios';
-import crypto from 'crypto';
 import { VendorApiSource } from '../models-manager/configuration-service.model';
 import { VendorApiConnection, VendorApiEnvelope, VendorApiRow, VendorApiToken } from '../models-manager/vendor-api.model';
 import { CONSTANT, loggerService, withRetry } from '../utilities';
@@ -38,24 +37,9 @@ function clientFor(conn: VendorApiConnection): AxiosInstance {
     return created;
 }
 
-/**
- * Build the request body for one call. Form vendors (ITDose) get multipart/form-data.
- * JSON vendors (Labmat) get a stringified body plus, when SIGNING_SECRET is configured,
- * an `X-Spark-Signature` header — HMAC-SHA256 of the exact raw string being sent, per
- * docs/labmat-integration-api.md §4. Signing the object AFTER stringifying (not before)
- * matters: the receiver verifies against the raw bytes on the wire, not a re-serialization.
- */
-function buildRequestBody(conn: VendorApiConnection, fields: Record<string, unknown>): { body: FormData | string; headers: Record<string, string> } {
-    if (conn.BODY_FORMAT === 'json') {
-        const body = JSON.stringify(fields);
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (conn.SIGNING_SECRET) {
-            headers['X-Spark-Signature'] = crypto.createHmac('sha256', conn.SIGNING_SECRET).update(body).digest('hex');
-        }
-        return { body, headers };
-    }
-
-    return { body: toFormData(fields as Record<string, string | undefined>), headers: {} };
+/** Build the multipart/form-data body for one call (form vendors such as ITDose). */
+function buildRequestBody(fields: Record<string, unknown>): FormData {
+    return toFormData(fields as Record<string, string | undefined>);
 }
 
 /** Build a multipart body. Form-data vendors use string/undefined fields. */
@@ -176,10 +160,10 @@ async function postForm<T = unknown>(conn: VendorApiConnection, source: VendorAp
     }
 
     const call = async(token?: string) => {
-        const { body, headers } = buildRequestBody(conn, fields);
+        const headers: Record<string, string> = {};
         if (requiresAuth && token) headers.Authorization = `Bearer ${token}`;
 
-        return clientFor(conn).post<VendorApiEnvelope<T> | T>(path, body, { headers });
+        return clientFor(conn).post<VendorApiEnvelope<T> | T>(path, buildRequestBody(fields), { headers });
     };
 
     let response = requiresAuth ? await withRetry(async() => call(await getToken(source as VendorApiSource)), context) : await withRetry(async() => call(), context);
@@ -245,6 +229,28 @@ export async function fetchWorkList(source: VendorApiSource, modalityFilter: str
 }
 
 /**
+ * PUT raw report bytes (BODY_FORMAT 'binary'), e.g. the Labmat Receive Report API.
+ *
+ * `query` carries the identifiers as URL parameters. The configured TOKEN, when set, is
+ * added to the same query string. Any non-2xx answer throws with the status and the
+ * vendor's message. The token is never part of the error text.
+ */
+export async function uploadBinaryReport(conn: VendorApiConnection, uploadPath: string, query: Record<string, string | undefined>, body: Buffer): Promise<void> {
+    const params: Record<string, string> = {};
+    if (conn.TOKEN) params.token = conn.TOKEN;
+    for (const [key, value] of Object.entries(query)) {
+        if (value) params[key] = value;
+    }
+
+    const response = await clientFor(conn).put(uploadPath, body, { params, headers: { 'Content-Type': 'application/octet-stream' } });
+
+    if (response.status < 200 || response.status >= 300) {
+        const reason = (response.data as { message?: unknown } | undefined)?.message;
+        throw new Error(`[${conn.VENDOR}] report-upload failed with HTTP ${response.status}${typeof reason === 'string' ? `: ${reason}` : ''}`);
+    }
+}
+
+/**
  * POST an already-built body to the vendor's report endpoint.
  *
  * JSON vendors (e.g. Labmat) use HTTP 2xx as the success rule and do not require
@@ -255,13 +261,7 @@ export async function fetchWorkList(source: VendorApiSource, modalityFilter: str
 export async function uploadReport(conn: VendorApiConnection, source: VendorApiSource | undefined, uploadPath: string, fields: Record<string, unknown>): Promise<void> {
     const envelope = await postForm(conn, source, uploadPath, fields, `${conn.VENDOR}-report-upload`);
 
-    // Labmat's JSON contract is successful when the server returns HTTP 2xx.
-    // postForm() has already asserted the 2xx status, so the response body is ignored.
-    if (conn.BODY_FORMAT === 'json') {
-        return;
-    }
-
-    // Existing envelope vendors require HTTP 2xx + status:true.
+    // Envelope vendors require HTTP 2xx + status:true.
     if (envelope?.status !== true) {
         throw new Error(`[${conn.VENDOR}] report upload rejected: status=${envelope?.status}, message=${envelope?.message ?? ''}`);
     }

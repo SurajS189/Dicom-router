@@ -44,19 +44,21 @@ export type VendorReportUpload = {
     visitId?: string;
     studyUUID?: string;
     generatedAt?: string;
+    /** Study description from the local worklist row (Labmat: saved as CommentName). */
+    studyDescription?: string;
 };
 
 export type VendorApiConnection = {
     VENDOR: string;
     BASE_URL: string;
     AUTH?: 'bearer' | 'none';
-    BODY_FORMAT?: 'form' | 'json';
+    BODY_FORMAT?: 'form' | 'binary';
+    /** API token, sent as the `token` query parameter. Used by 'binary' vendors (Labmat). */
+    TOKEN?: string;
     LOGIN_PATH?: string;
     USERNAME?: string;
     PASSWORD?: string;
     CLIENT?: string;
     STATIC_TOKEN?: string;
     WORKLIST_PATH?: string;
-    /** HMAC-SHA256 secret for X-Spark-Signature on JSON-body vendors. */
-    SIGNING_SECRET?: string;
 };

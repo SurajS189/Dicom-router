@@ -47,9 +47,8 @@ export type VendorDefinition = {
     mapRow: (row: VendorApiRow, ctx: VendorMapContext) => ServiceRequestModel | null;
 
     /**
-     * Build the request body for this vendor's report-upload endpoint.
-     * Was `Record<string, string | undefined>` — Labmat's body nests `report: { … }`, which a
-     * flat string map cannot express. ITDose's flat return still type-checks.
+     * Build the report-upload fields for this vendor. Form/JSON vendors send them as the body;
+     * a 'binary' vendor (Labmat) sends them as query parameters and the report as the raw body.
      */
     buildReportUpload: (input: VendorReportUpload) => Record<string, unknown>;
 };

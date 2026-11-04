@@ -1,0 +1,126 @@
+{
+  "info": {
+    "name": "Spark Router - Labmat order-in (local sandbox)",
+    "description": "Labmat -> Spark Router order intake (POST /v1/labmat/orders). Points at the sandbox router on port 3600. Each run uses a fresh studyInstanceUID; patient and accession values are fixed, so re-running with the same values reuses the same patient.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3600" },
+    { "key": "apiKey", "value": "test-key-123" }
+  ],
+  "item": [
+    {
+      "name": "1. Create order (valid)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('studyUid', '1.2.826.0.1.3680043.8.498.' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('accepted (2xx)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 202]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-API-Key", "value": "{{apiKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient\": {\n    \"patientId\": \"LM-PAT-1001\",\n    \"patientName\": \"Labmat Test Patient\",\n    \"patientPhoneNumber\": \"9876543210\",\n    \"patientSex\": \"M\"\n  },\n  \"visit\": {\n    \"visitId\": \"LM-VISIT-1001\"\n  },\n  \"studies\": [\n    {\n      \"studyDescription\": \"CT Chest\",\n      \"procedureModality\": \"CT\",\n      \"accessionNumber\": \"1001_ST001_101\",\n      \"studyInstanceUID\": \"{{studyUid}}\"\n    }\n  ]\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/v1/labmat/orders", "host": ["{{baseUrl}}"], "path": ["v1", "labmat", "orders"] }
+      }
+    },
+    {
+      "name": "2. Create order - two studies, one visit",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('studyUid', '1.2.826.0.1.3680043.8.498.' + Date.now());",
+              "pm.variables.set('studyUid2', '1.2.826.0.1.3680043.8.498.' + (Date.now() + 1));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('accepted (2xx)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 202]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-API-Key", "value": "{{apiKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient\": {\n    \"patientId\": \"LM-PAT-1002\",\n    \"patientName\": \"Labmat Two Studies\",\n    \"patientPhoneNumber\": \"9123456780\",\n    \"patientSex\": \"F\"\n  },\n  \"visit\": {\n    \"visitId\": \"LM-VISIT-1002\"\n  },\n  \"studies\": [\n    {\n      \"studyDescription\": \"MR Brain\",\n      \"procedureModality\": \"MR\",\n      \"accessionNumber\": \"1002_ST001_101\",\n      \"studyInstanceUID\": \"{{studyUid}}\"\n    },\n    {\n      \"studyDescription\": \"XR Chest\",\n      \"procedureModality\": \"XR\",\n      \"accessionNumber\": \"1002_ST002_102\",\n      \"studyInstanceUID\": \"{{studyUid2}}\"\n    }\n  ]\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/v1/labmat/orders", "host": ["{{baseUrl}}"], "path": ["v1", "labmat", "orders"] }
+      }
+    },
+    {
+      "name": "3. Missing API key (expect 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('rejected with 401', () => pm.response.to.have.status(401));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": { "raw": "{{baseUrl}}/v1/labmat/orders", "host": ["{{baseUrl}}"], "path": ["v1", "labmat", "orders"] }
+      }
+    },
+    {
+      "name": "4. Invalid body - no studies (expect 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('rejected with 400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-API-Key", "value": "{{apiKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient\": { \"patientId\": \"LM-PAT-1003\", \"patientName\": \"No Studies\", \"patientPhoneNumber\": \"9000000000\" },\n  \"visit\": { \"visitId\": \"LM-VISIT-1003\" },\n  \"studies\": []\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/v1/labmat/orders", "host": ["{{baseUrl}}"], "path": ["v1", "labmat", "orders"] }
+      }
+    }
+  ]
+}
