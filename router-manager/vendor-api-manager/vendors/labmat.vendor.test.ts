@@ -7,9 +7,10 @@ import { labmatVendor } from './labmat.vendor';
 const base = { externalId: '12345_ST001_101', pdf: Buffer.alloc(0), pdfBase64: '', patientId: 'p1', visitId: 'v1' };
 
 test('Labmat report query carries the accession number and study description', () => {
-    assert.deepEqual(labmatVendor.buildReportUpload({ ...base, studyDescription: 'CT Scan' }), {
+    assert.deepEqual(labmatVendor.buildReportUpload({ ...base, studyDescription: 'CT Scan', pdfDownloadUrl: 'https://s3.example/report.pdf?sig=x' }), {
         accessionNumber: '12345_ST001_101',
         studyDescription: 'CT Scan',
+        pdfDownloadUrl: 'https://s3.example/report.pdf?sig=x',
     });
 });
 
