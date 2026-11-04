@@ -24,6 +24,7 @@ export const labmatVendor: VendorDefinition = {
         return {
             accessionNumber: input.externalId,
             studyDescription: input.studyDescription,
+            pdfDownloadUrl: input.pdfDownloadUrl, // short-lived presigned S3 link to the PDF
         };
     },
 };
