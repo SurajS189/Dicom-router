@@ -1,3 +1,4 @@
+import '../../../api-manager'; // load before the utilities module: they import each other
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
