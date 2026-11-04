@@ -13,7 +13,7 @@ import { ReportClient, WorklistClient } from '../../../api-manager';
 import { attachmentsAsBinary } from '../../../utilities/report-util';
 import { VisitRepository, WorklistRepository } from '../../../db-manager/repository';
 import { getVendorApiSources } from '../../../vendor-api-manager/services/vendor-order.service';
-import { uploadReport } from '../../../vendor-api-manager/vendor-api-client';
+import { uploadBinaryReport, uploadReport } from '../../../vendor-api-manager/vendor-api-client';
 import { getVendor } from '../../../vendor-api-manager/vendors';
 import { CONSTANT, loggerService, withRetry } from '../../../utilities';
 import { recordDeliveryAttempt } from '../../queues/report-delivery.queue';
@@ -86,6 +86,22 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
     const pdfBase64 = bytes.toString('base64');
     loggerService.info(`VENDOR-API [R3/5] PDF      version=${chosen?.versionNumber ?? '?'} bytes=${bytes.length} base64=${pdfBase64.length} head=${pdfBase64.slice(0, 8)}`);
 
+    // 'binary' vendors (Labmat) receive the version's Word file, not the PDF. It is fetched once
+    // here; a missing or failed file fails only those destinations (recorded FAILED below).
+    let docxBytes: Buffer | undefined;
+    if (vendorDests.some((d) => d.BODY_FORMAT === 'binary')) {
+        if (!urls.docxDownloadUrl) {
+            loggerService.warn(`VENDOR-API: version ${chosen?.versionNumber ?? '?'} of ${payload.id} has no Word file — binary destinations will be marked FAILED`);
+        } else {
+            const docx = await attachmentsAsBinary(urls.docxLocation ?? 'report.docx', urls.docxDownloadUrl).catch((error) => {
+                loggerService.warn(`VENDOR-API: Word file download failed for ${payload.id}: ${(error as Error).message}`);
+                return undefined;
+            });
+            if (docx?.binary?.length) docxBytes = Buffer.from(docx.binary);
+        }
+        if (docxBytes) loggerService.info(`VENDOR-API [R3/5] DOCX     version=${chosen?.versionNumber ?? '?'} bytes=${docxBytes.length}`);
+    }
+
     const sources = getVendorApiSources();
 
     // What has already been delivered for this worklist? Fetched ONCE, then consulted
@@ -113,7 +129,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
                 BASE_URL: dest.BASE_URL,
                 AUTH: dest.AUTH,
                 BODY_FORMAT: dest.BODY_FORMAT,
-                SIGNING_SECRET: dest.SIGNING_SECRET,
+                TOKEN: dest.TOKEN,
             }
             // Existing polled vendors (ITDose) historically use bearer + multipart.
             // Keep those defaults explicit so their behaviour does not change.
@@ -156,6 +172,7 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
             visitId,
             studyUUID: payload.studyUUID ?? undefined,
             generatedAt: chosen?.updatedAt ?? undefined,
+            studyDescription: local?.study_description ?? undefined,
         });
 
         // `conn` — not the polled source — because a push-only destination (Labmat)
@@ -181,11 +198,15 @@ export async function processVendorApiReport(payload: ReportResponseItem, _sourc
             destinationId: dest.DEST_ID,
             destinationType: 'VENDOR_API',
             destinationTarget: target,
-            payloadBytes: bytes.length,
+            payloadBytes: (conn.BODY_FORMAT === 'binary' ? docxBytes : bytes)?.length ?? 0,
         };
 
         try {
-            await withRetry(async() => uploadReport(conn, vendorSource, dest.UPLOAD_PATH, fields), 'vendor-api-report-upload');
+            // 'binary' vendors (Labmat) take the Word file as the raw request body and the
+            // builder's fields as query parameters; every other vendor keeps its own shape.
+            const outbound = conn.BODY_FORMAT === 'binary' ? docxBytes : bytes;
+            if (!outbound) throw new Error('no Word (DOCX) file for this report version');
+            await withRetry(async() => (conn.BODY_FORMAT === 'binary' ? uploadBinaryReport(conn, dest.UPLOAD_PATH, fields as Record<string, string | undefined>, outbound) : uploadReport(conn, vendorSource, dest.UPLOAD_PATH, fields)), 'vendor-api-report-upload');
         } catch (error) {
             // Record the failure, then move on to the next destination — deliberately NOT
             // re-thrown.

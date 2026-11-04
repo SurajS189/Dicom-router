@@ -149,10 +149,10 @@ export type VendorApiDestination = {
     BASE_URL?: string;
     /** 'bearer' (default, token from the matching source) or 'none'. */
     AUTH?: 'bearer' | 'none';
-    /** 'form' (default, multipart) or 'json'. */
-    BODY_FORMAT?: 'form' | 'json';
-    /** HMAC-SHA256 secret for X-Spark-Signature (Labmat §4). Omit to send no signature. */
-    SIGNING_SECRET?: string;
+    /** 'form' (default, multipart) or 'binary' (raw bytes via PUT, query-string fields). */
+    BODY_FORMAT?: 'form' | 'binary';
+    /** API token sent as the `token` query parameter. Used with BODY_FORMAT 'binary' (Labmat). */
+    TOKEN?: string;
 };
 
 export type ConfigurationDestination = HL7Destination | FHIRDestination | DICOMDestination | VendorApiDestination | RadioSftpDestination | RadioFileDestination;

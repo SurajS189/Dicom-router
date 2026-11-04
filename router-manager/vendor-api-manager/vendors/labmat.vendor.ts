@@ -1,13 +1,13 @@
 /**
  * @file  labmat.vendor.ts
- * @description Labmat report callback (Endpoint B).
+ * @description Labmat report delivery (Endpoint B) — Receive Report API.
  *
  * Report-out only. Labmat PUSHES orders to labmat-manager's HTTP endpoint, so there is
  * no studyKey/mapRow here — those exist for POLLED vendors.
  *
- * Body shape is fixed by the published contract in docs/labmat-integration-api.md §4.
- * Labmat correlates on accessionNumber, NOT studyInstanceUID: the Spark PACS assigns its
- * own UID to stored images, so the UID we send back is informational only (OG-5).
+ * Contract: PUT /ReceiveReport with the raw DOCX bytes as the body. The identifiers travel
+ * as query parameters (the token is added by the client from the destination's TOKEN).
+ * Labmat correlates on accessionNumber, NOT studyInstanceUID.
  */
 import { VendorDefinition } from './vendor.type';
 import { VendorReportUpload } from '../../models-manager/vendor-api.model';
@@ -19,18 +19,11 @@ export const labmatVendor: VendorDefinition = {
     studyKey: () => undefined,
     mapRow: () => null,
 
-    buildReportUpload(input: VendorReportUpload): Record<string, unknown> {
+    /** Query parameters for the binary upload. The report bytes are the request body. */
+    buildReportUpload(input: VendorReportUpload): Record<string, string | undefined> {
         return {
-            patientId: input.patientId,
-            visitId: input.visitId,
-            accessionNumber: input.externalId, // matches the original study
-            studyInstanceUID: input.studyUUID,
-            status: 'completed',
-            report: {
-                format: 'pdf',
-                downloadUrl: input.pdfDownloadUrl, // short-lived presigned S3 link
-                generatedAt: input.generatedAt,
-            },
+            accessionNumber: input.externalId,
+            studyDescription: input.studyDescription,
         };
     },
 };
