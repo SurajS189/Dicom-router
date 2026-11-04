@@ -1,3 +1,4 @@
+import '../api-manager'; // load before the db module: utilities and api-manager import each other
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'path';
