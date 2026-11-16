@@ -27,6 +27,8 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
     const visit = {
         id: worklist?.patientID ? String(worklist?.patientID) : undefined,
         visitStatus: CONSTANT.DEFAULT_VISIT_STATUS,
+        // The modality's study date is the visit date; without it the backend stamps the upload time.
+        visitDate: worklist?.studyDate ? parseDate(String(worklist?.studyDate), 'utc') ?? undefined : undefined,
     };
 
     worklist.patientID = worklist?.patientID ? String(worklist?.patientID) : undefined;
