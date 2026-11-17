@@ -1,0 +1,38 @@
+# Building SparkRouterSetup.exe (on macOS)
+
+The installer is built with NSIS, so it can be built on this Mac.
+
+## One-time setup
+1. Install NSIS: `brew install nsis`
+2. Put `vc_redist.x64.exe` in `service/windows/installer/redist/` (download from https://aka.ms/vs/17/release/vc_redist.x64.exe). This folder is git-ignored.
+
+## Inputs (already in place after a Windows build)
+| Path | What it is |
+|---|---|
+| `build/windows-site/ixc-router-win-x64.exe` | the router (`pkg . --targets node24-win-x64`) |
+| `build/windows-site/ixc-router-health-checker-win-x64.exe` | the health checker (`npm run health-checker:bundle` + `pkg` for `node24-win-x64`) |
+| `build/windows-site/WinSW-x64.exe` | the service wrapper |
+| `service/windows/*.xml`, `*.ps1` | service definitions and install scripts |
+
+## Build
+```sh
+cd service/windows/installer
+makensis SparkRouterSetup.nsi
+```
+Output: `build/installer/SparkRouterSetup.exe`.
+
+## Test on a clean Windows PC
+1. Double-click `SparkRouterSetup.exe`. Click **Yes** on the Windows prompt.
+2. Click **Browse...** and pick the site's `config.json`. Click Next.
+3. Wait for "Spark Router is installed and running".
+4. `sc.exe query IXCRouter` and `sc.exe query IXCRouterHealth` both show `RUNNING`.
+5. `Invoke-WebRequest http://localhost:3500/health -UseBasicParsing` returns `200`.
+6. Crash test: `taskkill /F /IM ixc-router-win-x64.exe`. The router is back within about 10 seconds.
+7. Reboot without logging in. Repeat step 4.
+8. Uninstall from Windows Settings → Apps. The config folder stays.
+
+## Known limits
+- The Homebrew NSIS build only includes 32-bit stubs, so the installer is 32-bit. It reaches the 64-bit places it needs through `Sysnative` (config folder) and the 64-bit registry view (VC runtime check). Verify both on the test PC.
+- Windows shows "protected your PC" for the unsigned file. The user clicks **More info → Run anyway**.
+- The admin prompt can't be skipped. Windows requires it to install a service.
+- The config is copied to `C:\Windows\System32\config\systemprofile\.spark-dicom-router\`, the folder the LocalSystem service reads.

@@ -1,0 +1,15 @@
+<service>
+  <id>IXCRouter</id>
+  <name>IXC DICOM Router</name>
+  <description>Spark DICOM router. Starts at boot with no login and restarts on failure.</description>
+  <executable>%BASE%\ixc-router-win-x64.exe</executable>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+</service>

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Runs as root after the package is copied. Picks the site config as the logged-in user,
+# validates it, then starts the router and health checker for that user.
+set -e
+
+USER_NAME=$(stat -f%Su /dev/console)
+USER_ID=$(id -u "$USER_NAME")
+USER_HOME=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory | awk '{print $2}')
+CONFIG_DIR="$USER_HOME/.spark-dicom-router"
+CONFIG="$CONFIG_DIR/config.json"
+
+mkdir -p "$CONFIG_DIR"
+chown "$USER_NAME" "$CONFIG_DIR"
+
+if [ ! -f "$CONFIG" ]; then
+    # Show the file picker in the logged-in user's session, not as root.
+    PICKED=$(launchctl asuser "$USER_ID" sudo -u "$USER_NAME" osascript \
+        -e 'POSIX path of (choose file with prompt "Select the Spark Router configuration file (config.json)")' 2>/dev/null || true)
+    if [ -z "$PICKED" ]; then
+        echo "Spark Router: no configuration file was selected. Run the installer again." >&2
+        exit 1
+    fi
+    if ! /usr/bin/python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$PICKED"; then
+        echo "Spark Router: the selected file is not valid JSON." >&2
+        exit 1
+    fi
+    cp "$PICKED" "$CONFIG"
+    chown "$USER_NAME" "$CONFIG"
+fi
+
+for label in com.ixc.router com.ixc.router.health; do
+    launchctl bootout "gui/$USER_ID" "/Library/LaunchAgents/$label.plist" 2>/dev/null || true
+    launchctl bootstrap "gui/$USER_ID" "/Library/LaunchAgents/$label.plist"
+done
+exit 0
