@@ -17,3 +17,10 @@ test('a recorded restart is read once and then cleared', () => {
     assert.equal(first?.at, '2026-10-26T10:00:00.000Z');
     assert.equal(takeLastStop(file), null);
 });
+
+test('a truncated last-stop file is deleted and does not throw', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hc-')), 'last-stop.json');
+    fs.writeFileSync(file, '{"reason": "health');
+    assert.equal(takeLastStop(file), null);
+    assert.equal(fs.existsSync(file), false);
+});

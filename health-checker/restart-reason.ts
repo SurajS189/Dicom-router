@@ -26,12 +26,19 @@ export function recordLastStop(file: string, reason: string, now = new Date()): 
     fs.writeFileSync(file, JSON.stringify(entry));
 }
 
-/** Reads the recorded restart and deletes the file, so each restart is reported once. */
+/**
+ * Reads the recorded restart and deletes the file, so each restart is reported once.
+ * A corrupt or empty file yields null and is still deleted, so it cannot break every later boot.
+ */
 export function takeLastStop(file: string): LastStop | null {
     if (!fs.existsSync(file)) {
         return null;
     }
-    const entry: LastStop = JSON.parse(fs.readFileSync(file, 'utf8'));
-    fs.unlinkSync(file);
-    return entry;
+    try {
+        return JSON.parse(fs.readFileSync(file, 'utf8')) as LastStop;
+    } catch {
+        return null;
+    } finally {
+        fs.rmSync(file, { force: true });
+    }
 }
