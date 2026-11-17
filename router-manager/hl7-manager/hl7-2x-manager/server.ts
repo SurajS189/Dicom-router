@@ -15,7 +15,8 @@ export async function startHL7Server(): Promise<void> {
     try {
         const PORT: number = ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT;
 
-        const server = new Server();
+        const bindAddress = ENVIRONMENT.HL7_BIND_ADDRESS;
+        const server = new Server(bindAddress ? { bindAddress } : {});
 
         const inboundListener = server.createInbound({ port: PORT }, async(req: InboundRequest, res: any) => {
             loggerService.info(`Message Recieved in HL7 server.`);

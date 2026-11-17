@@ -50,7 +50,11 @@ export async function startLabmatServer(): Promise<void> {
         });
     });
 
-    app.listen(PORT, () => {
-        loggerService.info(`Labmat Server listening on port ${PORT}`);
-    });
+    const host = ENVIRONMENT.LABMAT_BIND_ADDRESS;
+    const onListening = () => loggerService.info(`Labmat Server listening on ${host ?? 'all interfaces'}:${PORT}`);
+    if (host) {
+        app.listen(PORT, host, onListening);
+    } else {
+        app.listen(PORT, onListening);
+    }
 }
