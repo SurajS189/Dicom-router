@@ -75,7 +75,13 @@
   "DicomAet" : "ORTHANC",
 
   // Check whether the called AET corresponds during a DICOM request
-  "DicomCheckCalledAet" : false,
+  "DicomCheckCalledAet" : true,
+
+  "DicomAlwaysAllowEcho" : false,
+
+  "DicomAlwaysAllowStore" : false,
+
+  "DicomAlwaysAllowFind" : false,
 
   // The DICOM port
   "DicomPort" : 4242,
