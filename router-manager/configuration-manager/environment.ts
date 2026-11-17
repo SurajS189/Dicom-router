@@ -14,6 +14,7 @@ import { CONFIGURATION_SERVICE } from '../models-manager/configuration-service.m
 import { getDefaultOrthancExportFolderPath, getDefaultOrthancStartCommandPath, getDefaultOrthancWorklistFolderPath } from './path-utils';
 import { promptForConfigSelection, selectAndSavePackagedConfigFile } from './packaged-config-selector';
 import { runConfigEditor } from './config-editor';
+import { resolveConfigSecrets } from './secret-store';
 
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const CONFIG_FILE = path.join(CONFIG_DIR, CONSTANT.CONFIGURATION.DEFAULT_CONFIG_FILE_NAME);
@@ -94,7 +95,8 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
         }
 
         const fileContents = fs.readFileSync(CONFIG_FILE, 'utf-8');
-        return JSON.parse(fileContents);
+        // R-09: secrets are DPAPI-protected on disk and decrypted here, in memory only.
+        return resolveConfigSecrets(CONFIG_FILE, JSON.parse(fileContents));
     } catch (err) {
         throw new Error(`Failed to load config from ${CONFIG_FILE}: ${err}`);
     }
