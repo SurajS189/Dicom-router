@@ -1,0 +1,59 @@
+<#
+.SYNOPSIS
+  Registers the IXC router and its health checker as Windows services that start at boot.
+.DESCRIPTION
+  Run as Administrator. Idempotent: re-running stops and re-registers the services.
+  Never touches %USERPROFILE%\.spark-dicom-router (config and the local database).
+.PARAMETER WinSwPath
+  Path to WinSW.exe (third-party wrapper, not bundled with this repo).
+.PARAMETER InstallDir
+  Folder holding the router and health-checker executables.
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$WinSwPath,
+    [Parameter(Mandatory = $true)][string]$InstallDir
+)
+
+$ErrorActionPreference = 'Stop'
+$services = @('IXCRouter', 'IXCRouterHealth')
+
+foreach ($svc in $services) {
+    $xml = Join-Path $PSScriptRoot "$svc.xml"
+    $target = Join-Path $InstallDir "$svc.exe"
+
+    # Stop and remove any existing copy first, so the wrapper file is not in use when replaced.
+    if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
+        & $target stop | Out-Null
+        & $target uninstall | Out-Null
+    }
+
+    # WinSW expects <id>.exe and <id>.xml side by side.
+    if ([IO.Path]::GetFullPath($WinSwPath) -ne [IO.Path]::GetFullPath($target)) {
+        Copy-Item -Force $WinSwPath $target
+    }
+    $xmlTarget = Join-Path $InstallDir "$svc.xml"
+    # Skip the copy when the files are already in the install folder (running from C:\IXCRouter itself).
+    if ([IO.Path]::GetFullPath($xml) -ne [IO.Path]::GetFullPath($xmlTarget)) {
+        Copy-Item -Force $xml $xmlTarget
+    }
+    & $target install
+    # Restart the service after a crash: 5s, 10s, then 30s. Reset the failure count after a day.
+    & sc.exe failure $svc reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
+    & $target start
+}
+
+# A service can sit in StartPending for a few seconds after "start" returns, so wait for Running
+# before deciding. The installer reads this exit code to show success or failure to the site user.
+$deadline = (Get-Date).AddSeconds(60)
+do {
+    $notRunning = @(Get-Service -Name $services | Where-Object { $_.Status -ne 'Running' })
+    if ($notRunning.Count -eq 0) { break }
+    Start-Sleep -Seconds 2
+} while ((Get-Date) -lt $deadline)
+
+$notRunning = @(Get-Service -Name $services | Where-Object { $_.Status -ne 'Running' })
+Get-Service -Name $services | Format-Table Name, Status, StartType
+
+if ($notRunning.Count -gt 0) {
+    exit 1
+}
