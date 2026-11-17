@@ -11,6 +11,13 @@ import { inspect } from 'util';
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL ?? CONSTANT.ORTHANC.STATUS_URL;
 
+// Orthanc's REST API requires authentication (R-02, R1-5802).
+const orthancHttp = axios.create({
+    auth: ENVIRONMENT.ORTHANC_API_USERNAME && ENVIRONMENT.ORTHANC_API_PASSWORD
+        ? { username: ENVIRONMENT.ORTHANC_API_USERNAME, password: ENVIRONMENT.ORTHANC_API_PASSWORD }
+        : undefined,
+});
+
 export class OrthancClient {
     /**
      * Check the health/status of the Orthanc server by sending a GET request.
@@ -19,7 +26,7 @@ export class OrthancClient {
      */
     static async checkOrthancStatus() {
         try {
-            const response = await axios.get(`${orthancStatusURL}/system`);
+            const response = await orthancHttp.get(`${orthancStatusURL}/system`);
 
             return response.status === CONSTANT.STATUS_CODE.SUCCESS;
         } catch (error) {
@@ -37,7 +44,7 @@ export class OrthancClient {
      */
     static async fetchStudies() {
         try {
-            const { data: studyIds } = await axios.get(`${orthancStatusURL}/studies`);
+            const { data: studyIds } = await orthancHttp.get(`${orthancStatusURL}/studies`);
 
             return studyIds;
         } catch (error) {
@@ -56,7 +63,7 @@ export class OrthancClient {
      */
     static async fetchStudyDetails(studyId: string) {
         try {
-            const { data: study } = await axios.get(`${orthancStatusURL}/studies/${studyId}`);
+            const { data: study } = await orthancHttp.get(`${orthancStatusURL}/studies/${studyId}`);
 
             return study;
         } catch (error) {
@@ -75,7 +82,7 @@ export class OrthancClient {
      */
     static async deleteStudy(studyId: any) {
         try {
-            await axios.delete(`${orthancStatusURL}/studies/${studyId}`);
+            await orthancHttp.delete(`${orthancStatusURL}/studies/${studyId}`);
         } catch (error) {
             loggerService.error(`OrthancClient: deleteStudies, Delete studies error: ${inspect(error)}`);
             throw error;
