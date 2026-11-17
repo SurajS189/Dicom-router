@@ -118,6 +118,12 @@ Before you begin, ensure you have met the following requirements:
 
 ## Configuration (.env)
 
+**Secrets (R-09).** `SERVER_API_USERNAME`, `SERVER_API_PASSWORD`, `LABMAT_API_KEY` and `RADIO_DB_PASSWORD` are
+protected with Windows DPAPI. Type the plain value in `config.json` as before; on the next start the router replaces it
+with `dpapi:<hex>` and keeps the plain value only in memory. The protected value works only for the same Windows
+account on the same machine. To change a secret, replace the `dpapi:` value with the new plain value. On macOS the
+values stay as plain text, so restrict who can read the file.
+
 Update below values in ~/.spark-dicom-router/config.json for local development, sample CONFIGURATION_SERVICE is also added here
 
 ```
