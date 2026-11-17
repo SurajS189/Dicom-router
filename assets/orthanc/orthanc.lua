@@ -722,10 +722,6 @@ function OnStableSeries(seriesId, tags)
   worklist.studyNumber = shared.StudyID or studyTags.StudyID or ""
   worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
   worklist.seriesDescription = shared.SeriesDescription or "" -- lets the backend recognise OT dose-report screenshots
-  -- Same SR hints as the create path. shared-tags holds them for a single-instance SR series.
-  worklist.sopClassUids = shared.SOPClassUID or ""
-  worklist.srTitleCode = getSRTitleCode(shared)
-  worklist.srTemplateId = getSRTemplateId(shared)
   worklist.modality = modality or ""
   worklist.anatomy = "" -- not typically present in tags; leave blank
   worklist.referringPhysician = shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""

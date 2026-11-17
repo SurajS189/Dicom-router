@@ -44,11 +44,6 @@ function mapStableSeriesDataToWorklistPayload(data: any): WorklistUpdateModel {
         numberOfSeries: toNumberOrUndefined(data?.numberOfSeries),
         numberOfImages: toNumberOrUndefined(data?.numberOfImages),
         studyUuid: data?.studyUUID ? String(data?.studyUUID) : undefined,
-        // Empty hints are left out, so an update never blanks a value the backend already has.
-        seriesDescription: data?.seriesDescription ? String(data.seriesDescription) : undefined,
-        sopClassUids: data?.sopClassUids ? String(data.sopClassUids) : undefined,
-        srTitleCode: data?.srTitleCode ? String(data.srTitleCode) : undefined,
-        srTemplateId: data?.srTemplateId ? String(data.srTemplateId) : undefined,
     };
 }
 

@@ -75,11 +75,6 @@ export type WorklistUpdateModel = {
     numberOfSeries?: number | undefined,
     numberOfImages?: number | undefined,
     isDeleted?: boolean,
-    // SR / OT modality hints, sent on update as well as create.
-    seriesDescription?: string,
-    sopClassUids?: string,
-    srTitleCode?: string,
-    srTemplateId?: string,
 }
 
 export type WorklistCancelModel = {
