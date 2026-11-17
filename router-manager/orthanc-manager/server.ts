@@ -36,7 +36,9 @@ export async function startOrthancServer(): Promise<void> {
     // For the purpose of testing controllers.
     app.use('/orthanc-mwl', orthancMWLManagerRoutes);
 
-    app.listen(PORT, () => {
-        loggerService.info(`Orthanc Router Server listening on port ${PORT}`);
+    // R-12: only Orthanc on this host calls this API, so it listens on loopback unless configured otherwise.
+    const host = ENVIRONMENT.ORTHANC_MANAGER_BIND_ADDRESS || '127.0.0.1';
+    app.listen(PORT, host, () => {
+        loggerService.info(`Orthanc Router Server listening on ${host}:${PORT}`);
     });
 }

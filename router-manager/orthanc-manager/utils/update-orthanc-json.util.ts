@@ -30,7 +30,7 @@ export async function updateOrthancJson(srcPath: string, destPath: string): Prom
     const port = ENVIRONMENT.ORTHANC_MANAGER_PORT;
     if (!port) throw new Error('Missing ENVIRONMENT.ORTHANC_MANAGER_PORT');
 
-    parsed.LuaScriptsVariables.RouterStableSeriesURL = `http://localhost:${port}${CONSTANT.ORTHANC.STABLE_SERIES_ENDPOINT}`;
+    parsed.LuaScriptsVariables.RouterStableSeriesURL = `http://127.0.0.1:${port}${CONSTANT.ORTHANC.STABLE_SERIES_ENDPOINT}`;
     parsed.LuaScriptsVariables.OrthancSeriesExportFolder = ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH;
 
     parsed.DicomAet = ENVIRONMENT.DICOM_AETITLE;

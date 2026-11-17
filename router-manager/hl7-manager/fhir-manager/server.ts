@@ -47,8 +47,12 @@ export async function startFHIRServer(): Promise<void> {
         res.status(code).json(responseBody);
     });
 
-    app.listen(PORT, () => {
-        loggerService.info(`FHIR Router Server listening on port ${PORT}`);
-    });
+    const host = ENVIRONMENT.FHIR_BIND_ADDRESS;
+    const onListening = () => loggerService.info(`FHIR Router Server listening on ${host ?? 'all interfaces'}:${PORT}`);
+    if (host) {
+        app.listen(PORT, host, onListening);
+    } else {
+        app.listen(PORT, onListening);
+    }
 
 }

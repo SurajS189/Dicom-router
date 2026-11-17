@@ -8,6 +8,14 @@ import { CONFIGURATION_SERVICE } from './configuration-service.model';
 
 export type EnvironmentConfig = {
   HL7_PORT?: number;
+  /**
+   * Optional bind addresses (R-12). Orthanc manager defaults to 127.0.0.1 because only Orthanc on this host calls it.
+   * HL7, FHIR and Labmat are left on all interfaces unless set, because hospital systems reach them from the network.
+   */
+  ORTHANC_MANAGER_BIND_ADDRESS?: string;
+  HL7_BIND_ADDRESS?: string;
+  FHIR_BIND_ADDRESS?: string;
+  LABMAT_BIND_ADDRESS?: string;
   FHIR_PORT?: number;
   ORTHANC_MANAGER_PORT?: number;
   LABMAT_PORT?: number;
