@@ -1,0 +1,136 @@
+; Spark Router one-click installer (NSIS). Build on macOS or Windows: see BUILD.md.
+; Installs the router and health checker as Windows services that start at boot and
+; restart after a crash. The site user picks config.json once; it is checked as JSON and
+; copied to the folder the LocalSystem service reads.
+
+Unicode true
+RequestExecutionLevel admin
+SetCompressor /SOLID lzma
+
+!define APP_NAME "Spark Router"
+!define APP_VERSION "1.0.0"
+!define BUILD_DIR "..\..\..\build\windows-site"
+; 32-bit installer: Sysnative is the 64-bit System32 folder, so the LocalSystem service config lands where the 64-bit service reads it.
+!define SERVICE_DIR_CONFIG "$WINDIR\Sysnative\config\systemprofile\.spark-dicom-router"
+
+!include "MUI2.nsh"
+!include "nsDialogs.nsh"
+!include "LogicLib.nsh"
+
+Name "${APP_NAME}"
+OutFile "..\..\..\build\installer\SparkRouterSetup.exe"
+InstallDir "C:\IXCRouter"
+ShowInstDetails show
+
+Var ConfigPath
+Var ConfigDialog
+Var ConfigText
+
+!define MUI_ABORTWARNING
+!insertmacro MUI_PAGE_WELCOME
+Page custom ConfigPageCreate ConfigPageLeave
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+Function .onInit
+    InitPluginsDir
+    File /oname=$PLUGINSDIR\pick-config.ps1 "scripts\pick-config.ps1"
+    File /oname=$PLUGINSDIR\check-config.ps1 "scripts\check-config.ps1"
+    File /oname=$PLUGINSDIR\vc_redist.x64.exe "redist\vc_redist.x64.exe"
+FunctionEnd
+
+Function ConfigPageCreate
+    nsDialogs::Create 1018
+    Pop $ConfigDialog
+    ${If} $ConfigDialog == error
+        Abort
+    ${EndIf}
+
+    ${NSD_CreateLabel} 0 0 100% 24u "Choose the config.json file that was given to this site, then click Next."
+    ${NSD_CreateText} 0 30u 80% 12u ""
+    Pop $ConfigText
+
+    ${NSD_CreateButton} 82% 29u 18% 14u "Browse..."
+    Pop $0
+    ${NSD_OnClick} $0 BrowseConfig
+
+    nsDialogs::Show
+FunctionEnd
+
+Function BrowseConfig
+    nsExec::ExecToStack 'powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "$PLUGINSDIR\pick-config.ps1"'
+    Pop $0 ; exit code
+    Pop $1 ; chosen path, empty when cancelled
+    ${If} $1 != ""
+        ${NSD_SetText} $ConfigText $1
+    ${EndIf}
+FunctionEnd
+
+Function ConfigPageLeave
+    ${NSD_GetText} $ConfigText $ConfigPath
+    ${If} $ConfigPath == ""
+        MessageBox MB_ICONEXCLAMATION "Choose the config.json file that was given to this site."
+        Abort
+    ${EndIf}
+
+    nsExec::ExecToStack 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\check-config.ps1" -Path "$ConfigPath"'
+    Pop $0
+    Pop $1
+    ${If} $0 != 0
+        MessageBox MB_ICONSTOP "This file is not valid JSON, so the router cannot use it. Check the file, or ask for a new one."
+        Abort
+    ${EndIf}
+FunctionEnd
+
+Section "Install"
+    SetOutPath "$INSTDIR"
+    File "${BUILD_DIR}\ixc-router-win-x64.exe"
+    File "${BUILD_DIR}\ixc-router-health-checker-win-x64.exe"
+    File "${BUILD_DIR}\WinSW-x64.exe"
+    File "..\IXCRouter.xml"
+    File "..\IXCRouterHealth.xml"
+    File "..\install-services.ps1"
+    File "..\uninstall-services.ps1"
+
+    ; Visual C++ runtime, only when it is not already installed. Read the 64-bit registry view.
+    SetRegView 64
+    ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Installed"
+    ${If} $0 != 1
+        ExecWait '"$PLUGINSDIR\vc_redist.x64.exe" /install /quiet /norestart' $0
+        ; 0 = installed, 3010 = installed and a restart is needed later. Anything else failed.
+        ${If} $0 != 0
+        ${AndIf} $0 != 3010
+            MessageBox MB_ICONSTOP "The Visual C++ runtime could not be installed (code $0). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then run this setup again."
+            Abort
+        ${EndIf}
+    ${EndIf}
+
+    ; The service runs as LocalSystem, which reads this folder, not the logged-in user's profile.
+    CreateDirectory "${SERVICE_DIR_CONFIG}"
+    CopyFiles /SILENT "$ConfigPath" "${SERVICE_DIR_CONFIG}\config.json"
+
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-services.ps1" -WinSwPath "$INSTDIR\WinSW-x64.exe" -InstallDir "$INSTDIR"' $0
+    ${If} $0 != 0
+        MessageBox MB_ICONSTOP "The Spark Router services did not start (code $0). Send this message to support."
+        Abort
+    ${EndIf}
+
+    WriteUninstaller "$INSTDIR\uninstall.exe"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "DisplayName" "${APP_NAME}"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "DisplayVersion" "${APP_VERSION}"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "Publisher" "InnovXcare"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "InstallLocation" "$INSTDIR"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+
+    MessageBox MB_ICONINFORMATION "Spark Router is installed and running. It starts automatically when this PC starts."
+SectionEnd
+
+Section "Uninstall"
+    ; Stops and removes both services. The config folder is kept on purpose.
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\uninstall-services.ps1" -InstallDir "$INSTDIR"'
+    Delete "$INSTDIR\uninstall.exe"
+    RMDir /r "$INSTDIR"
+    DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter"
+SectionEnd
