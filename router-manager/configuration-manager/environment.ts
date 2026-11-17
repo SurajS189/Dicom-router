@@ -18,6 +18,26 @@ import { runConfigEditor } from './config-editor';
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const CONFIG_FILE = path.join(CONFIG_DIR, CONSTANT.CONFIGURATION.DEFAULT_CONFIG_FILE_NAME);
 
+/**
+ * R-02: Orthanc's REST API now requires a login. The router creates a random password on first start and keeps it in
+ * config.json; the same value is written into the generated Orthanc configuration and used by the router's REST client.
+ */
+function ensureOrthancApiCredential(configFile: string, config: Partial<EnvironmentConfig>): Partial<EnvironmentConfig> {
+    if (config.ORTHANC_API_PASSWORD) {
+        return config;
+    }
+    const updated = {
+        ...config,
+        ORTHANC_API_USERNAME: config.ORTHANC_API_USERNAME || 'ixc-router',
+        ORTHANC_API_PASSWORD: crypto.randomBytes(24).toString('base64url'),
+    };
+    const tmp = `${configFile}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(updated, null, 2)}\n`, { encoding: 'utf-8', mode: 0o600 });
+    fs.renameSync(tmp, configFile);
+    console.info('Generated a credential for the Orthanc REST API and saved it in config.json.');
+    return updated;
+}
+
 function isPackagedApp(): boolean {
     return !!(process as any).pkg;
 }
@@ -94,7 +114,7 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
         }
 
         const fileContents = fs.readFileSync(CONFIG_FILE, 'utf-8');
-        return JSON.parse(fileContents);
+        return ensureOrthancApiCredential(CONFIG_FILE, JSON.parse(fileContents));
     } catch (err) {
         throw new Error(`Failed to load config from ${CONFIG_FILE}: ${err}`);
     }
@@ -105,6 +125,10 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
 
     return Object.freeze({
         HL7_PORT: loadedConfig.HL7_PORT ?? CONSTANT.HL7.PORT,
+        ORTHANC_MANAGER_BIND_ADDRESS: loadedConfig.ORTHANC_MANAGER_BIND_ADDRESS || '127.0.0.1',
+        HL7_BIND_ADDRESS: loadedConfig.HL7_BIND_ADDRESS || undefined,
+        FHIR_BIND_ADDRESS: loadedConfig.FHIR_BIND_ADDRESS || undefined,
+        LABMAT_BIND_ADDRESS: loadedConfig.LABMAT_BIND_ADDRESS || undefined,
         FHIR_PORT: loadedConfig.FHIR_PORT ?? CONSTANT.FHIR.PORT,
         ORTHANC_MANAGER_PORT: loadedConfig.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
         LABMAT_PORT: loadedConfig.LABMAT_PORT ?? CONSTANT.LABMAT.PORT,
@@ -117,6 +141,8 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         SERVER_API_USERNAME: loadedConfig.SERVER_API_USERNAME,
         SERVER_API_PASSWORD: loadedConfig.SERVER_API_PASSWORD,
         ORTHANC_STATUS_URL: loadedConfig.ORTHANC_STATUS_URL,
+        ORTHANC_API_USERNAME: loadedConfig.ORTHANC_API_USERNAME,
+        ORTHANC_API_PASSWORD: loadedConfig.ORTHANC_API_PASSWORD,
         ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: loadedConfig.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN ?? CONSTANT.ORTHANC.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN,
         ORTHANC_START_COMMAND_PATH: loadedConfig.ORTHANC_START_COMMAND_PATH || getDefaultOrthancStartCommandPath(),
         ORTHANC_EXPORT_FOLDER_PATH: loadedConfig.ORTHANC_EXPORT_FOLDER_PATH || getDefaultOrthancExportFolderPath(),
@@ -125,10 +151,6 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         REPLACE_ORTHANC_CONFIG_JSON: loadedConfig.REPLACE_ORTHANC_CONFIG_JSON || CONSTANT.ORTHANC.REPLACE_ORTHANC_CONFIG_JSON,
         REPLACE_ORTHANC_BINARY_AND_PLUGIN: loadedConfig.REPLACE_ORTHANC_BINARY_AND_PLUGIN || CONSTANT.ORTHANC.REPLACE_ORTHANC_BINARY_AND_PLUGIN,
         REPLACE_ORTHANC_LUA_SCRIPT: loadedConfig.REPLACE_ORTHANC_LUA_SCRIPT || CONSTANT.ORTHANC.REPLACE_ORTHANC_LUA_SCRIPT,
-        ORTHANC_MANAGER_BIND_ADDRESS: loadedConfig.ORTHANC_MANAGER_BIND_ADDRESS || '127.0.0.1',
-        HL7_BIND_ADDRESS: loadedConfig.HL7_BIND_ADDRESS || undefined,
-        FHIR_BIND_ADDRESS: loadedConfig.FHIR_BIND_ADDRESS || undefined,
-        LABMAT_BIND_ADDRESS: loadedConfig.LABMAT_BIND_ADDRESS || undefined,
         REPLACE_ORTHANC_RUN_SCRIPT: loadedConfig.REPLACE_ORTHANC_RUN_SCRIPT || CONSTANT.ORTHANC.REPLACE_ORTHANC_RUN_SCRIPT,
         TOKEN_RETRY_COUNT: loadedConfig.TOKEN_RETRY_COUNT ?? CONSTANT.TOKEN_RETRY_COUNT,
         ORTHANC_WORKLIST_FOLDER_PATH: loadedConfig.ORTHANC_WORKLIST_FOLDER_PATH || getDefaultOrthancWorklistFolderPath(),
