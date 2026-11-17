@@ -27,6 +27,7 @@ import { AuthClient, OrthancClient } from './router-manager/api-manager';
 import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
 import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
 import { startRadioPolling } from './router-manager/radio/radio-polling';
+import { startRouterHeartbeat } from './router-manager/heartbeat/heartbeat-service';
 
 async function InitializingDB() {
     try {
@@ -88,6 +89,9 @@ async function checkIfRouterAlreadyRunning(): Promise<boolean> {
 }
 
 async function startAllServers(): Promise<void> {
+    // Before the servers, so a router whose startup fails still reports that to the cloud.
+    startRouterHeartbeat();
+
     try {
         await check('Spark backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
         await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => Boolean(await OrthancClient.checkOrthancStatus()));

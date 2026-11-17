@@ -10,6 +10,7 @@ import { CONSTANT, convertKeysToSnakeCase, loggerService, normalizeGender } from
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { WorklistDataQueue } from '../../orthanc-manager/mwl-manager/queues/worklist-data.queue';
+import { markData } from '../../heartbeat/heartbeat-status';
 import { WorklistCancelModel, WorklistModel, WorklistQueueItem } from '../../models-manager/worklist.model';
 class WorklistService {
     async createAndStoreServiceRequest(orderData: ServiceRequestModel): Promise<any> {
@@ -99,6 +100,7 @@ class WorklistService {
                     },
                     visit: { id: visit?.id },
                 });
+                markData();
             }
 
             return response;
