@@ -25,19 +25,49 @@ local function join(...)
   return table.concat(parts, SEP)
 end
  
--- Simple command quoting for cmd/bash
+-- Command quoting for cmd/bash (VAPT Nov-26 R-01, R1-5801).
+-- On Windows, inside double quotes cmd.exe still expands %VAR% and a double quote ends the argument,
+-- so a value holding either is refused instead of "escaped" with POSIX-style backslashes.
+-- Every value that reaches this function is also validated before use (see is_valid_uid and
+-- is_safe_configured_path below); this is the last line of defence, not the only one.
+local function has_control_chars(value)
+  for i = 1, #value do
+    if value:byte(i) < 32 then return true end
+  end
+  return false
+end
+
 local function q(s)
   s = tostring(s or "")
+  if has_control_chars(s) then
+    error("refusing to build a command from a value with control characters")
+  end
   if IS_WINDOWS then
-    -- Wrap in double quotes, escape inner double quotes for cmd.exe
-    s = s:gsub('"', '\\"')
+    if s:find('["%%]') then
+      error("refusing to build a command from a value containing a double quote or percent sign")
+    end
     return '"' .. s .. '"'
   else
     -- Prefer single quotes, escape embedded single quotes
     return "'" .. s:gsub("'", [['"'"']]) .. "'"
   end
 end
- 
+
+-- DICOM UI value (PS3.5 6.2): components of digits separated by single dots, at most 64 characters.
+-- Series, study and SOP instance UIDs come from the sender, so nothing else may become a folder or file name.
+local function is_valid_uid(value)
+  return type(value) == "string"
+    and #value >= 1 and #value <= 64
+    and value:match("^%d+[%d%.]*$") ~= nil
+    and value:find("%.%.") == nil
+    and value:sub(-1) ~= "."
+end
+
+-- A folder from the operator's own configuration: anything but characters that would break out of a quoted argument.
+local function is_safe_configured_path(value)
+  return type(value) == "string" and #value > 0 and not has_control_chars(value) and value:find('["%%]') == nil
+end
+
 -- PowerShell-safe string literal with double quotes escaped
 local function q_ps(s)
   s = tostring(s or "")
@@ -103,6 +133,9 @@ local exportFolder = luaConfig["OrthancSeriesExportFolder"]
 local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
 
 if exportFolder ~= nil then
+  if not is_safe_configured_path(exportFolder) then
+    error("OrthancSeriesExportFolder contains characters that are not allowed (double quote, percent sign or control character)")
+  end
   mkdir_p(exportFolder)
 else
   error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
@@ -125,6 +158,40 @@ local function notifyWebhook(eventName, payloadTable)
   else
     print(eventName .. ": Failed to send notification: " .. tostring(err))
   end
+end
+
+
+----------------------------------------------------------------
+-- Ingest filter (VAPT Nov-26 R-01, R1-5801): refuse instances whose UIDs are not valid DICOM UI values.
+-- Runs for C-STORE and for REST uploads; a false return makes Orthanc reject the instance with an error status.
+-- A UID that is absent is left to the existing fallbacks; one that is present must be well formed.
+----------------------------------------------------------------
+function ReceivedInstanceFilter(dicom, origin, info)
+  for _, tag in ipairs({ "StudyInstanceUID", "SeriesInstanceUID", "SOPInstanceUID" }) do
+    local value = dicom and dicom[tag]
+    if value ~= nil and not is_valid_uid(value) then
+      print("ReceivedInstanceFilter: rejected instance, invalid " .. tag .. " (" .. tostring(#tostring(value)) .. " characters)")
+      return false
+    end
+  end
+  return true
+end
+
+-- Defence in depth: the UIDs used below are checked again, so a value that bypassed the filter
+-- (for example an instance stored before this script was installed) never reaches a path or a command.
+local function require_uid(value, name)
+  if not is_valid_uid(value) then
+    error("invalid " .. name .. " in stored instance; not exporting")
+  end
+  return value
+end
+
+-- A SOP instance UID, or Orthanc's own instance id (hex and hyphens) when the instance has none.
+local function require_sop_name(value, name)
+  if type(value) == "string" and #value <= 64 and value:match("^[0-9a-fA-F%-]+$") then
+    return value
+  end
+  return require_uid(value, name)
 end
 
 -- Get current timestamp
@@ -306,9 +373,9 @@ end
 -- Create a quick ZIP containing a single DICOM instance (SR case)
 local function CreateSingleSRZip(instanceId, exportFolder, timestamp)
   local tags = ParseJson(RestApiGet('/instances/' .. instanceId .. '/tags?simplify'))
-  local sop = tags.SOPInstanceUID or instanceId
-  local seriesUID = tags.SeriesInstanceUID or "UNKNOWN_SERIES"
-  local studyUID = tags.StudyInstanceUID or "UNKNOWN_STUDY"
+  local sop = require_sop_name(tags.SOPInstanceUID or instanceId, "SOPInstanceUID")
+  local seriesUID = tags.SeriesInstanceUID and require_uid(tags.SeriesInstanceUID, "SeriesInstanceUID") or "UNKNOWN_SERIES"
+  local studyUID = tags.StudyInstanceUID and require_uid(tags.StudyInstanceUID, "StudyInstanceUID") or "UNKNOWN_STUDY"
 
   local seriesFolder = join(exportFolder, seriesUID)
   mkdir_p(seriesFolder)
@@ -497,7 +564,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
     else
       -- Read tags to get SOPInstanceUID and number of frames
       local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
-      local sop   = itags.SOPInstanceUID or iid
+      local sop   = require_sop_name(itags.SOPInstanceUID or iid, "SOPInstanceUID")
       local nframes = tonumber(itags.NumberOfFrames or "1") or 1
 
       local instanceIsSR = isStructuredReport(itags)
@@ -579,6 +646,9 @@ function OnStableSeries(seriesId, tags)
   local accession = shared.AccessionNumber or ""
   local studyUID  = shared.StudyInstanceUID or ""
   local seriesUID = shared.SeriesInstanceUID or ""
+  -- A series folder name is built from these; refuse anything that is not a DICOM UID (R-01, R1-5801).
+  if studyUID ~= "" then require_uid(studyUID, "StudyInstanceUID") end
+  require_uid(seriesUID, "SeriesInstanceUID")
 
   -- Determine if this series is Ultrasound
   -- Prefer Series-level Modality; fall back to per-instance check if missing.
