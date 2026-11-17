@@ -24,17 +24,21 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
         gender: worklist?.patientSex ? String(worklist?.patientSex) : undefined,
         age: normalizePatientAge(worklist?.patientAge),
     };
+    // A queue retry reuses this object, and the first attempt has already turned studyDate into a Date.
+    // studyDateVal keeps the raw YYYYMMDD string, so read it first.
+    const rawStudyDate = worklist?.studyDateVal ?? worklist?.studyDate;
     const visit = {
-        id: worklist?.patientID ? String(worklist?.patientID) : undefined,
+        // One visit per patient and study date, so a returning patient's new scan gets its own visit date.
+        id: worklist?.patientID && rawStudyDate ? `${String(worklist.patientID)}_${String(rawStudyDate)}` : worklist?.patientID ? String(worklist?.patientID) : undefined,
         visitStatus: CONSTANT.DEFAULT_VISIT_STATUS,
         // The modality's study date is the visit date; without it the backend stamps the upload time.
-        visitDate: worklist?.studyDate ? parseDate(String(worklist?.studyDate), 'utc') ?? undefined : undefined,
+        visitDate: rawStudyDate ? parseDate(String(rawStudyDate), 'utc') ?? undefined : undefined,
     };
 
     worklist.patientID = worklist?.patientID ? String(worklist?.patientID) : undefined;
-    worklist.studyDateVal = worklist?.studyDate ? String(worklist?.studyDate) : null;
+    worklist.studyDateVal = rawStudyDate ? String(rawStudyDate) : null;
     // Preserve the DICOM calendar date when the worklist payload is serialized to UTC.
-    worklist.studyDate = worklist?.studyDate ? parseDate(String(worklist?.studyDate), 'utc') : null;
+    worklist.studyDate = rawStudyDate ? parseDate(String(rawStudyDate), 'utc') : null;
     worklist.ascensionNumber = worklist?.ascensionNumber ? String(worklist?.ascensionNumber) : undefined;
     worklist.numberOfImages = worklist?.numberOfImages ? String(worklist?.numberOfImages) : undefined;
     worklist.numberOfSeries = worklist?.numberOfSeries ? String(worklist?.numberOfSeries) : undefined;
