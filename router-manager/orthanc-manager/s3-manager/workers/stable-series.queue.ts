@@ -31,7 +31,8 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
 
     worklist.patientID = worklist?.patientID ? String(worklist?.patientID) : undefined;
     worklist.studyDateVal = worklist?.studyDate ? String(worklist?.studyDate) : null;
-    worklist.studyDate = worklist?.studyDate ? parseDate(String(worklist?.studyDate)) : null;
+    // Preserve the DICOM calendar date when the worklist payload is serialized to UTC.
+    worklist.studyDate = worklist?.studyDate ? parseDate(String(worklist?.studyDate), 'utc') : null;
     worklist.ascensionNumber = worklist?.ascensionNumber ? String(worklist?.ascensionNumber) : undefined;
     worklist.numberOfImages = worklist?.numberOfImages ? String(worklist?.numberOfImages) : undefined;
     worklist.numberOfSeries = worklist?.numberOfSeries ? String(worklist?.numberOfSeries) : undefined;
