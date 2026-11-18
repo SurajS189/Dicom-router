@@ -30,6 +30,11 @@ export type WorklistModel = {
     source?: string,
     transferStatus?: string,
     externalId?: string,
+    // Hints the backend uses to normalize the modality (SR / OT objects); not stored.
+    seriesDescription?: string,
+    sopClassUids?: string | string[],
+    srTitleCode?: string,
+    srTemplateId?: string,
 }
 
 export type WorklistQueueItem = {
