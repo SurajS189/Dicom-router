@@ -77,7 +77,9 @@ export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
             gender: text(row.Sex),
             age,
             email: cleanEmail(row.Email),
-            address: text(row.PatientAddress),
+            // ponytail: address omitted. SPARK's tb_patient_info.address is jsonb and the visit-study
+            // validator takes only a string, so any value fails the insert (500). Omitted → DB default object.
+            // Upgrade path: backend converts a string to jsonb, then restore `address: text(row.PatientAddress)`.
             phone: cleanPhone(row.Mobile),
             dob: row.DOB ? String(row.DOB) : undefined,
         },
