@@ -111,7 +111,8 @@ Legend: ✅ mapped · 🟡 data present, add 1 mapper line · 🟠 add router-mo
 |---|---|---|
 | Patient Name | `Pt_Name` | ✅ |
 | Patient ID | `Pt_RegNo` | ✅ |
-| Age / Sex / Address | `Pt_Age` / `Pt_Sex` / `Pt_Address` | ✅ |
+| Age / Sex | `Pt_Age` / `Pt_Sex` | ✅ |
+| Address | `Pt_Address` (not sent: SPARK jsonb rejects string, see radio-mapper) | ⛔ |
 | Phone / Email | `TelNo` / `email` | ✅ |
 | DOB | `reg.DOB` | 🟡 (empty until Pt_Reg linked) |
 | Visit ID | `Pt_RegNo` | ✅ |
