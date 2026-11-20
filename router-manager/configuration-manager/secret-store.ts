@@ -2,16 +2,15 @@
  * @file secret-store.ts
  * @description Keeps secrets out of config.json in plain text (VAPT Nov-26 R-09, R1-5800).
  *
- * On Windows a secret is protected with DPAPI (current-user scope) and config.json keeps
- * only `dpapi:<hex>`. The blob can only be decrypted by the same Windows account on the
- * same machine, so a copy of the file (backup, other local user, malware running as another
- * user) yields nothing usable.
+ * Covers the top-level credentials and every password-like field inside CONFIGURATION_SERVICE
+ * (SOURCES and DESTINATIONS). On each start, plain values are protected and config.json is
+ * rewritten with markers; protected values are decrypted in memory only.
  *
- * Operators keep editing config.json the way they always did: type the plain value, start
- * the router, and it is replaced with a protected value on that start. Nothing else changes.
+ *  - Windows: DPAPI (current-user scope). config.json keeps `dpapi:<hex>`.
+ *  - macOS:   login Keychain, service `spark-router`. config.json keeps `keychain:<account>`.
  *
- * DPAPI is reached through the PowerShell that ships with Windows, so no native module is
- * added to the pkg bundle. The secret goes over stdin, never on a command line.
+ * Operators keep editing config.json the way they always did: type the plain value and start
+ * the router. Consumers still read plain values from ENVIRONMENT, so nothing else changes.
  *
  * Runs inside loadConfigFile(), before the logger exists, so it reports through console.
  */
@@ -19,56 +18,103 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 
-export const PROTECTED_PREFIX = 'dpapi:';
+export const DPAPI_PREFIX = 'dpapi:';
+export const KEYCHAIN_PREFIX = 'keychain:';
+const KEYCHAIN_SERVICE = 'spark-router';
 
-/** Config keys that hold credentials. */
+/** Top-level config keys that hold credentials. */
 export const SECRET_CONFIG_KEYS = ['SERVER_API_USERNAME', 'SERVER_API_PASSWORD', 'LABMAT_API_KEY', 'RADIO_DB_PASSWORD'] as const;
 
-const POWERSHELL_TIMEOUT_MS = 15000;
+/** Credential fields inside each SOURCES / DESTINATIONS entry (RIS SFTP, vendor APIs). */
+const NESTED_SECRET_KEYS = ['PASSWORD', 'PASSPHRASE', 'TOKEN', 'STATIC_TOKEN'] as const;
+
+const COMMAND_TIMEOUT_MS = 15000;
 const HEX_BLOB = /^[0-9a-fA-F]+$/;
 
-const PROTECT_SCRIPT = '[Console]::InputEncoding=[Text.Encoding]::UTF8;$s=[Console]::In.ReadLine();ConvertTo-SecureString $s -AsPlainText -Force|ConvertFrom-SecureString';
-const UNPROTECT_SCRIPT =
+const DPAPI_PROTECT_SCRIPT = '[Console]::InputEncoding=[Text.Encoding]::UTF8;$s=[Console]::In.ReadLine();ConvertTo-SecureString $s -AsPlainText -Force|ConvertFrom-SecureString';
+const DPAPI_UNPROTECT_SCRIPT =
     '[Console]::OutputEncoding=[Text.Encoding]::UTF8;$h=[Console]::In.ReadLine();$s=ConvertTo-SecureString $h;[Console]::Out.Write([Net.NetworkCredential]::new("",$s).Password)';
 
-/** Runs PowerShell with `input` on stdin and returns stdout. Swappable so the logic is testable off Windows. */
+/**
+ * Runs a command with `input` on stdin and returns stdout. Swappable so the logic is testable
+ * on any OS. Secrets go over stdin, never on a command line (a command line is visible to `ps`).
+ */
 // eslint-disable-next-line no-unused-vars
-export type PowerShellRunner = (script: string, input: string) => string;
+export type CommandRunner = (file: string, args: string[], input?: string) => string;
 
-const defaultRunner: PowerShellRunner = (script, input) =>
-    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+const defaultRunner: CommandRunner = (file, args, input) =>
+    execFileSync(file, args, {
         input,
         encoding: 'utf8',
         windowsHide: true,
-        timeout: POWERSHELL_TIMEOUT_MS,
+        timeout: COMMAND_TIMEOUT_MS,
         stdio: ['pipe', 'pipe', 'pipe'],
     });
 
+type ConfigRecord = Record<string, any>;
+
+/** One credential location in the config: `holder[key]` is the value. `id` is stable across restarts. */
+type Slot = { id: string; holder: ConfigRecord; key: string };
+
+function slotsOf(config: ConfigRecord): Slot[] {
+    const slots: Slot[] = SECRET_CONFIG_KEYS.map((key) => ({ id: key, holder: config, key }));
+    const service = config.CONFIGURATION_SERVICE ?? {};
+    for (const group of ['SOURCES', 'DESTINATIONS'] as const) {
+        for (const entry of (service[group] ?? []) as ConfigRecord[]) {
+            const name = entry.UNIQUE_SOURCE_ID ?? entry.DEST_ID ?? entry.TYPE;
+            for (const key of NESTED_SECRET_KEYS) {
+                if (key in entry) slots.push({ id: `${group}.${name}.${key}`, holder: entry, key });
+            }
+        }
+    }
+    return slots;
+}
+
 export function isProtected(value: unknown): value is string {
-    return typeof value === 'string' && value.startsWith(PROTECTED_PREFIX);
+    return typeof value === 'string' && (value.startsWith(DPAPI_PREFIX) || value.startsWith(KEYCHAIN_PREFIX));
 }
 
-export function protectionSupported(platform: string = process.platform): boolean {
-    return platform === 'win32';
+/** Which store protects secrets on this OS, or null when none is available. */
+export function protectionBackend(platform: string = process.platform): 'dpapi' | 'keychain' | null {
+    if (platform === 'win32') return 'dpapi';
+    if (platform === 'darwin') return 'keychain';
+    return null;
 }
 
-export function protectSecret(plain: string, run: PowerShellRunner = defaultRunner): string {
-    const blob = run(PROTECT_SCRIPT, `${plain}\n`).trim();
-    if (!HEX_BLOB.test(blob)) {
-        throw new Error('DPAPI returned an unexpected value');
-    }
-    return `${PROTECTED_PREFIX}${blob}`;
+function dpapiProtect(plain: string, run: CommandRunner): string {
+    const blob = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', DPAPI_PROTECT_SCRIPT], `${plain}\n`).trim();
+    if (!HEX_BLOB.test(blob)) throw new Error('DPAPI returned an unexpected value');
+    return `${DPAPI_PREFIX}${blob}`;
 }
 
-export function unprotectSecret(stored: string, run: PowerShellRunner = defaultRunner): string {
-    const blob = stored.slice(PROTECTED_PREFIX.length);
-    if (!HEX_BLOB.test(blob)) {
-        throw new Error('stored value is not a valid protected secret');
-    }
-    return run(UNPROTECT_SCRIPT, `${blob}\n`);
+function dpapiUnprotect(stored: string, run: CommandRunner): string {
+    const blob = stored.slice(DPAPI_PREFIX.length);
+    if (!HEX_BLOB.test(blob)) throw new Error('stored value is not a valid DPAPI secret');
+    return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', DPAPI_UNPROTECT_SCRIPT], `${blob}\n`);
 }
 
-type ConfigRecord = Record<string, unknown>;
+function keychainRead(account: string, run: CommandRunner): string {
+    return run('/usr/bin/security', ['find-generic-password', '-a', account, '-s', KEYCHAIN_SERVICE, '-w']).replace(/\r?\n$/, '');
+}
+
+function keychainWrite(account: string, plain: string, run: CommandRunner): void {
+    // `security -i` reads the command from stdin, so the password is not in the process list.
+    const quoted = plain.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    run('/usr/bin/security', ['-i'], `add-generic-password -U -a "${account}" -s "${KEYCHAIN_SERVICE}" -w "${quoted}"\n`);
+}
+
+/** Stores the secret in the Keychain and reads it back before reporting success. */
+function keychainProtect(account: string, plain: string, run: CommandRunner): string {
+    keychainWrite(account, plain, run);
+    if (keychainRead(account, run) !== plain) throw new Error(`Keychain did not keep ${account}`);
+    return `${KEYCHAIN_PREFIX}${account}`;
+}
+
+export function unprotectSecret(stored: string, run: CommandRunner = defaultRunner): string {
+    if (stored.startsWith(DPAPI_PREFIX)) return dpapiUnprotect(stored, run);
+    if (stored.startsWith(KEYCHAIN_PREFIX)) return keychainRead(stored.slice(KEYCHAIN_PREFIX.length), run);
+    throw new Error('value is not a protected secret');
+}
 
 /** Write through a temp file so a crash cannot leave a half-written config.json. */
 function writeConfigAtomically(configFile: string, config: ConfigRecord): void {
@@ -81,51 +127,52 @@ function writeConfigAtomically(configFile: string, config: ConfigRecord): void {
  * Protect any plain secret in config.json (rewriting the file) and return the config with
  * every secret decrypted for in-memory use. The decrypted values never go back to disk.
  */
-export function resolveConfigSecrets<T extends ConfigRecord>(configFile: string, config: T, run: PowerShellRunner = defaultRunner, platform: string = process.platform): T {
-    const resolved: ConfigRecord = { ...config };
-    const onDisk: ConfigRecord = { ...config };
+export function resolveConfigSecrets<T extends ConfigRecord>(configFile: string, config: T, run: CommandRunner = defaultRunner, platform: string = process.platform): T {
+    const backend = protectionBackend(platform);
+    const resolved: ConfigRecord = structuredClone(config);
+    const onDisk: ConfigRecord = structuredClone(config);
+    const resolvedSlots = slotsOf(resolved);
+    const diskSlots = slotsOf(onDisk);
     let needsRewrite = false;
 
-    for (const key of SECRET_CONFIG_KEYS) {
-        const value = config[key];
-        if (typeof value !== 'string' || value === '') continue;
+    resolvedSlots.forEach((slot, i) => {
+        const value = slot.holder[slot.key];
+        if (typeof value !== 'string' || value === '') return;
 
         if (isProtected(value)) {
             try {
-                resolved[key] = unprotectSecret(value, run);
+                slot.holder[slot.key] = unprotectSecret(value, run);
             } catch (error) {
-                // Typically the file was copied from another Windows account or machine.
-                console.error(`[secret-store] ${key} cannot be decrypted by this Windows account (${(error as Error).message}). Enter the value again in config.json.`);
-                resolved[key] = '';
+                // Typically the file was copied from another account or machine.
+                console.error(`[secret-store] ${slot.id} cannot be decrypted on this machine (${(error as Error).message}). Enter the value again in config.json.`);
+                slot.holder[slot.key] = '';
             }
-            continue;
+            return;
         }
 
-        if (!protectionSupported(platform)) continue;
+        if (!backend) return;
 
         try {
-            onDisk[key] = protectSecret(value, run);
+            const marker = backend === 'dpapi' ? dpapiProtect(value, run) : keychainProtect(slot.id, value, run);
+            diskSlots[i].holder[diskSlots[i].key] = marker;
             needsRewrite = true;
         } catch (error) {
-            // Keep the router working; the secret stays as it was and is retried on the next start.
-            console.warn(`[secret-store] ${key} could not be protected, left unchanged: ${(error as Error).message}`);
+            // Keep the router working; the secret stays plain and is retried on the next start.
+            console.warn(`[secret-store] ${slot.id} could not be protected, left unchanged: ${(error as Error).message}`);
         }
-    }
+    });
 
     if (needsRewrite) {
         try {
             writeConfigAtomically(configFile, onDisk);
-            console.info('[secret-store] Secrets in config.json are now protected with Windows DPAPI.');
+            console.info(`[secret-store] Secrets in config.json are now protected (${backend === 'dpapi' ? 'Windows DPAPI' : 'macOS Keychain'}).`);
         } catch (error) {
             console.warn(`[secret-store] Could not rewrite ${configFile}: ${(error as Error).message}`);
         }
     }
 
-    if (!protectionSupported(platform)) {
-        const hasPlain = SECRET_CONFIG_KEYS.some((key) => typeof config[key] === 'string' && config[key] !== '');
-        if (hasPlain) {
-            console.warn('[secret-store] Secret protection is only available on Windows; config.json keeps these values as plain text. Restrict who can read it.');
-        }
+    if (!backend && slotsOf(config).some(({ holder, key }) => typeof holder[key] === 'string' && holder[key] !== '' && !isProtected(holder[key]))) {
+        console.warn('[secret-store] Secret protection is not available on this OS; config.json keeps these values as plain text. Restrict who can read it.');
     }
 
     return resolved as T;
