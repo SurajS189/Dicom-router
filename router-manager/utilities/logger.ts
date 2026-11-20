@@ -17,7 +17,8 @@ const STARTUP_TIMESTAMP = new Date()
 
 const { CONFIGURATION } = CONSTANT;
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
-const BASE_LOG_DIR = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
+// On Windows the service writes its logs to C:\IXCRouter\logs, so any user can open them without admin rights.
+const BASE_LOG_DIR = process.platform === 'win32' ? path.join('C:\\IXCRouter', 'logs') : path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
 
 /**
  * Logger class for handling console and file logging.
@@ -98,7 +99,8 @@ export class Logger {
      */
     private fileTransportSetup(): void {
         try {
-            const baseDir = path.resolve(CONFIG_DIR);
+            // A custom folder must stay inside the config folder. The default folder is the base itself.
+            const baseDir = this.customLogDir ? path.resolve(CONFIG_DIR) : BASE_LOG_DIR;
             const logDir = this.customLogDir ? path.resolve(CONFIG_DIR, this.customLogDir) : BASE_LOG_DIR;
             // Prevent directory traversal
             if (!logDir.startsWith(baseDir)) {

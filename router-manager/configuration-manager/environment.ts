@@ -14,6 +14,10 @@ import { CONFIGURATION_SERVICE } from '../models-manager/configuration-service.m
 import { getDefaultOrthancExportFolderPath, getDefaultOrthancStartCommandPath, getDefaultOrthancWorklistFolderPath } from './path-utils';
 import { promptForConfigSelection, selectAndSavePackagedConfigFile } from './packaged-config-selector';
 import { runConfigEditor } from './config-editor';
+import { applyConfigDrop } from './config-drop';
+
+// Windows service: a new config.json dropped here replaces the config at the next start.
+const CONFIG_DROP_DIR = 'C:\\IXCRouter\\config';
 
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const CONFIG_FILE = path.join(CONFIG_DIR, CONSTANT.CONFIGURATION.DEFAULT_CONFIG_FILE_NAME);
@@ -24,6 +28,10 @@ function isPackagedApp(): boolean {
 
 export function loadConfigFile(): Partial<EnvironmentConfig> {
     try {
+        if (process.platform === 'win32') {
+            applyConfigDrop(CONFIG_FILE, CONFIG_DROP_DIR);
+        }
+
         const isPackaged = isPackagedApp();
 
         // C during the countdown opens the editor. It may rewrite CONFIG_FILE, and the

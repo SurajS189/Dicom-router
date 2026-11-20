@@ -94,6 +94,13 @@ Section "Install"
     File "..\install-services.ps1"
     File "..\uninstall-services.ps1"
 
+    ; Logs and the new-config drop folder. Users get modify rights (SID S-1-5-32-545 = Users),
+    ; so anyone can read the logs and drop a config.json without admin rights.
+    CreateDirectory "$INSTDIR\logs"
+    CreateDirectory "$INSTDIR\config"
+    ExecWait 'icacls "$INSTDIR\logs" /grant *S-1-5-32-545:(OI)(CI)M'
+    ExecWait 'icacls "$INSTDIR\config" /grant *S-1-5-32-545:(OI)(CI)M'
+
     ; Visual C++ runtime, only when it is not already installed. Read the 64-bit registry view.
     SetRegView 64
     ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Installed"
