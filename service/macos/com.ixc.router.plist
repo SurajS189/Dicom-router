@@ -10,7 +10,9 @@
     </array>
     <key>RunAtLoad</key>
     <true/>
-    <!-- Restart after a crash or a kill, but not after a clean exit (a duplicate instance exits 0). -->
+    <!-- Always restart, including after a clean exit: the health checker recovers the router by sending
+         SIGTERM, which exits cleanly. A duplicate instance also exits 0 and is retried by launchd, which
+         throttles respawns to one per 10 seconds, so it cannot run away. -->
     <key>KeepAlive</key>
     <true/>
     <key>UserName</key>

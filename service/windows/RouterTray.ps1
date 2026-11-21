@@ -27,8 +27,9 @@ function Update-Status {
     $ready = $routerState -in @('Running', 'Stopped') -and $checkerState -in @('Running', 'Stopped')
     $start.Enabled = $ready -and ($routerState -eq 'Stopped' -or $checkerState -eq 'Stopped')
     $stop.Enabled = $ready -and ($routerState -eq 'Running' -or $checkerState -eq 'Running')
-    $restart.Enabled = $ready -and $routerState -eq 'Running'
-    $replace.Enabled = $restart.Enabled
+    # Stay available while the router is stopped so a bad configuration can be replaced.
+    $restart.Enabled = $ready
+    $replace.Enabled = $ready
 }
 
 function Invoke-RouterMaintenance([string]$Action, [string]$ConfigPath) {

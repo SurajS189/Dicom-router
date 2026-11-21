@@ -28,7 +28,11 @@ if ! as_operator /bin/test -f "$CONFIG"; then
         exit 1
     fi
     PICKED=$(launchctl asuser "$USER_ID" /usr/bin/sudo -u "$USER_NAME" /usr/bin/osascript \
-        -e 'POSIX path of (choose file with prompt "Select the Spark Router configuration file (config.json)")')
+        -e 'POSIX path of (choose file with prompt "Select the Spark Router configuration file (config.json)")') || PICKED=""
+    if [ -z "$PICKED" ]; then
+        echo "Spark Router: no configuration file was selected. Run the installer again." >&2
+        exit 1
+    fi
     as_operator /usr/local/ixc/ixc-router-control config validate "$PICKED"
     as_operator /usr/bin/install -m 600 "$PICKED" "$CONFIG"
 fi

@@ -16,6 +16,9 @@ const backup = `${config}.previous`;
 const router = mac ? 'com.ixc.router' : 'IXCRouter';
 const monitor = mac ? 'com.ixc.router.health' : 'IXCRouterHealth';
 
+// Messages from this class are written by this helper and are safe to show the operator.
+class OperatorError extends Error {}
+
 function run(program: string, args: string[]): string {
     return execFileSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: 60_000 }).trim();
 }
@@ -71,6 +74,9 @@ function editConfig(operation: string, selected?: string): string {
         }
         if (operation === 'install') {
             // Exclusive creation preserves a backup left behind by an earlier failed recovery.
+            if (fs.existsSync(backup)) {
+                throw new OperatorError(`A configuration backup from an earlier failed replacement exists at ${backup}. Check that ${config} is the configuration you want, then delete the backup and try again.`);
+            }
             fs.writeFileSync(backup, fs.readFileSync(config), { flag: 'wx', mode: 0o600 });
             try {
                 writeConfig(contents);
@@ -101,9 +107,11 @@ function editAsServiceUser(operation: string, selected?: string): string {
     try {
         return run('/usr/bin/sudo', args);
     } catch (error) {
-        if (operation === 'validate' && error && typeof error === 'object' && 'stderr' in error && typeof error.stderr === 'string') {
-            throw new Error(error.stderr.trim() || 'Could not validate the selected configuration.');
+        // The child prints only OperatorError messages, so relay them instead of the generic failure.
+        if (error && typeof error === 'object' && 'stderr' in error && typeof error.stderr === 'string' && error.stderr.trim()) {
+            throw new OperatorError(error.stderr.trim());
         }
+        if (operation === 'validate') throw new OperatorError('Could not validate the selected configuration.');
         throw error;
     }
 }
@@ -160,7 +168,7 @@ async function manage(action: string, selected?: string): Promise<void> {
     try {
         fs.mkdirSync(lock);
     } catch {
-        throw new Error('Another router maintenance operation is in progress or its lock needs administrator attention.');
+        throw new OperatorError(`Another router maintenance operation is in progress. If none is, an interrupted run left ${lock}; delete that folder as an administrator and try again.`);
     }
     let changed = false;
     let maintenanceStarted = false;
@@ -192,7 +200,15 @@ async function manage(action: string, selected?: string): Promise<void> {
         // Keep the backup until the router answers on the candidate's port and the checker is restarted.
         if (changed) await waitForHealth(port);
         await serviceAction(monitor, true);
-        if (changed) editAsServiceUser('finish');
+        if (changed) {
+            // The new configuration is live and healthy. A failure to delete the backup must not roll it back;
+            // the leftover backup is reported by the next replacement.
+            try {
+                editAsServiceUser('finish');
+            } catch {
+                // Intentionally ignored.
+            }
+        }
     } catch (error) {
         if (!maintenanceStarted) throw error;
         try {
@@ -225,6 +241,7 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
     // Child output may contain local paths or configuration details.
-    console.error(error instanceof Error && !('status' in error) && !('code' in error) ? error.message : 'Router maintenance could not access the service or configuration.');
+    const safe = error instanceof OperatorError || (error instanceof Error && !('status' in error) && !('code' in error));
+    console.error(safe ? (error as Error).message : 'Router maintenance could not access the service or configuration.');
     process.exitCode = 1;
 });

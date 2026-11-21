@@ -105,8 +105,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let available = servicesInstalled && !busy
         start.isEnabled = available && (!routerRunning || !checkerRunning)
         stop.isEnabled = available && (routerLoaded || checkerLoaded)
-        restart.isEnabled = available && routerRunning
-        replace.isEnabled = restart.isEnabled
+        // Restart and Replace must stay available while the router is down: a bad configuration
+        // is exactly what stops it, and Replace is how an operator recovers.
+        restart.isEnabled = available
+        replace.isEnabled = available
         for (button, menuItem) in zip(controlsButtons, [start, stop, restart, replace]) {
             button.isEnabled = menuItem.isEnabled
         }

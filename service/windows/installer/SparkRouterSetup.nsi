@@ -120,6 +120,16 @@ Section "Install"
         Abort
     ${EndIf}
 
+    ; Earlier versions installed to C:\IXCRouter. The services now run from $INSTDIR, so remove the
+    ; old program files. Logs and any other files are left, and RMDir only removes an empty folder.
+    ${If} $INSTDIR != "C:\IXCRouter"
+    ${AndIf} ${FileExists} "C:\IXCRouter\IXCRouter.exe"
+        Delete "C:\IXCRouter\*.exe"
+        Delete "C:\IXCRouter\*.xml"
+        Delete "C:\IXCRouter\*.ps1"
+        RMDir "C:\IXCRouter"
+    ${EndIf}
+
     SetShellVarContext all
     CreateShortCut "$SMSTARTUP\Spark Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
     CreateShortCut "$SMPROGRAMS\Spark Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
