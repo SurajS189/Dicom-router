@@ -7,7 +7,7 @@
 import * as http from 'http';
 import * as path from 'path';
 import * as fs from 'fs';
-import { spawn } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import cron from 'node-cron';
 
 import { loadConfigFile } from '../router-manager/configuration-manager/environment';
@@ -77,6 +77,22 @@ function resolveBinaryPath(overridePath?: string): string {
     return path.join(baseDir, filename);
 }
 
+function restartManagedRouter(): boolean {
+    if (process.platform === 'darwin') {
+        // The router and checker share an unprivileged service account. launchd restarts
+        // the router after it shuts down, so the checker never launches a second copy.
+        const output = execFileSync('/bin/launchctl', ['print', 'system/com.ixc.router'], { encoding: 'utf8', timeout: 5000 });
+        const pid = /^\s*pid = (\d+)$/m.exec(output)?.[1];
+        if (pid) process.kill(Number(pid), 'SIGTERM');
+        return true;
+    }
+    if (process.platform === 'win32') {
+        execFileSync(path.join(path.dirname(process.execPath), 'IXCRouter.exe'), ['restart'], { windowsHide: true, timeout: 45_000 });
+        return true;
+    }
+    throw new Error('Unsupported router service platform');
+}
+
 // Binary Starter
 function startRouterBinary(): boolean {
     const binaryPath = resolveBinaryPath(config.HEALTH_CHECK_ROUTER_FILE_PATH);
@@ -120,7 +136,7 @@ function startRouterBinary(): boolean {
 
 // Monitor
 async function monitor(config: Partial<EnvironmentConfig>) {
-    const rawPort = config.ORTHANC_MANAGER_PORT;
+    const rawPort = config.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
     const port = Number(rawPort);
 
     if (!rawPort || !Number.isInteger(port) || port < 1 || port > 65535) {
@@ -136,7 +152,7 @@ async function monitor(config: Partial<EnvironmentConfig>) {
     let isEvaluating = false;
     let isRestarting = false;
 
-    const evaluate = async () => {
+    const evaluate = async() => {
         if (isEvaluating) {
             logger.warn('Skipping health check: previous execution still running');
             return;
@@ -180,7 +196,7 @@ async function monitor(config: Partial<EnvironmentConfig>) {
                 logger.info('Restarting router application after failed retries...');
 
                 try {
-                    const started = startRouterBinary();
+                    const started = process.env.IXC_ROUTER_MANAGED_SERVICE === '1' ? restartManagedRouter() : startRouterBinary();
                     if (started) {
                         const restartCheckIntervalMs = RESTART_CHECK_INTERVAL_MS;
                         const restartTimeoutMs = RESTART_TIMEOUT_MS;

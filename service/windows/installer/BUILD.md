@@ -11,6 +11,7 @@ The installer is built with NSIS, so it can be built on this Mac.
 |---|---|
 | `build/windows-site/ixc-router-win-x64.exe` | the router (`pkg . --targets node24-win-x64`) |
 | `build/windows-site/ixc-router-health-checker-win-x64.exe` | the health checker (`npm run health-checker:bundle` + `pkg` for `node24-win-x64`) |
+| `build/windows-site/ixc-router-control-win-x64.exe` | the maintenance helper (built by `npm run pkg:win-with-health-checker`) |
 | `build/windows-site/WinSW-x64.exe` | the service wrapper |
 | `service/windows/*.xml`, `*.ps1` | service definitions and install scripts |
 
@@ -29,7 +30,9 @@ Output: `build/installer/SparkRouterSetup.exe`.
 5. `Invoke-WebRequest http://localhost:3500/health -UseBasicParsing` returns `200`.
 6. Crash test: `taskkill /F /IM ixc-router-win-x64.exe`. The router is back within about 10 seconds.
 7. Reboot without logging in. Repeat step 4.
-8. Uninstall from Windows Settings → Apps. The config folder stays.
+8. Log in and open the Spark Router tray menu. Check status, restart the router, and verify both services recover.
+9. Replace the config with malformed JSON and verify that the original remains active. On a disposable test machine, repeat with valid JSON whose Orthanc manager port conflicts with the HL7 listener. Verify that the previous configuration is restored and both services come back.
+10. Uninstall from Windows Settings → Apps. The config folder stays.
 
 ## Known limits
 - The Homebrew NSIS build only includes 32-bit stubs, so the installer is 32-bit. It reaches the 64-bit places it needs through `Sysnative` (config folder) and the 64-bit registry view (VC runtime check). Verify both on the test PC.

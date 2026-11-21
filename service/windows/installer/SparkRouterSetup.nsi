@@ -19,7 +19,7 @@ SetCompressor /SOLID lzma
 
 Name "${APP_NAME}"
 OutFile "..\..\..\build\installer\SparkRouterSetup.exe"
-InstallDir "C:\IXCRouter"
+InstallDir "$PROGRAMFILES64\Spark Router"
 ShowInstDetails show
 
 Var ConfigPath
@@ -89,6 +89,8 @@ Section "Install"
     File "${BUILD_DIR}\ixc-router-win-x64.exe"
     File "${BUILD_DIR}\ixc-router-health-checker-win-x64.exe"
     File "${BUILD_DIR}\WinSW-x64.exe"
+    File "${BUILD_DIR}\ixc-router-control-win-x64.exe"
+    File "..\RouterTray.ps1"
     File "..\IXCRouter.xml"
     File "..\IXCRouterHealth.xml"
     File "..\install-services.ps1"
@@ -117,6 +119,10 @@ Section "Install"
         Abort
     ${EndIf}
 
+    SetShellVarContext all
+    CreateShortCut "$SMSTARTUP\Spark Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
+    CreateShortCut "$SMPROGRAMS\Spark Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
+
     WriteUninstaller "$INSTDIR\uninstall.exe"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "DisplayName" "${APP_NAME}"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "DisplayVersion" "${APP_VERSION}"
@@ -128,6 +134,9 @@ Section "Install"
 SectionEnd
 
 Section "Uninstall"
+    SetShellVarContext all
+    Delete "$SMSTARTUP\Spark Router.lnk"
+    Delete "$SMPROGRAMS\Spark Router.lnk"
     ; Stops and removes both services. The config folder is kept on purpose.
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\uninstall-services.ps1" -InstallDir "$INSTDIR"'
     Delete "$INSTDIR\uninstall.exe"

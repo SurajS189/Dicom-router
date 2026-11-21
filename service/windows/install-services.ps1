@@ -17,15 +17,21 @@ param(
 $ErrorActionPreference = 'Stop'
 $services = @('IXCRouter', 'IXCRouterHealth')
 
+# Stop the checker first so it cannot restart the router during an upgrade.
+foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
+    $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
+    if (-not $service) { continue }
+
+    Stop-Service -InputObject $service
+    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(40))
+    $service.Dispose()
+    & sc.exe delete $svc | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not remove the existing $svc service." }
+}
+
 foreach ($svc in $services) {
     $xml = Join-Path $PSScriptRoot "$svc.xml"
     $target = Join-Path $InstallDir "$svc.exe"
-
-    # Stop and remove any existing copy first, so the wrapper file is not in use when replaced.
-    if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-        & $target stop | Out-Null
-        & $target uninstall | Out-Null
-    }
 
     # WinSW expects <id>.exe and <id>.xml side by side.
     if ([IO.Path]::GetFullPath($WinSwPath) -ne [IO.Path]::GetFullPath($target)) {
@@ -37,9 +43,11 @@ foreach ($svc in $services) {
         Copy-Item -Force $xml $xmlTarget
     }
     & $target install
+    if ($LASTEXITCODE -ne 0) { throw "Could not install $svc." }
     # Restart the service after a crash: 5s, 10s, then 30s. Reset the failure count after a day.
     & sc.exe failure $svc reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
     & $target start
+    if ($LASTEXITCODE -ne 0) { throw "Could not start $svc." }
 }
 
 # A service can sit in StartPending for a few seconds after "start" returns, so wait for Running

@@ -1,10 +1,16 @@
 #!/bin/sh
-# Stops and removes the Spark Router. Keeps the config in ~/.spark-dicom-router.
-USER_NAME=$(stat -f%Su /dev/console)
-USER_ID=$(id -u "$USER_NAME")
-for label in com.ixc.router com.ixc.router.health; do
-    launchctl bootout "gui/$USER_ID" "/Library/LaunchAgents/$label.plist" 2>/dev/null || true
-    rm -f "/Library/LaunchAgents/$label.plist"
+# Run with sudo. Preserve the operator's config and data.
+set -eu
+[ "$(id -u)" -eq 0 ] || { echo 'Run this script with sudo.' >&2; exit 1; }
+for label in com.ixc.router.tray com.ixc.router.health com.ixc.router; do
+    launchctl bootout "system/$label" 2>/dev/null || true
+    for user in $(who | awk '{print $1}' | sort -u); do
+        uid=$(id -u "$user") || continue
+        launchctl bootout "gui/$uid/$label" 2>/dev/null || true
+    done
+    rm -f "/Library/LaunchDaemons/$label.plist" "/Library/LaunchAgents/$label.plist"
 done
-rm -rf /usr/local/ixc
-echo "Spark Router removed. The configuration in ~/.spark-dicom-router was kept."
+rm -f /usr/local/ixc/ixc-router-control /usr/local/ixc/ixc-router-tray \
+    /usr/local/ixc/ixc-router-macos-arm64 /usr/local/ixc/ixc-router-health-checker-macos-arm64 \
+    /usr/local/ixc/com.ixc.router.plist /usr/local/ixc/com.ixc.router.health.plist /usr/local/ixc/uninstall.sh
+echo "Spark Router removed. The operator's configuration and data were kept."

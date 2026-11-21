@@ -35,9 +35,12 @@
     "health-checker:pkg:mac:x64": "pkg dist-bundle-health-checker/health-check.js --targets node24-macos-x64 --output build/ixc-router-health-checker-macos-x64",
     "health-checker:pkg:mac": "npm run health-checker:pkg:mac:arm64 && npm run health-checker:pkg:mac:x64",
     "health-checker:pkg:all": "npm run health-checker:pkg:win && npm run health-checker:pkg:mac",
-    "pkg:win-with-health-checker": "npm run pkg:win && npm run health-checker:bundle && npm run health-checker:pkg:win",
-    "pkg:mac-with-health-checker": "npm run pkg:mac && npm run health-checker:bundle && npm run health-checker:pkg:mac",
-    "pkg:all-with-health-checker": "npm run pkg:all && npm run health-checker:bundle && npm run health-checker:pkg:all"
+    "pkg:win-with-health-checker": "npm run pkg:win && npm run health-checker:bundle && npm run health-checker:pkg:win && npm run router-control:bundle && npm run router-control:pkg:win",
+    "pkg:mac-with-health-checker": "npm run pkg:mac && npm run health-checker:bundle && npm run health-checker:pkg:mac && npm run router-control:bundle && npm run router-control:pkg:mac",
+    "pkg:all-with-health-checker": "npm run pkg:all && npm run health-checker:bundle && npm run health-checker:pkg:all && npm run router-control:bundle && npm run router-control:pkg:mac && npm run router-control:pkg:win",
+    "router-control:bundle": "tsup service/control/router-control.ts --out-dir build/router-control",
+    "router-control:pkg:win": "pkg build/router-control/router-control.js --targets node24-win-x64 --output build/ixc-router-control-win-x64.exe",
+    "router-control:pkg:mac": "pkg build/router-control/router-control.js --targets node24-macos-arm64 --output build/ixc-router-control-macos-arm64"
   },
   "engines": {
     "node": ">=24"

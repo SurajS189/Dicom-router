@@ -12,15 +12,13 @@
     <true/>
     <!-- Restart after a crash or a kill, but not after a clean exit (a duplicate instance exits 0). -->
     <key>KeepAlive</key>
+    <true/>
+    <key>UserName</key>
+    <string>nobody</string>
+    <key>EnvironmentVariables</key>
     <dict>
-        <key>SuccessfulExit</key>
-        <false/>
+        <key>IXC_ROUTER_MANAGED_SERVICE</key>
+        <string>1</string>
     </dict>
-    <key>ProcessType</key>
-    <string>Interactive</string>
-    <key>StandardOutPath</key>
-    <string>/tmp/ixc-router.out.log</string>
-    <key>StandardErrorPath</key>
-    <string>/tmp/ixc-router.err.log</string>
 </dict>
 </plist>

@@ -1,0 +1,188 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import cron from 'node-cron';
+import CONSTANT from '../../router-manager/utilities/constant';
+
+const mac = process.platform === 'darwin';
+const installDir = path.dirname(process.execPath);
+const windows = process.env.SystemRoot ?? 'C:\\Windows';
+const serviceHome = mac ? os.homedir() : path.join(windows, 'System32', 'config', 'systemprofile');
+const config = path.join(serviceHome, '.spark-dicom-router', 'config.json');
+const backup = `${config}.previous`;
+const router = mac ? 'com.ixc.router' : 'IXCRouter';
+const monitor = mac ? 'com.ixc.router.health' : 'IXCRouterHealth';
+
+function run(program: string, args: string[]): string {
+    return execFileSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: 60_000 }).trim();
+}
+
+function plist(label: string): string {
+    return `/Library/LaunchDaemons/${label}.plist`;
+}
+
+function configPort(contents: string): number {
+    const value = JSON.parse(contents);
+    if (!value || Array.isArray(value) || typeof value !== 'object') {
+        throw new Error('Select a router configuration JSON object.');
+    }
+    for (const key of ['ORTHANC_MANAGER_PORT', 'FHIR_PORT', 'HL7_PORT', 'LABMAT_PORT']) {
+        const port = value[key];
+        if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) {
+            throw new Error(`${key} must be an integer between 1 and 65535.`);
+        }
+    }
+    if (value.HEALTH_CHECK_CRON_SCHEDULE !== undefined && (typeof value.HEALTH_CHECK_CRON_SCHEDULE !== 'string' || !cron.validate(value.HEALTH_CHECK_CRON_SCHEDULE))) {
+        throw new Error('HEALTH_CHECK_CRON_SCHEDULE must be a valid cron schedule.');
+    }
+    return value.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
+}
+
+function writeConfig(contents: string): void {
+    const temporary = fs.mkdtempSync(path.join(path.dirname(config), '.replace-'));
+    try {
+        const staged = path.join(temporary, 'config.json');
+        fs.writeFileSync(staged, contents, { mode: 0o600 });
+        fs.renameSync(staged, config);
+    } finally {
+        fs.rmSync(temporary, { recursive: true });
+    }
+}
+
+function editConfig(operation: string, selected?: string): string {
+    if (operation === 'validate' || operation === 'install') {
+        const contents = fs.readFileSync(selected!, 'utf8');
+        let port: number;
+        try {
+            port = configPort(contents);
+        } catch (error) {
+            if (error instanceof SyntaxError) throw new Error('The selected file is not valid JSON.');
+            throw error;
+        }
+        if (operation === 'install') {
+            fs.writeFileSync(backup, fs.readFileSync(config), { flag: 'wx', mode: 0o600 });
+            try {
+                writeConfig(contents);
+            } catch (error) {
+                fs.unlinkSync(backup);
+                throw error;
+            }
+        }
+        return String(port);
+    }
+    if (operation === 'restore') {
+        writeConfig(fs.readFileSync(backup, 'utf8'));
+    } else if (operation === 'finish') {
+        fs.unlinkSync(backup);
+    }
+    return '';
+}
+
+function editAsServiceUser(operation: string, selected?: string): string {
+    if (!mac) {
+        return editConfig(operation, selected);
+    }
+    const name = run('/usr/bin/plutil', ['-extract', 'UserName', 'raw', plist(router)]);
+    if (!name || name === 'root') throw new Error('The router service account is missing.');
+    const args = ['-H', '-u', name, '--', process.execPath, 'config', operation];
+    if (selected) args.push(selected);
+    try {
+        return run('/usr/bin/sudo', args);
+    } catch (error) {
+        if (operation === 'validate' && error && typeof error === 'object' && 'stderr' in error && typeof error.stderr === 'string') {
+            throw new Error(error.stderr.trim() || 'Could not validate the selected configuration.');
+        }
+        throw error;
+    }
+}
+
+function serviceAction(label: string, start: boolean): void {
+    if (mac) {
+        if (!start) {
+            try {
+                run('/bin/launchctl', ['print', `system/${label}`]);
+            } catch {
+                return;
+            }
+        }
+        run('/bin/launchctl', [start ? 'bootstrap' : 'bootout', 'system', plist(label)]);
+        return;
+    }
+    const powershell = path.join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const verb = start ? 'Start' : 'Stop';
+    const status = start ? 'Running' : 'Stopped';
+    const command = `$ErrorActionPreference = 'Stop'; $s = Get-Service -Name '${label}'; ${verb}-Service -InputObject $s; $s.WaitForStatus('${status}', [TimeSpan]::FromSeconds(40))`;
+    run(powershell, ['-NoProfile', '-NonInteractive', '-Command', command]);
+}
+
+async function waitForHealth(port: string): Promise<void> {
+    const deadline = Date.now() + CONSTANT.ROUTER_HEALTH_CHECK.RESTART_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+        try {
+            const response = await fetch(`http://127.0.0.1:${port}${CONSTANT.ROUTER_HEALTH_CHECK.HEALTH_ENDPOINT}`, { signal: AbortSignal.timeout(1500) });
+            if (response.ok && (await response.text()) === 'Router is healthy.') return;
+        } catch {
+            // The router may still be starting.
+        }
+        await delay(1000);
+    }
+    throw new Error('The router did not become healthy after restart.');
+}
+
+async function manage(selected?: string): Promise<void> {
+    const lock = path.join(installDir, '.router-control.lock');
+    try {
+        fs.mkdirSync(lock);
+    } catch {
+        throw new Error('Another router maintenance operation is in progress or its lock needs administrator attention.');
+    }
+    let changed = false;
+    let maintenanceStarted = false;
+    try {
+        if (selected) editAsServiceUser('validate', selected);
+        maintenanceStarted = true;
+        serviceAction(monitor, false);
+        serviceAction(router, false);
+        const port = selected ? editAsServiceUser('install', selected) : '';
+        changed = Boolean(selected);
+        serviceAction(router, true);
+        if (changed) await waitForHealth(port);
+        serviceAction(monitor, true);
+        if (changed) editAsServiceUser('finish');
+    } catch (error) {
+        if (!maintenanceStarted) throw error;
+        try {
+            serviceAction(monitor, false);
+            serviceAction(router, false);
+            if (changed) editAsServiceUser('restore');
+            serviceAction(router, true);
+            serviceAction(monitor, true);
+            if (changed) editAsServiceUser('finish');
+        } catch {
+            throw new Error('Service recovery failed. Contact support before retrying. Any previous configuration backup has been kept.');
+        }
+        throw new Error(changed ? 'The new configuration failed startup. The previous configuration was restored.' : 'Router maintenance failed. The services were started again.');
+    } finally {
+        fs.rmdirSync(lock);
+    }
+}
+
+async function main(): Promise<void> {
+    const [, , action, argument, selected] = process.argv;
+    if (action === 'config' && mac && process.getuid?.() !== 0) {
+        if (!['validate', 'install', 'restore', 'finish'].includes(argument)) throw new Error('Invalid configuration operation.');
+        console.log(editConfig(argument, selected));
+    } else if (action === 'restart' || (action === 'replace' && argument && path.isAbsolute(argument))) {
+        await manage(action === 'replace' ? argument : undefined);
+    } else {
+        throw new Error('Invalid router maintenance command.');
+    }
+}
+
+main().catch((error: unknown) => {
+    // Child output may contain local paths or configuration details.
+    console.error(error instanceof Error && !('status' in error) && !('code' in error) ? error.message : 'Router maintenance could not access the service or configuration.');
+    process.exitCode = 1;
+});
