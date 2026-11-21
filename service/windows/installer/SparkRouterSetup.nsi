@@ -19,6 +19,7 @@ SetCompressor /SOLID lzma
 
 Name "${APP_NAME}"
 OutFile "..\..\..\build\installer\SparkRouterSetup.exe"
+; The tray launches the maintenance helper with elevation, so install it under Program Files.
 InstallDir "$PROGRAMFILES64\Spark Router"
 ShowInstDetails show
 

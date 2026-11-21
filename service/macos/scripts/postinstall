@@ -5,6 +5,7 @@ set -eu
 PLIST_DIR=/Library/LaunchDaemons
 ROUTER_PLIST=$PLIST_DIR/com.ixc.router.plist
 CONSOLE_USER=$(stat -f%Su /dev/console)
+# A reinstall may be run by a different administrator. Keep the installed service identity.
 USER_NAME=$(/usr/bin/plutil -extract UserName raw "$ROUTER_PLIST" 2>/dev/null || true)
 USER_NAME=${USER_NAME:-$CONSOLE_USER}
 case "$USER_NAME" in root|loginwindow|_mbsetupuser|'')
@@ -42,6 +43,7 @@ for label in com.ixc.router.health com.ixc.router; do
         rm -f "$legacy"
     fi
     plist="$PLIST_DIR/$label.plist"
+    # Keep package templates separate so an upgrade can read the previous account before rewriting the live plists.
     staged=$(mktemp "$PLIST_DIR/$label.XXXXXX")
     cp "/usr/local/ixc/$label.plist" "$staged"
     /usr/bin/plutil -replace UserName -string "$USER_NAME" "$staged"
@@ -55,6 +57,7 @@ for label in com.ixc.router com.ixc.router.health; do
     launchctl bootstrap system "$PLIST_DIR/$label.plist"
 done
 
+# Only the tray runs in the interactive session. Future logins load it from LaunchAgents.
 if launchctl print "gui/$CONSOLE_UID" >/dev/null 2>&1; then
     launchctl bootout "gui/$CONSOLE_UID/com.ixc.router.tray" 2>/dev/null || true
     launchctl bootstrap "gui/$CONSOLE_UID" /Library/LaunchAgents/com.ixc.router.tray.plist

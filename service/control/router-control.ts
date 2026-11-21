@@ -9,6 +9,7 @@ import CONSTANT from '../../router-manager/utilities/constant';
 const mac = process.platform === 'darwin';
 const installDir = path.dirname(process.execPath);
 const windows = process.env.SystemRoot ?? 'C:\\Windows';
+// WinSW runs as LocalSystem. An elevated tray command still runs under the interactive administrator.
 const serviceHome = mac ? os.homedir() : path.join(windows, 'System32', 'config', 'systemprofile');
 const config = path.join(serviceHome, '.spark-dicom-router', 'config.json');
 const backup = `${config}.previous`;
@@ -41,6 +42,7 @@ function configPort(contents: string): number {
 }
 
 function writeConfig(contents: string): void {
+    // Stage alongside config.json so the final rename stays on the same filesystem.
     const temporary = fs.mkdtempSync(path.join(path.dirname(config), '.replace-'));
     try {
         const staged = path.join(temporary, 'config.json');
@@ -62,6 +64,7 @@ function editConfig(operation: string, selected?: string): string {
             throw error;
         }
         if (operation === 'install') {
+            // Exclusive creation preserves a backup left behind by an earlier failed recovery.
             fs.writeFileSync(backup, fs.readFileSync(config), { flag: 'wx', mode: 0o600 });
             try {
                 writeConfig(contents);
@@ -84,6 +87,7 @@ function editAsServiceUser(operation: string, selected?: string): string {
     if (!mac) {
         return editConfig(operation, selected);
     }
+    // Only launchctl needs root on macOS. Use the daemon's account for access to its home.
     const name = run('/usr/bin/plutil', ['-extract', 'UserName', 'raw', plist(router)]);
     if (!name || name === 'root') throw new Error('The router service account is missing.');
     const args = ['-H', '-u', name, '--', process.execPath, 'config', operation];
@@ -132,6 +136,7 @@ async function waitForHealth(port: string): Promise<void> {
 }
 
 async function manage(selected?: string): Promise<void> {
+    // Multiple login sessions can open a tray, so serialize maintenance in the shared install directory.
     const lock = path.join(installDir, '.router-control.lock');
     try {
         fs.mkdirSync(lock);
@@ -141,13 +146,16 @@ async function manage(selected?: string): Promise<void> {
     let changed = false;
     let maintenanceStarted = false;
     try {
+        // Reject invalid input before downtime. The install step validates the bytes it actually writes.
         if (selected) editAsServiceUser('validate', selected);
         maintenanceStarted = true;
+        // Stop the checker first so it cannot restart the router during maintenance.
         serviceAction(monitor, false);
         serviceAction(router, false);
         const port = selected ? editAsServiceUser('install', selected) : '';
         changed = Boolean(selected);
         serviceAction(router, true);
+        // Keep the backup until the router answers on the candidate's port and the checker is restarted.
         if (changed) await waitForHealth(port);
         serviceAction(monitor, true);
         if (changed) editAsServiceUser('finish');

@@ -56,6 +56,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         restart.isEnabled = false
         replace.isEnabled = false
         status.title = "Router maintenance in progress…"
+        // Ask for administrator authorization only for maintenance. Pass the selected path as a quoted argument.
         let script = """
         on run argv
             set commandText to "/usr/local/ixc/ixc-router-control " & quoted form of item 1 of argv
