@@ -33,14 +33,33 @@ if ! as_operator /bin/test -f "$CONFIG"; then
     as_operator /usr/bin/install -m 600 "$PICKED" "$CONFIG"
 fi
 
+unload_job() {
+    target=$1
+    if ! launchctl print "$target" >/dev/null 2>&1; then
+        return 0
+    fi
+    echo "Spark Router: unloading $target"
+    launchctl bootout "$target"
+    # bootout can return before the process exits and launchd removes the job.
+    remaining=40
+    while launchctl print "$target" >/dev/null 2>&1; do
+        if [ "$remaining" -eq 0 ]; then
+            echo "Spark Router: timed out unloading $target" >&2
+            return 1
+        fi
+        sleep 1
+        remaining=$((remaining - 1))
+    done
+}
+
 for label in com.ixc.router.health com.ixc.router; do
-    launchctl bootout "system/$label" 2>/dev/null || true
+    unload_job "system/$label"
     # Remove the legacy global agent and unload it from each active GUI session.
     legacy="/Library/LaunchAgents/$label.plist"
     if [ -f "$legacy" ]; then
         for user in $(who | awk '{print $1}' | sort -u); do
             uid=$(id -u "$user") || continue
-            launchctl bootout "gui/$uid/$label" 2>/dev/null || true
+            unload_job "gui/$uid/$label"
         done
         rm -f "$legacy"
     fi
@@ -56,11 +75,13 @@ for label in com.ixc.router.health com.ixc.router; do
 done
 
 for label in com.ixc.router com.ixc.router.health; do
+    echo "Spark Router: loading system/$label"
     launchctl bootstrap system "$PLIST_DIR/$label.plist"
 done
 
 # Only the tray runs in the interactive session. Future logins load it from LaunchAgents.
 if launchctl print "gui/$CONSOLE_UID" >/dev/null 2>&1; then
-    launchctl bootout "gui/$CONSOLE_UID/com.ixc.router.tray" 2>/dev/null || true
+    unload_job "gui/$CONSOLE_UID/com.ixc.router.tray"
+    echo "Spark Router: loading gui/$CONSOLE_UID/com.ixc.router.tray"
     launchctl bootstrap "gui/$CONSOLE_UID" /Library/LaunchAgents/com.ixc.router.tray.plist
 fi

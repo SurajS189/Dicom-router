@@ -102,16 +102,28 @@ function editAsServiceUser(operation: string, selected?: string): string {
     }
 }
 
-function serviceAction(label: string, start: boolean): void {
+function macJobExists(label: string): boolean {
+    try {
+        run('/bin/launchctl', ['print', `system/${label}`]);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function serviceAction(label: string, start: boolean): Promise<void> {
     if (mac) {
-        if (!start) {
-            try {
-                run('/bin/launchctl', ['print', `system/${label}`]);
-            } catch {
-                return;
+        if (start) {
+            run('/bin/launchctl', ['bootstrap', 'system', plist(label)]);
+        } else if (macJobExists(label)) {
+            run('/bin/launchctl', ['bootout', `system/${label}`]);
+            // launchd can still own the label after bootout returns.
+            const deadline = Date.now() + 40_000;
+            while (macJobExists(label)) {
+                if (Date.now() >= deadline) throw new Error(`Timed out unloading ${label}.`);
+                await delay(250);
             }
         }
-        run('/bin/launchctl', [start ? 'bootstrap' : 'bootout', 'system', plist(label)]);
         return;
     }
     const powershell = path.join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -150,23 +162,23 @@ async function manage(selected?: string): Promise<void> {
         if (selected) editAsServiceUser('validate', selected);
         maintenanceStarted = true;
         // Stop the checker first so it cannot restart the router during maintenance.
-        serviceAction(monitor, false);
-        serviceAction(router, false);
+        await serviceAction(monitor, false);
+        await serviceAction(router, false);
         const port = selected ? editAsServiceUser('install', selected) : '';
         changed = Boolean(selected);
-        serviceAction(router, true);
+        await serviceAction(router, true);
         // Keep the backup until the router answers on the candidate's port and the checker is restarted.
         if (changed) await waitForHealth(port);
-        serviceAction(monitor, true);
+        await serviceAction(monitor, true);
         if (changed) editAsServiceUser('finish');
     } catch (error) {
         if (!maintenanceStarted) throw error;
         try {
-            serviceAction(monitor, false);
-            serviceAction(router, false);
+            await serviceAction(monitor, false);
+            await serviceAction(router, false);
             if (changed) editAsServiceUser('restore');
-            serviceAction(router, true);
-            serviceAction(monitor, true);
+            await serviceAction(router, true);
+            await serviceAction(monitor, true);
             if (changed) editAsServiceUser('finish');
         } catch {
             throw new Error('Service recovery failed. Contact support before retrying. Any previous configuration backup has been kept.');
