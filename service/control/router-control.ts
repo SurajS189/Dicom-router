@@ -54,6 +54,12 @@ function writeConfig(contents: string): void {
 }
 
 function editConfig(operation: string, selected?: string): string {
+    if (operation === 'current') {
+        const current = JSON.parse(fs.readFileSync(config, 'utf8'));
+        const port = Number(current.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('The current ORTHANC_MANAGER_PORT is invalid.');
+        return String(port);
+    }
     if (operation === 'validate' || operation === 'install') {
         const contents = fs.readFileSync(selected!, 'utf8');
         let port: number;
@@ -113,9 +119,10 @@ function macJobExists(label: string): boolean {
 
 async function serviceAction(label: string, start: boolean): Promise<void> {
     if (mac) {
-        if (start) {
+        const loaded = macJobExists(label);
+        if (start && !loaded) {
             run('/bin/launchctl', ['bootstrap', 'system', plist(label)]);
-        } else if (macJobExists(label)) {
+        } else if (!start && loaded) {
             run('/bin/launchctl', ['bootout', `system/${label}`]);
             // launchd can still own the label after bootout returns.
             const deadline = Date.now() + 40_000;
@@ -144,10 +151,10 @@ async function waitForHealth(port: string): Promise<void> {
         }
         await delay(1000);
     }
-    throw new Error('The router did not become healthy after restart.');
+    throw new Error('The router did not become healthy after startup.');
 }
 
-async function manage(selected?: string): Promise<void> {
+async function manage(action: string, selected?: string): Promise<void> {
     // Multiple login sessions can open a tray, so serialize maintenance in the shared install directory.
     const lock = path.join(installDir, '.router-control.lock');
     try {
@@ -158,6 +165,21 @@ async function manage(selected?: string): Promise<void> {
     let changed = false;
     let maintenanceStarted = false;
     try {
+        if (action === 'stop') {
+            // The health checker must stay down while the operator has the router stopped.
+            await serviceAction(monitor, false);
+            await serviceAction(router, false);
+            return;
+        }
+        if (action === 'start') {
+            const port = editAsServiceUser('current');
+            // If the router stopped on its own, suspend the checker during this manual start too.
+            await serviceAction(monitor, false);
+            await serviceAction(router, true);
+            await waitForHealth(port);
+            await serviceAction(monitor, true);
+            return;
+        }
         // Reject invalid input before downtime. The install step validates the bytes it actually writes.
         if (selected) editAsServiceUser('validate', selected);
         maintenanceStarted = true;
@@ -192,10 +214,10 @@ async function manage(selected?: string): Promise<void> {
 async function main(): Promise<void> {
     const [, , action, argument, selected] = process.argv;
     if (action === 'config' && mac && process.getuid?.() !== 0) {
-        if (!['validate', 'install', 'restore', 'finish'].includes(argument)) throw new Error('Invalid configuration operation.');
+        if (!['current', 'validate', 'install', 'restore', 'finish'].includes(argument)) throw new Error('Invalid configuration operation.');
         console.log(editConfig(argument, selected));
-    } else if (action === 'restart' || (action === 'replace' && argument && path.isAbsolute(argument))) {
-        await manage(action === 'replace' ? argument : undefined);
+    } else if (['start', 'stop', 'restart'].includes(action) || (action === 'replace' && argument && path.isAbsolute(argument))) {
+        await manage(action, action === 'replace' ? argument : undefined);
     } else {
         throw new Error('Invalid router maintenance command.');
     }

@@ -30,7 +30,7 @@ Output: `build/installer/SparkRouterSetup.exe`.
 5. `Invoke-WebRequest http://localhost:3500/health -UseBasicParsing` returns `200`.
 6. Crash test: `taskkill /F /IM ixc-router-win-x64.exe`. The router is back within about 10 seconds.
 7. Reboot without logging in. Repeat step 4.
-8. Log in and open the Spark Router tray menu. Check status, restart the router, and verify both services recover.
+8. Log in and open the Spark Router tray menu. Check status, stop the router, and verify both services stay stopped. Start the router and verify the checker comes up after the router returns healthy. Exercise restart, then stop again and verify both services start after a reboot.
 9. Replace the config with malformed JSON and verify that the original remains active. On a disposable test machine, repeat with valid JSON whose Orthanc manager port conflicts with the HL7 listener. Verify that the previous configuration is restored and both services come back.
 10. Uninstall from Windows Settings → Apps. The config folder stays.
 

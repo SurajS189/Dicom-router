@@ -3,6 +3,8 @@ import AppKit
 final class RouterTray: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private let status = NSMenuItem(title: "Checking router status…", action: nil, keyEquivalent: "")
+    private let start = NSMenuItem(title: "Start Router", action: #selector(startRouter), keyEquivalent: "")
+    private let stop = NSMenuItem(title: "Stop Router…", action: #selector(stopRouter), keyEquivalent: "")
     private let restart = NSMenuItem(title: "Restart Router…", action: #selector(restartRouter), keyEquivalent: "")
     private let replace = NSMenuItem(title: "Replace Configuration…", action: #selector(replaceConfig), keyEquivalent: "")
     private var controlsWindow: NSWindow?
@@ -10,6 +12,11 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private var controlsButtons: [NSButton] = []
     private var timer: Timer?
     private var busy = false
+    private var routerLoaded = false
+    private var routerRunning = false
+    private var checkerLoaded = false
+    private var checkerRunning = false
+    private var servicesInstalled = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // AppKit needs a WindowServer connection before it can create status items.
@@ -32,13 +39,15 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         menu.autoenablesItems = false
         let controls = NSMenuItem(title: "Open Spark Router…", action: #selector(showControls), keyEquivalent: "")
         controls.target = self
-        for entry in [status, .separator(), restart, replace, controls, .separator(),
+        for entry in [status, .separator(), start, stop, restart, replace, controls, .separator(),
                       NSMenuItem(title: "Quit Tray", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")] {
             if entry.action == #selector(NSApplication.terminate(_:)) { entry.target = NSApp }
             menu.addItem(entry)
         }
-        restart.target = self
-        replace.target = self
+        for command in [start, stop, restart, replace] {
+            command.target = self
+        }
+        updateActions()
         item.menu = menu
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -56,18 +65,20 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     @objc private func showControls() {
         if controlsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 330, height: 145),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 220),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Spark Router"
             window.isReleasedWhenClosed = false
 
+            let startButton = NSButton(title: "Start Router", target: self, action: #selector(startRouter))
+            let stopButton = NSButton(title: "Stop Router…", target: self, action: #selector(stopRouter))
             let restartButton = NSButton(title: "Restart Router…", target: self, action: #selector(restartRouter))
             let replaceButton = NSButton(title: "Replace Configuration…", target: self, action: #selector(replaceConfig))
-            controlsButtons = [restartButton, replaceButton]
-            controlsButtons.forEach { $0.isEnabled = !busy }
+            controlsButtons = [startButton, stopButton, restartButton, replaceButton]
+            updateActions()
             controlsStatus.stringValue = status.title
 
-            let stack = NSStackView(views: [controlsStatus, restartButton, replaceButton])
+            let stack = NSStackView(views: [controlsStatus, startButton, stopButton, restartButton, replaceButton])
             stack.orientation = .vertical
             stack.spacing = 10
             stack.translatesAutoresizingMaskIntoConstraints = false
@@ -90,16 +101,62 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         controlsStatus.stringValue = text
     }
 
+    private func updateActions() {
+        let available = servicesInstalled && !busy
+        start.isEnabled = available && (!routerRunning || !checkerRunning)
+        stop.isEnabled = available && (routerLoaded || checkerLoaded)
+        restart.isEnabled = available && routerRunning
+        replace.isEnabled = restart.isEnabled
+        for (button, menuItem) in zip(controlsButtons, [start, stop, restart, replace]) {
+            button.isEnabled = menuItem.isEnabled
+        }
+    }
+
+    private static func serviceState(_ label: String) -> (loaded: Bool, running: Bool) {
+        let (code, output) = run("/bin/launchctl", ["print", "system/\(label)"])
+        let running = output.split(separator: "\n").contains {
+            $0.trimmingCharacters(in: .whitespaces) == "state = running"
+        }
+        return (code == 0, code == 0 && running)
+    }
+
     private func refresh() {
         guard !busy else { return }
         DispatchQueue.global().async {
-            let (code, output) = Self.run("/bin/launchctl", ["print", "system/com.ixc.router"])
-            let running = output.split(separator: "\n").contains { $0.trimmingCharacters(in: .whitespaces) == "state = running" }
+            let labels = ["com.ixc.router", "com.ixc.router.health"]
+            let installed = labels.allSatisfy {
+                FileManager.default.fileExists(atPath: "/Library/LaunchDaemons/\($0).plist")
+            }
+            let routerState = Self.serviceState(labels[0])
+            let checkerState = Self.serviceState(labels[1])
             DispatchQueue.main.async {
                 guard !self.busy else { return }
-                self.updateStatus(code != 0 ? "Router service unavailable" : running ? "Router service running" : "Router service stopped")
+                self.servicesInstalled = installed
+                self.routerLoaded = routerState.loaded
+                self.routerRunning = routerState.running
+                self.checkerLoaded = checkerState.loaded
+                self.checkerRunning = checkerState.running
+                self.updateStatus(!installed ? "Router service unavailable" :
+                                  routerState.running ? "Router service running" : "Router service stopped")
+                self.updateActions()
             }
         }
+    }
+
+    @objc private func startRouter() {
+        maintenance("start", file: nil)
+    }
+
+    @objc private func stopRouter() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Stop Spark Router?"
+        alert.informativeText = "The router will stay offline until you start it or this computer reboots."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Stop Router")
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        maintenance("stop", file: nil)
     }
 
     @objc private func restartRouter() {
@@ -117,9 +174,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     private func maintenance(_ action: String, file: String?) {
         busy = true
-        restart.isEnabled = false
-        replace.isEnabled = false
-        controlsButtons.forEach { $0.isEnabled = false }
+        updateActions()
         updateStatus("Router maintenance in progress…")
         // Ask for administrator authorization only for maintenance. Pass the selected path as a quoted argument.
         let script = """
@@ -133,9 +188,6 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let (code, output) = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + (file.map { [$0] } ?? []))
             DispatchQueue.main.async {
                 self.busy = false
-                self.restart.isEnabled = true
-                self.replace.isEnabled = true
-                self.controlsButtons.forEach { $0.isEnabled = true }
                 self.refresh()
                 NSApp.activate(ignoringOtherApps: true)
                 let alert = NSAlert()
