@@ -22,7 +22,7 @@ CONFIG="$CONFIG_DIR/config.json"
 as_operator() { /usr/bin/sudo -H -u "$USER_NAME" -- "$@"; }
 
 as_operator /bin/mkdir -p "$CONFIG_DIR"
-if ! as_operator /usr/bin/test -f "$CONFIG"; then
+if ! as_operator /bin/test -f "$CONFIG"; then
     if [ "$USER_ID" != "$CONSOLE_UID" ]; then
         echo "Spark Router: log in as $USER_NAME to select a configuration." >&2
         exit 1

@@ -6,7 +6,7 @@
     <string>com.ixc.router.tray</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/usr/local/ixc/ixc-router-tray</string>
+        <string>/Applications/Spark Router.app/Contents/MacOS/ixc-router-tray</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

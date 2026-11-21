@@ -1,7 +1,7 @@
 import AppKit
 
 final class RouterTray: NSObject, NSApplicationDelegate {
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private var statusItem: NSStatusItem?
     private let status = NSMenuItem(title: "Checking router status…", action: nil, keyEquivalent: "")
     private let restart = NSMenuItem(title: "Restart Router…", action: #selector(restartRouter), keyEquivalent: "")
     private let replace = NSMenuItem(title: "Replace Configuration…", action: #selector(replaceConfig), keyEquivalent: "")
@@ -9,6 +9,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private var busy = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // AppKit needs a WindowServer connection before it can create status items.
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = item
         item.button?.title = "Spark Router"
         let menu = NSMenu()
         menu.autoenablesItems = false
