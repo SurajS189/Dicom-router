@@ -10,6 +10,8 @@
     <string>Spark Router</string>
     <key>CFBundleExecutable</key>
     <string>ixc-router-tray</string>
+    <key>CFBundleIconFile</key>
+    <string>SparkOrange.icns</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
