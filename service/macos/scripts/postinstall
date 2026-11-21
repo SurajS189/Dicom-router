@@ -6,8 +6,10 @@ PLIST_DIR=/Library/LaunchDaemons
 ROUTER_PLIST=$PLIST_DIR/com.ixc.router.plist
 CONSOLE_USER=$(stat -f%Su /dev/console)
 # A reinstall may be run by a different administrator. Keep the installed service identity.
-USER_NAME=$(/usr/bin/plutil -extract UserName raw "$ROUTER_PLIST" 2>/dev/null || true)
-USER_NAME=${USER_NAME:-$CONSOLE_USER}
+# plutil can print a diagnostic to stdout even when its exit status signals failure.
+if ! USER_NAME=$(/usr/bin/plutil -extract UserName raw -expect string "$ROUTER_PLIST" 2>/dev/null) || [ -z "$USER_NAME" ]; then
+    USER_NAME=$CONSOLE_USER
+fi
 case "$USER_NAME" in root|loginwindow|_mbsetupuser|'')
     echo "Spark Router: log in as the router operator before installing." >&2
     exit 1 ;;
