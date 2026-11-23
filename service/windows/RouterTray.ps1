@@ -66,7 +66,7 @@ function Show-Controls {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'Spark Router'
         $form.StartPosition = 'CenterScreen'
-        $form.ClientSize = New-Object Drawing.Size(640, 620)
+        $form.ClientSize = New-Object Drawing.Size(640, 665)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
         $navy = [Drawing.ColorTranslator]::FromHtml('#191A36')
         $accent = [Drawing.ColorTranslator]::FromHtml('#48C0F0')
@@ -101,19 +101,27 @@ function Show-Controls {
         $script:statusLabel = $label
         $script:updateLabel = New-Object Windows.Forms.Label
         $script:updateLabel.AutoSize = $true
-        $panel.Controls.Add($script:updateLabel)
         $serviceActions = Add-WindowSection $panel 'Service' $accent
-        foreach ($item in @($start, $stop, $restart, $replace)) {
-            $button = Add-WindowButton $serviceActions $item.Text
-            $button.Tag = $item
+        foreach ($entry in @(@('Start', $start), @('Stop...', $stop), @('Restart...', $restart))) {
+            $button = Add-WindowButton $serviceActions $entry[0]
+            $button.Tag = $entry[1]
             $button.Add_Click({ param($sender, $eventArgs) $sender.Tag.PerformClick() })
             $script:windowButtons += $button
         }
-        $diagnostics = Add-WindowSection $panel 'Connectivity' $accent
-        $manage = Add-WindowButton $diagnostics 'Manage Modalities...'
-        $manage.Add_Click({ Open-Management 'modalities' })
-        $check = Add-WindowButton $diagnostics 'Check Again'
-        $check.Add_Click({ Start-ConnectivityCheck })
+
+        $config = Add-WindowSection $panel 'Configuration' $accent
+        $change = Add-WindowButton $config 'Change Config...'
+        $change.Tag = $replace
+        $script:windowButtons += $change
+        $configMenu = New-Object Windows.Forms.ContextMenuStrip
+        $configMenu.Items.Add('Replace Configuration File...').Add_Click({ $replace.PerformClick() })
+        $configMenu.Items.Add('Manage Modalities...').Add_Click({ Open-Management 'modalities' })
+        $change.ContextMenuStrip = $configMenu
+        $change.Add_Click({ param($sender, $eventArgs)
+            $sender.ContextMenuStrip.Show($sender, (New-Object Drawing.Point(0, $sender.Height)))
+        })
+
+        [void](Add-WindowSection $panel 'Connection Status' $accent)
         $script:connectivityCaption = New-Object Windows.Forms.Label
         $script:connectivityCaption.AutoSize = $true
         $panel.Controls.Add($script:connectivityCaption)
@@ -136,19 +144,25 @@ function Show-Controls {
         $script:connectivityGrid = $grid
         $panel.Controls.Add($grid)
         Show-ConnectivityRows $null
-        $support = Add-WindowSection $panel 'Support and Updates' $accent
-        $latest = Add-WindowButton $support 'Send Latest Log'
-        $latest.Add_Click({
+        $updates = Add-WindowButton $panel 'Check for Updates...'
+        $updates.Add_Click({ Open-Management 'updates' })
+        $panel.Controls.Add($script:updateLabel)
+
+        $support = Add-WindowSection $panel 'Contact Support' $accent
+        $send = Add-WindowButton $support 'Send Logs...'
+        $supportMenu = New-Object Windows.Forms.ContextMenuStrip
+        $supportMenu.Items.Add('Send Latest Log...').Add_Click({
             $answer = [Windows.Forms.MessageBox]::Show(
                 'Email the latest original router log to tech_support@innovxcare.ai?',
                 'Send Router Log?', 'YesNo', 'Question', 'Button2'
             )
             if ($answer -eq [Windows.Forms.DialogResult]::Yes) { Invoke-RouterMaintenance 'support-send' '' }
         })
-        $choose = Add-WindowButton $support 'Choose Logs...'
-        $choose.Add_Click({ Open-Management 'support-logs' })
-        $updates = Add-WindowButton $support 'Router Updates...'
-        $updates.Add_Click({ Open-Management 'updates' })
+        $supportMenu.Items.Add('Choose Logs...').Add_Click({ Open-Management 'support-logs' })
+        $send.ContextMenuStrip = $supportMenu
+        $send.Add_Click({ param($sender, $eventArgs)
+            $sender.ContextMenuStrip.Show($sender, (New-Object Drawing.Point(0, $sender.Height)))
+        })
         $form.Controls.Add($panel)
         $form.Add_FormClosing({ param($sender, $eventArgs)
             if ($eventArgs.CloseReason -eq [Windows.Forms.CloseReason]::UserClosing) {
@@ -172,11 +186,11 @@ function Show-ConnectivityRows($Snapshot) {
         $script:lastModalities = @($Snapshot.modalities)
         $rows = @($Snapshot.cloud) + $script:lastModalities
     } else {
-        $rows = @(@{ name = 'Spark API'; detail = 'Waiting for the router' })
+        $rows = @(@{ name = 'Cloud (Spark API)'; detail = 'Waiting for the router' })
         $rows += @($script:lastModalities | ForEach-Object { @{ name = $_.name; detail = 'Waiting for the router' } })
     }
     foreach ($entry in $rows) {
-        $name = if ($entry.name) { $entry.name } else { 'Spark API' }
+        $name = if ($entry.name) { $entry.name } else { 'Cloud (Spark API)' }
         $state = 'Not checked'
         $color = [Drawing.Color]::LightGray
         if ($entry.connected -eq $true) {

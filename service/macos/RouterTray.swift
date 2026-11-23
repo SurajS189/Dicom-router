@@ -81,11 +81,14 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             window.backgroundColor = NSColor(srgbRed: 0.098, green: 0.102, blue: 0.212, alpha: 1)
             window.isReleasedWhenClosed = false
 
-            let startButton = NSButton(title: "Start Router", target: self, action: #selector(startRouter))
-            let stopButton = NSButton(title: "Stop Router…", target: self, action: #selector(stopRouter))
-            let restartButton = NSButton(title: "Restart Router…", target: self, action: #selector(restartRouter))
-            let replaceButton = NSButton(title: "Replace Configuration…", target: self, action: #selector(replaceConfig))
-            controlsButtons = [startButton, stopButton, restartButton, replaceButton]
+            let startButton = NSButton(title: "Start", target: self, action: #selector(startRouter))
+            let stopButton = NSButton(title: "Stop…", target: self, action: #selector(stopRouter))
+            let restartButton = NSButton(title: "Restart…", target: self, action: #selector(restartRouter))
+            let changeConfig = actionMenu("Change Config…", entries: [
+                ("Replace Configuration File…", #selector(replaceConfig)),
+                ("Manage Modalities…", #selector(openModalities))
+            ])
+            controlsButtons = [startButton, stopButton, restartButton, changeConfig]
             updateActions()
             controlsStatus.stringValue = status.title
 
@@ -108,10 +111,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
             updateNotice.isHidden = updateNotice.stringValue.isEmpty
             updateNotice.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
-            let diagnostics = section("Connectivity", rows: [[
-                NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
-                NSButton(title: "Check Again", target: self, action: #selector(checkConnectivity))
-            ]])
+            let diagnostics = section("Connection Status", rows: [])
             connectivityCaption.textColor = .secondaryLabelColor
             connectivityScroll.drawsBackground = false
             connectivityScroll.widthAnchor.constraint(equalToConstant: 480).isActive = true
@@ -120,15 +120,18 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             diagnostics.addArrangedSubview(connectivityScroll)
             renderConnectivity(nil)
 
+            let sendLogs = actionMenu("Send Logs…", entries: [
+                ("Send Latest Log…", #selector(sendLatestLog)),
+                ("Choose Logs…", #selector(chooseLogs))
+            ])
             let stack = NSStackView(views: [
-                header, updateNotice,
-                section("Service", rows: [[startButton, stopButton, restartButton], [replaceButton]]),
+                header,
+                section("Service", rows: [[startButton, stopButton, restartButton]]),
+                section("Configuration", rows: [[changeConfig]]),
                 diagnostics,
-                section("Support and Updates", rows: [[
-                    NSButton(title: "Send Latest Log", target: self, action: #selector(sendLatestLog)),
-                    NSButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs)),
-                    NSButton(title: "Router Updates…", target: self, action: #selector(showUpdates))
-                ]])
+                NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates)),
+                updateNotice,
+                section("Contact Support", rows: [[sendLogs]])
             ])
             stack.orientation = .vertical
             stack.alignment = .leading
@@ -148,6 +151,17 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         controlsWindow?.makeKeyAndOrderFront(nil)
         checkConnectivity()
+    }
+
+    private func actionMenu(_ title: String, entries: [(String, Selector)]) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: true)
+        button.addItem(withTitle: title)
+        for (label, action) in entries {
+            let item = NSMenuItem(title: label, action: action, keyEquivalent: "")
+            item.target = self
+            button.menu?.addItem(item)
+        }
+        return button
     }
 
     private func section(_ title: String, rows: [[NSButton]]) -> NSStackView {
@@ -359,7 +373,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let modalities: [Result]
     }
 
-    @objc private func checkConnectivity() {
+    private func checkConnectivity() {
         guard !connectivityPending else { return }
         let marker = URL(fileURLWithPath: "/usr/local/ixc/update-status/connectivity-port.txt")
         guard let value = try? String(contentsOf: marker, encoding: .utf8),
@@ -402,7 +416,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: "Waiting for the router")
         let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: "Waiting for the router") }
         let entries = [cloud] + (snapshot?.modalities ?? unknown)
-        let height = CGFloat(entries.count * 43)
+        let height = max(178, CGFloat(entries.count * 43))
         let document = NSView(frame: NSRect(x: 0, y: 0, width: 465, height: height))
         for (index, entry) in entries.enumerated() {
             let y = height - CGFloat((index + 1) * 43)
@@ -411,7 +425,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             light.setAccessibilityElement(false)
             light.frame = NSRect(x: 5, y: y + 20, width: 20, height: 20)
             let state = entry.connected.map { $0 ? "Connected" : "Connection failed" } ?? "Not checked"
-            let name = NSTextField(labelWithString: "\(entry.name ?? "Spark API") — \(state)")
+            let name = NSTextField(labelWithString: "\(entry.name ?? "Cloud (Spark API)") — \(state)")
             name.font = .systemFont(ofSize: 13, weight: .semibold)
             name.frame = NSRect(x: 29, y: y + 20, width: 430, height: 20)
             let detail = NSTextField(labelWithString: entry.detail)
