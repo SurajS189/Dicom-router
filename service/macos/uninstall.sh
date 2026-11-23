@@ -1,7 +1,8 @@
 #!/bin/sh
 # Run with sudo. Preserve the operator's config and data.
 set -eu
-[ "$(id -u)" -eq 0 ] || { echo 'Run this script with sudo.' >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || { rm -rf /usr/local/ixc/update-status
+echo 'Run this script with sudo.' >&2; exit 1; }
 for label in com.ixc.router.update com.ixc.router.tray com.ixc.router.health com.ixc.router; do
     launchctl bootout "system/$label" 2>/dev/null || true
     for user in $(who | awk '{print $1}' | sort -u); do

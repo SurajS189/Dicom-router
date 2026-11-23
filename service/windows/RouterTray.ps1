@@ -26,6 +26,7 @@ $quit = $menu.Items.Add('Quit Tray')
 $script:window = $null
 $script:windowButtons = @()
 $script:statusLabel = $null
+$script:updateLabel = $null
 $versionPath = Join-Path $PSScriptRoot 'version.txt'
 $initialVersion = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
 $script:relaunch = $false
@@ -35,7 +36,7 @@ function Show-Controls {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'Spark Router'
         $form.StartPosition = 'CenterScreen'
-        $form.ClientSize = New-Object Drawing.Size(310, 310)
+        $form.ClientSize = New-Object Drawing.Size(310, 340)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
         $panel.Dock = 'Fill'
         $panel.FlowDirection = 'TopDown'
@@ -45,6 +46,9 @@ function Show-Controls {
         $label.AutoSize = $true
         $panel.Controls.Add($label)
         $script:statusLabel = $label
+        $script:updateLabel = New-Object Windows.Forms.Label
+        $script:updateLabel.AutoSize = $true
+        $panel.Controls.Add($script:updateLabel)
         foreach ($item in @($start, $stop, $restart, $replace)) {
             $button = New-Object Windows.Forms.Button
             $button.Text = $item.Text
@@ -78,6 +82,22 @@ function Show-Controls {
 
 function Update-Window {
     if ($script:statusLabel) { $script:statusLabel.Text = $status.Text }
+    if ($script:updateLabel) {
+        $notice = ''
+        try {
+            $statusFile = Join-Path $PSScriptRoot 'update-status\startup.json'
+            $update = Get-Content -LiteralPath $statusFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            $current = if ($initialVersion) { $initialVersion.Trim() } else { '1.0.0' }
+            $age = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $update.checkedAt
+            if ($age -ge 0 -and $age -lt 86400000 -and $update.current -eq $current -and $update.available -match '^[0-9]+\.[0-9]+\.[0-9]+$') {
+                $notice = "Update available: Spark Router $($update.available)"
+            }
+        } catch {
+            # No startup check result is a normal state.
+        }
+        $script:updateLabel.Text = $notice
+        $script:updateLabel.Visible = $notice -ne ''
+    }
     foreach ($button in $script:windowButtons) { $button.Enabled = $button.Tag.Enabled }
 }
 

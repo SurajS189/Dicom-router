@@ -78,6 +78,12 @@ for label in com.ixc.router.health com.ixc.router; do
     mv -f "$staged" "$plist"
 done
 
+# Only advisory status lives here. The signed update policy remains in the protected install directory.
+STATUS_DIR=/usr/local/ixc/update-status
+mkdir -p "$STATUS_DIR"
+chown "$USER_NAME" "$STATUS_DIR"
+chmod 755 "$STATUS_DIR"
+
 for label in com.ixc.router com.ixc.router.health; do
     echo "Spark Router: loading system/$label"
     launchctl bootstrap system "$PLIST_DIR/$label.plist"

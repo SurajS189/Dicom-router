@@ -101,3 +101,43 @@ test('updates require a trusted release, valid rollback and verified package byt
     await assert.rejects(updateAction(dir, 'install-update', healthy), /checksum verification/);
     assert.deepEqual(await fs.readdir(dir), ['update-policy.json']);
 });
+
+test('managed startup checks are advisory and throttle feed attempts for the installed version', async(t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-startup-check-'));
+    t.after(async() => fs.rm(dir, { recursive: true, force: true }));
+    const { checkForStartupUpdate } = await import('./router-update');
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const artifact = { url: 'https://updates.example/pkg', sha256: 'f'.repeat(64) };
+    const payload = Buffer.from(JSON.stringify({
+        expires: '2099-01-01T00:00:00Z',
+        platforms: { [`${process.platform}-${process.arch}`]: {
+            latest: { ...artifact, version: '1.0.1' },
+            rollbackSafe: true,
+            rollback: { '1.0.0': { ...artifact, version: '1.0.0' } },
+        } },
+    }));
+    let offline = false;
+    const fetcher = t.mock.method(globalThis, 'fetch', async() => {
+        if (offline) throw new Error('offline');
+        return Response.json({ payload: payload.toString('base64'), signature: sign(null, payload, privateKey).toString('base64') });
+    });
+    await checkForStartupUpdate(dir);
+    assert.equal(fetcher.mock.callCount(), 0);
+    const status = path.join(dir, 'update-status');
+    await fs.mkdir(status);
+    await fs.writeFile(path.join(dir, 'update-policy.json'), JSON.stringify({
+        manifestUrl: 'https://updates.example/feed', publicKey: publicKey.export({ type: 'spki', format: 'pem' }), automatic: false,
+    }));
+    await checkForStartupUpdate(dir);
+    await checkForStartupUpdate(dir);
+    assert.equal(fetcher.mock.callCount(), 1);
+    const file = path.join(status, 'startup.json');
+    const result = JSON.parse(await fs.readFile(file, 'utf8'));
+    assert.equal(result.available, '1.0.1');
+    await fs.writeFile(file, JSON.stringify({ ...result, checkedAt: Date.now() - 86_400_001 }));
+    offline = true;
+    await checkForStartupUpdate(dir);
+    await checkForStartupUpdate(dir);
+    assert.equal(fetcher.mock.callCount(), 2);
+    assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).available, undefined);
+});

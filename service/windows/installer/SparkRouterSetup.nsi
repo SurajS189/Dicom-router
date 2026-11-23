@@ -106,6 +106,7 @@ Section "Install"
         Abort
     ${EndIf}
     SetOutPath "$INSTDIR"
+    CreateDirectory "$INSTDIR\update-status"
     File "${BUILD_DIR}\ixc-router-win-x64.exe"
     File "${BUILD_DIR}\ixc-router-health-checker-win-x64.exe"
     File "${BUILD_DIR}\WinSW-x64.exe"

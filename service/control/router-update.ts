@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -53,14 +53,14 @@ async function boundedBody(response: Response, limit: number): Promise<Buffer> {
     }
 }
 
-async function findUpdate(directory: string, automatic: boolean) {
+async function findUpdate(directory: string, automatic: boolean, timeout = 15_000) {
     const contents = await fs.readFile(path.join(directory, 'update-policy.json'), 'utf8').catch(() => '');
     if (!contents && automatic) return undefined;
     if (!contents) throw new OperatorError('Update policy has not been configured by an administrator.');
     const policy = JSON.parse(contents) as Policy;
     if (automatic && policy.automatic !== true) return undefined;
     const current = await installedVersion(directory);
-    const response = await fetch(httpsURL(policy.manifestUrl), { redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    const response = await fetch(httpsURL(policy.manifestUrl), { redirect: 'error', signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw new OperatorError('The update feed is unavailable.');
     const envelope = JSON.parse((await boundedBody(response, 64 * 1024)).toString('utf8'));
     if (typeof envelope.payload !== 'string' || typeof envelope.signature !== 'string') throw new OperatorError('The release manifest is invalid.');
@@ -84,6 +84,38 @@ async function findUpdate(directory: string, automatic: boolean) {
         httpsURL(artifact.url);
     }
     return { current, update: { latest: release.latest, previous } as Update };
+}
+
+const startupInterval = 24 * 60 * 60 * 1000;
+
+async function writeStartupStatus(directory: string, current: string, available?: string): Promise<void> {
+    const status = path.join(directory, 'update-status');
+    const temporary = path.join(status, randomUUID());
+    try {
+        await fs.writeFile(temporary, JSON.stringify({ checkedAt: Date.now(), current, available }), { flag: 'wx', mode: 0o644 });
+        await fs.rename(temporary, path.join(status, 'startup.json'));
+    } finally {
+        await fs.rm(temporary, { force: true });
+    }
+}
+
+export async function checkForStartupUpdate(directory: string): Promise<void> {
+    try {
+        // A missing policy is normal and should avoid both network requests and cache creation.
+        await fs.access(path.join(directory, 'update-policy.json'));
+        const current = await installedVersion(directory);
+        const cached = await fs.readFile(path.join(directory, 'update-status', 'startup.json'), 'utf8')
+            .then(value => JSON.parse(value), () => null).catch(() => null);
+        const age = Date.now() - (cached?.checkedAt ?? 0);
+        if (cached?.current === current && age >= 0 && age < startupInterval) return;
+
+        // Record the attempt before contacting the feed so crash loops and outages are also throttled.
+        await writeStartupStatus(directory, current);
+        const release = await findUpdate(directory, false, 5000);
+        await writeStartupStatus(directory, current, release?.update?.latest.version);
+    } catch {
+        // Startup checks are advisory. The Router Updates command still permits a fresh manual check.
+    }
 }
 
 async function download(artifact: Package, destination: string): Promise<void> {
@@ -132,6 +164,7 @@ export async function updateAction(directory: string, action: string, healthy: (
     }
     const release = await findUpdate(directory, action === 'auto-update');
     if (!release) return 'Automatic updates are disabled.';
+    await writeStartupStatus(directory, release.current, release.update?.latest.version).catch(() => undefined);
     if (!release.update) return `Spark Router ${release.current} is up to date.`;
     if (action === 'check-update') return `Spark Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
     const lock = path.join(directory, '.router-control.lock');

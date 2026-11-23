@@ -9,6 +9,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private let replace = NSMenuItem(title: "Replace Configuration…", action: #selector(replaceConfig), keyEquivalent: "")
     private var controlsWindow: NSWindow?
     private let controlsStatus = NSTextField(labelWithString: "Checking router status…")
+    private let updateNotice = NSTextField(labelWithString: "")
     private var controlsButtons: [NSButton] = []
     private var timer: Timer?
     private var busy = false
@@ -78,8 +79,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             updateActions()
             controlsStatus.stringValue = status.title
 
+            updateNotice.isHidden = updateNotice.stringValue.isEmpty
             let stack = NSStackView(views: [
-                controlsStatus, startButton, stopButton, restartButton, replaceButton,
+                controlsStatus, updateNotice, startButton, stopButton, restartButton, replaceButton,
                 NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
                 NSButton(title: "Check Cloud Connectivity…", target: self, action: #selector(checkCloud)),
                 NSButton(title: "Router Updates…", target: self, action: #selector(showUpdates))
@@ -127,6 +129,20 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         return (code == 0, code == 0 && running)
     }
 
+    private static func startupUpdateNotice() -> String? {
+        let directory = URL(fileURLWithPath: "/usr/local/ixc", isDirectory: true)
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent("update-status/startup.json")),
+              let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let checkedAt = result["checkedAt"] as? Double,
+              let available = result["available"] as? String,
+              available.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else { return nil }
+        let age = Date().timeIntervalSince1970 - checkedAt / 1000
+        let current = (try? String(contentsOf: directory.appendingPathComponent("version.txt"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? "1.0.0"
+        guard result["current"] as? String == current, age >= 0, age < 86400 else { return nil }
+        return "Update available: Spark Router \(available)"
+    }
+
     private func refresh() {
         guard !busy else { return }
         DispatchQueue.global().async {
@@ -136,6 +152,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             }
             let routerState = Self.serviceState(labels[0])
             let checkerState = Self.serviceState(labels[1])
+            let notice = Self.startupUpdateNotice()
             DispatchQueue.main.async {
                 guard !self.busy else { return }
                 self.servicesInstalled = installed
@@ -145,6 +162,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 self.checkerRunning = checkerState.running
                 self.updateStatus(!installed ? "Router service unavailable" :
                                   routerState.running ? "Router service running" : "Router service stopped")
+                self.updateNotice.stringValue = notice ?? ""
+                self.updateNotice.isHidden = notice == nil
                 self.updateActions()
             }
         }
