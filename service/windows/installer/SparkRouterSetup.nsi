@@ -38,6 +38,12 @@ Page custom ConfigPageCreate ConfigPageLeave
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
+    ; Resolve the existing install path for silent updates and rollbacks.
+    SetRegView 64
+    ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "InstallLocation"
+    ${If} $0 != ""
+        StrCpy $INSTDIR $0
+    ${EndIf}
     InitPluginsDir
     File /oname=$PLUGINSDIR\pick-config.ps1 "scripts\pick-config.ps1"
     File /oname=$PLUGINSDIR\install-services.ps1 "..\install-services.ps1"

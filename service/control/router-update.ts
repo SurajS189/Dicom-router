@@ -196,7 +196,7 @@ export async function runUpdate(parent: number, version: string, previous: strin
         if (mac) {
             await execute('/usr/sbin/installer', ['-pkg', payload, '-target', '/'], { timeout: 300_000 });
         } else {
-            await execute(payload, ['/S', `/D=${directory}`], { timeout: 300_000, windowsHide: true });
+            await execute(payload, ['/S'], { timeout: 300_000, windowsHide: true });
         }
         if ((await installedVersion(directory)) !== expected) throw new Error('Installed version does not match the release.');
         await services.healthy();

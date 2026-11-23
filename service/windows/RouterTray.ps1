@@ -26,6 +26,9 @@ $quit = $menu.Items.Add('Quit Tray')
 $script:window = $null
 $script:windowButtons = @()
 $script:statusLabel = $null
+$versionPath = Join-Path $PSScriptRoot 'version.txt'
+$initialVersion = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
+$script:relaunch = $false
 
 function Show-Controls {
     if (-not $script:window) {
@@ -167,6 +170,13 @@ $quit.Add_Click({ [Windows.Forms.Application]::Exit() })
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 3000
 $timer.Add_Tick({
+    # The installer replaces this script on disk. Reload it when the installed version changes.
+    $version = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
+    if ($version -and $version -ne $initialVersion) {
+        $script:relaunch = $true
+        [Windows.Forms.Application]::Exit()
+        return
+    }
     if ($reopen.WaitOne(0)) { Show-Controls }
     if ($script:maintenance -and -not $script:maintenance.HasExited) { return }
     if ($script:maintenance) {
@@ -194,4 +204,11 @@ try {
     $mutex.Dispose()
     $reopen.Dispose()
     if ($script:window) { $script:window.Dispose() }
+}
+
+if ($script:relaunch) {
+    Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList @(
+        '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'RemoteSigned',
+        '-File', ('"' + $PSCommandPath + '"'), '-AtLogin'
+    )
 }
