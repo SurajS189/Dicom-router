@@ -31,17 +31,67 @@ $versionPath = Join-Path $PSScriptRoot 'version.txt'
 $initialVersion = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
 $script:relaunch = $false
 
+function Add-WindowSection($Panel, [string]$Title, [Drawing.Color]$Accent) {
+    $heading = New-Object Windows.Forms.Label
+    $heading.Text = $Title
+    $heading.AutoSize = $true
+    $heading.ForeColor = $Accent
+    $heading.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
+    $Panel.Controls.Add($heading)
+    $actions = New-Object Windows.Forms.FlowLayoutPanel
+    $actions.AutoSize = $true
+    $actions.MaximumSize = New-Object Drawing.Size(465, 0)
+    $actions.WrapContents = $true
+    $Panel.Controls.Add($actions)
+    return $actions
+}
+
+function Add-WindowButton($Actions, [string]$Title) {
+    $button = New-Object Windows.Forms.Button
+    $button.Text = $Title
+    $button.AutoSize = $true
+    $button.Height = 30
+    $button.FlatStyle = 'Flat'
+    $button.BackColor = [Drawing.ColorTranslator]::FromHtml('#292C48')
+    $button.ForeColor = [Drawing.Color]::White
+    $Actions.Controls.Add($button)
+    return $button
+}
+
 function Show-Controls {
     if (-not $script:window) {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'Spark Router'
         $form.StartPosition = 'CenterScreen'
-        $form.ClientSize = New-Object Drawing.Size(310, 340)
+        $form.ClientSize = New-Object Drawing.Size(525, 405)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
+        $navy = [Drawing.ColorTranslator]::FromHtml('#191A36')
+        $accent = [Drawing.ColorTranslator]::FromHtml('#48C0F0')
+        $form.BackColor = $navy
+        $form.ForeColor = [Drawing.Color]::White
+        $panel.BackColor = $navy
+        $panel.ForeColor = [Drawing.Color]::White
+        $panel.AutoScroll = $true
         $panel.Dock = 'Fill'
         $panel.FlowDirection = 'TopDown'
         $panel.WrapContents = $false
         $panel.Padding = New-Object Windows.Forms.Padding(18)
+        $brand = New-Object Windows.Forms.FlowLayoutPanel
+        $brand.Size = New-Object Drawing.Size(460, 44)
+        $imagePath = Join-Path $PSScriptRoot 'SparkOrange.png'
+        if (Test-Path -LiteralPath $imagePath) {
+            $mark = New-Object Windows.Forms.PictureBox
+            $mark.Size = New-Object Drawing.Size(36, 36)
+            $mark.SizeMode = 'Zoom'
+            $mark.ImageLocation = $imagePath
+            $brand.Controls.Add($mark)
+        }
+        $name = New-Object Windows.Forms.Label
+        $name.Text = 'Spark Router'
+        $name.AutoSize = $true
+        $name.Font = New-Object Drawing.Font('Segoe UI', 16, [Drawing.FontStyle]::Bold)
+        $brand.Controls.Add($name)
+        $panel.Controls.Add($brand)
         $label = New-Object Windows.Forms.Label
         $label.AutoSize = $true
         $panel.Controls.Add($label)
@@ -49,23 +99,26 @@ function Show-Controls {
         $script:updateLabel = New-Object Windows.Forms.Label
         $script:updateLabel.AutoSize = $true
         $panel.Controls.Add($script:updateLabel)
+        $serviceActions = Add-WindowSection $panel 'Service' $accent
         foreach ($item in @($start, $stop, $restart, $replace)) {
-            $button = New-Object Windows.Forms.Button
-            $button.Text = $item.Text
-            $button.Width = 260
+            $button = Add-WindowButton $serviceActions $item.Text
             $button.Tag = $item
             $button.Add_Click({ param($sender, $eventArgs) $sender.Tag.PerformClick() })
-            $panel.Controls.Add($button)
             $script:windowButtons += $button
         }
-        foreach ($entry in @(@('Manage Modalities...', 'modalities'), @('Check Cloud Connectivity...', 'cloud'), @('Router Updates...', 'updates'))) {
-            $button = New-Object Windows.Forms.Button
-            $button.Text = $entry[0]
-            $button.Width = 260
+        $diagnostics = Add-WindowSection $panel 'Diagnostics' $accent
+        foreach ($entry in @(@('Manage Modalities...', 'modalities'), @('Check Cloud Connectivity...', 'cloud'))) {
+            $button = Add-WindowButton $diagnostics $entry[0]
             $button.Tag = $entry[1]
             $button.Add_Click({ param($sender, $eventArgs) Open-Management $sender.Tag })
-            $panel.Controls.Add($button)
         }
+        $support = Add-WindowSection $panel 'Support and Updates' $accent
+        $latest = Add-WindowButton $support 'Send Latest Log'
+        $latest.Add_Click({ Invoke-RouterMaintenance 'support-send' '' })
+        $choose = Add-WindowButton $support 'Choose Logs...'
+        $choose.Add_Click({ Open-Management 'support-logs' })
+        $updates = Add-WindowButton $support 'Router Updates...'
+        $updates.Add_Click({ Open-Management 'updates' })
         $form.Controls.Add($panel)
         $form.Add_FormClosing({ param($sender, $eventArgs)
             if ($eventArgs.CloseReason -eq [Windows.Forms.CloseReason]::UserClosing) {
@@ -81,7 +134,10 @@ function Show-Controls {
 }
 
 function Update-Window {
-    if ($script:statusLabel) { $script:statusLabel.Text = $status.Text }
+    if ($script:statusLabel) {
+        $script:statusLabel.Text = $status.Text
+        $script:statusLabel.ForeColor = if ($status.Text -eq 'Router service running') { [Drawing.Color]::LightGreen } else { [Drawing.Color]::White }
+    }
     if ($script:updateLabel) {
         $notice = ''
         try {
@@ -128,16 +184,25 @@ function Update-Status {
 }
 
 function Invoke-RouterMaintenance([string]$Action, [string]$ConfigPath) {
+    if ($script:maintenance -and -not $script:maintenance.HasExited) { return }
+    if ($script:maintenance) {
+        $script:maintenance.Dispose()
+        $script:maintenance = $null
+    }
     # Encode the script for the elevated PowerShell; quote the file path as a literal.
     $quotedHelper = "'" + $helper.Replace("'", "''") + "'"
     $quotedPath = "'" + $ConfigPath.Replace("'", "''") + "'"
-    if ($Action -notin @('start', 'stop', 'restart', 'replace')) { return }
+    if ($Action -notin @('start', 'stop', 'restart', 'replace', 'support-send')) { return }
     $arguments = if ($Action -eq 'replace') { "replace $quotedPath" } else { $Action }
     $command = @"
 Add-Type -AssemblyName System.Windows.Forms
 `$output = & $quotedHelper $arguments 2>&1
 if (`$LASTEXITCODE -eq 0) {
-    [void][Windows.Forms.MessageBox]::Show('Router maintenance complete.', 'Spark Router')
+    if ('$Action' -eq 'support-send') {
+        [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'Spark Router')
+    } else {
+        [void][Windows.Forms.MessageBox]::Show('Router maintenance complete.', 'Spark Router')
+    }
 } else {
     [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'Spark Router maintenance failed')
 }

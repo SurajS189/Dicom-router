@@ -66,9 +66,11 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     @objc private func showControls() {
         if controlsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 320),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Spark Router"
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.backgroundColor = NSColor(srgbRed: 0.098, green: 0.102, blue: 0.212, alpha: 1)
             window.isReleasedWhenClosed = false
 
             let startButton = NSButton(title: "Start Router", target: self, action: #selector(startRouter))
@@ -79,20 +81,47 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             updateActions()
             controlsStatus.stringValue = status.title
 
+            let logo = NSImageView()
+            if let url = Bundle.main.url(forResource: "SparkOrange", withExtension: "png") {
+                logo.image = NSImage(contentsOf: url)
+            }
+            logo.widthAnchor.constraint(equalToConstant: 40).isActive = true
+            logo.heightAnchor.constraint(equalToConstant: 40).isActive = true
+            let title = NSTextField(labelWithString: "Spark Router")
+            title.font = .systemFont(ofSize: 22, weight: .semibold)
+            controlsStatus.textColor = .secondaryLabelColor
+            let heading = NSStackView(views: [title, controlsStatus])
+            heading.orientation = .vertical
+            heading.alignment = .leading
+            heading.spacing = 3
+            let header = NSStackView(views: [logo, heading])
+            header.alignment = .centerY
+            header.spacing = 12
+
             updateNotice.isHidden = updateNotice.stringValue.isEmpty
+            updateNotice.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
             let stack = NSStackView(views: [
-                controlsStatus, updateNotice, startButton, stopButton, restartButton, replaceButton,
-                NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
-                NSButton(title: "Check Cloud Connectivity…", target: self, action: #selector(checkCloud)),
-                NSButton(title: "Router Updates…", target: self, action: #selector(showUpdates))
+                header, updateNotice,
+                section("Service", rows: [[startButton, stopButton, restartButton], [replaceButton]]),
+                section("Diagnostics", rows: [[
+                    NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
+                    NSButton(title: "Check Cloud Connectivity…", target: self, action: #selector(checkCloud))
+                ]]),
+                section("Support and Updates", rows: [[
+                    NSButton(title: "Send Latest Log", target: self, action: #selector(sendLatestLog)),
+                    NSButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs)),
+                    NSButton(title: "Router Updates…", target: self, action: #selector(showUpdates))
+                ]])
             ])
             stack.orientation = .vertical
-            stack.spacing = 10
+            stack.alignment = .leading
+            stack.spacing = 14
             stack.translatesAutoresizingMaskIntoConstraints = false
             if let content = window.contentView {
                 content.addSubview(stack)
                 NSLayoutConstraint.activate([
-                    stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+                    stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 26),
+                    stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -26),
                     stack.centerYAnchor.constraint(equalTo: content.centerYAnchor)
                 ])
             }
@@ -103,9 +132,81 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         controlsWindow?.makeKeyAndOrderFront(nil)
     }
 
+    private func section(_ title: String, rows: [[NSButton]]) -> NSStackView {
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
+        let section = NSStackView(views: [label])
+        section.orientation = .vertical
+        section.alignment = .leading
+        section.spacing = 6
+        for buttons in rows {
+            let row = NSStackView(views: buttons)
+            row.spacing = 8
+            section.addArrangedSubview(row)
+        }
+        return section
+    }
+
+    @objc private func sendLatestLog() {
+        sendLogs()
+    }
+
+    private func sendLogs(_ selected: String? = nil) {
+        invoke("support-send", argument: selected) { code, output in
+            self.report(code == 0 ? "Log Email Accepted" : "Could Not Send Logs", output)
+        }
+    }
+
+    private struct LogEntry: Decodable {
+        let filename: String
+        let modified: String
+    }
+
+    @objc private func chooseLogs() {
+        invoke("support-list") { code, output in
+            guard code == 0, let data = output.data(using: .utf8),
+                  let logs = try? JSONDecoder().decode([LogEntry].self, from: data) else {
+                self.report("Could Not List Logs", output)
+                return
+            }
+            guard !logs.isEmpty else {
+                self.report("No Router Logs", "No local router log files were found.")
+                return
+            }
+            let height = Double(logs.count * 28)
+            let document = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: height))
+            let choices = logs.enumerated().map { index, log in
+                let checkbox = NSButton(checkboxWithTitle: "\(log.modified.prefix(10))    \(log.filename)", target: nil, action: nil)
+                checkbox.frame = NSRect(x: 4, y: height - Double((index + 1) * 28), width: 510, height: 28)
+                document.addSubview(checkbox)
+                return checkbox
+            }
+            let viewport = min(height, 252)
+            let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 520, height: viewport))
+            scroll.documentView = document
+            scroll.hasVerticalScroller = height > viewport
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: height - viewport))
+            let alert = NSAlert()
+            alert.messageText = "Choose Logs to Send"
+            alert.informativeText = "Select up to ten logs to send to tech_support@innovxcare.ai. Dates are shown in UTC."
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Send Selected Logs")
+            alert.accessoryView = scroll
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+            let selected = zip(logs, choices).filter { $0.1.state == .on }.map { $0.0.filename }
+            guard !selected.isEmpty else {
+                self.report("Select Router Logs", "Select at least one log file.")
+                return
+            }
+            self.sendLogs(selected.joined(separator: ","))
+        }
+    }
+
     private func updateStatus(_ text: String) {
         status.title = text
         controlsStatus.stringValue = text
+        controlsStatus.textColor = text == "Router service running" ? .systemGreen : .secondaryLabelColor
     }
 
     private func updateActions() {

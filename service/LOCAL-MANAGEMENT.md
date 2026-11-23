@@ -48,3 +48,9 @@ Add the equivalent `win32-x64` entry with Windows installers. Use direct HTTPS U
 After the installed router passes its startup health check, it checks the signed feed in the background with a five-second timeout. The management window shows any available release. Restarting the same version skips the request if it was checked in the last 24 hours. **Router Updates** supports on-demand checks and administrator-approved installs. The installed system job checks at 03:15 local time and can install a newer release only when `automatic` is explicitly enabled, the router responds to its health endpoint, and the feed provides a compatible rollback package. The updater installs outside the running helper, checks the installed version and router health, and attempts the signed previous package if installation or startup fails. The application can show the last result.
 
 Before enabling automatic updates at sites, verify signed upgrade, failed-start rollback, and recovery after interference from endpoint security on a disposable macOS system and a Windows VM. Verify that a manually stopped router stays stopped through an update check.
+
+## Email router logs to support
+
+**Send Latest Log** emails the most recently modified router log. **Choose Logs** lists files by modification date and filename and sends the selected files when you click **Send Selected Logs**. Both actions submit the original file bytes through the authenticated Spark API to `tech_support@innovxcare.ai`. The operating system may require administrator authorization to read service logs. Each email supports up to ten files, 20 MiB uncompressed, and 3 MiB compressed in transit. A successful result means Spark's mail provider accepted the request.
+
+Deploy the worklist DICOM service's support endpoint and set `ROUTER_SUPPORT_FROM_EMAIL` to its verified SES sender before using these controls.

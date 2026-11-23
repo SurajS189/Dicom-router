@@ -112,6 +112,7 @@ Section "Install"
     File "${BUILD_DIR}\WinSW-x64.exe"
     File "${BUILD_DIR}\ixc-router-control-win-x64.exe"
     File "..\RouterTray.ps1"
+    File "..\..\macos\resources\SparkOrange.png"
     File "..\RouterManagement.ps1"
     File "..\install-update-task.ps1"
     FileOpen $0 "$INSTDIR\version.txt" w

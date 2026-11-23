@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('modalities', 'cloud', 'updates')]
+    [ValidateSet('modalities', 'cloud', 'updates', 'support-logs')]
     [string]$Mode
 )
 
@@ -36,6 +36,69 @@ if ($Mode -eq 'updates') {
     } else {
         Show-RouterMessage $text 'Spark Router Updates'
     }
+    exit
+}
+
+if ($Mode -eq 'support-logs') {
+    $result = Read-RouterResult 'support-list'
+    if (-not $result.Ok) {
+        Show-RouterMessage $result.Text 'Could not list logs'
+        exit 1
+    }
+    $logs = @(ConvertFrom-Json -InputObject $result.Text)
+    if ($logs.Count -eq 0) {
+        Show-RouterMessage 'No local router log files were found.' 'Router Logs'
+        exit
+    }
+    $picker = New-Object Windows.Forms.Form
+    $picker.Text = 'Choose Logs to Send'
+    $picker.StartPosition = 'CenterScreen'
+    $picker.ClientSize = New-Object Drawing.Size(555, 310)
+    $hint = New-Object Windows.Forms.Label
+    $hint.Dock = 'Top'
+    $hint.Height = 26
+    $hint.Text = 'Select up to ten logs to send to tech_support@innovxcare.ai. Dates are in UTC.'
+    $choices = New-Object Windows.Forms.CheckedListBox
+    $choices.CheckOnClick = $true
+    $choices.Dock = 'Fill'
+    foreach ($entry in $logs) {
+        $date = ([string]$entry.modified).Split('T')[0]
+        [void]$choices.Items.Add("$date    $($entry.filename)")
+    }
+    $actions = New-Object Windows.Forms.FlowLayoutPanel
+    $actions.Dock = 'Bottom'
+    $actions.Height = 36
+    $send = New-Object Windows.Forms.Button
+    $send.Text = 'Send Selected Logs'
+    $send.AutoSize = $true
+    $cancel = New-Object Windows.Forms.Button
+    $cancel.Text = 'Cancel'
+    $cancel.DialogResult = 'Cancel'
+    $actions.Controls.Add($send)
+    $actions.Controls.Add($cancel)
+    $picker.Controls.Add($choices)
+    $picker.Controls.Add($actions)
+    $picker.Controls.Add($hint)
+    $picker.CancelButton = $cancel
+    $send.Add_Click({
+        $chosen = @($choices.CheckedIndices | ForEach-Object { $logs[$_].filename })
+        if ($chosen.Count -lt 1 -or $chosen.Count -gt 10) {
+            Show-RouterMessage 'Select between one and ten log files.' 'Router Logs'
+            return
+        }
+        $send.Enabled = $false
+        $picker.UseWaitCursor = $true
+        try {
+            $sent = Read-RouterResult 'support-send' ($chosen -join ',')
+            Show-RouterMessage $sent.Text 'Router Support'
+            if ($sent.Ok) { $picker.Close() }
+        } finally {
+            $send.Enabled = $true
+            $picker.UseWaitCursor = $false
+        }
+    })
+    [void]$picker.ShowDialog()
+    $picker.Dispose()
     exit
 }
 
