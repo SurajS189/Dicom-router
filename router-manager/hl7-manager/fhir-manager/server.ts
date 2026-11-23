@@ -8,9 +8,12 @@ import express from 'express';
 import commonFhirRoutes from './routes/common.route';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { CONSTANT, loggerService } from '../../utilities';
+import { apiKeyAuth } from '../../utilities/api-key-auth';
 import { inspect } from 'util';
 
 const app = express();
+// R-05 (R1-5812): the Patient API requires X-API-Key. Guarded here, not in the route file, to avoid a module cycle.
+const requireManagerApiKey = apiKeyAuth(() => ENVIRONMENT.MANAGER_API_KEY_HASH);
 const PORT: number = ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT;
 
 export async function startFHIRServer(): Promise<void> {
@@ -24,6 +27,7 @@ export async function startFHIRServer(): Promise<void> {
         res.send('Hello from Router');
     });
     /* Route for FHIR */
+    app.use('/fhir/r4/Patient', requireManagerApiKey);
     app.use('/fhir', commonFhirRoutes);
 
     // eslint-disable-next-line no-unused-vars
