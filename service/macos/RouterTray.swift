@@ -74,7 +74,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     @objc private func showControls() {
         if controlsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 605),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 730, height: 500),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Spark Router"
             window.appearance = NSAppearance(named: .darkAqua)
@@ -84,10 +84,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let startButton = NSButton(title: "Start", target: self, action: #selector(startRouter))
             let stopButton = NSButton(title: "Stop…", target: self, action: #selector(stopRouter))
             let restartButton = NSButton(title: "Restart…", target: self, action: #selector(restartRouter))
-            let changeConfig = actionMenu("Change Config…", entries: [
-                ("Replace Configuration File…", #selector(replaceConfig)),
-                ("Manage Modalities…", #selector(openModalities))
-            ])
+            let changeConfig = NSButton(title: "Change Config…", target: self, action: #selector(replaceConfig))
+            let manageModalities = NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities))
             controlsButtons = [startButton, stopButton, restartButton, changeConfig]
             updateActions()
             controlsStatus.stringValue = status.title
@@ -111,31 +109,28 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
             updateNotice.isHidden = updateNotice.stringValue.isEmpty
             updateNotice.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
-            let diagnostics = section("Connection Status", rows: [])
             connectivityCaption.textColor = .secondaryLabelColor
             connectivityScroll.drawsBackground = false
-            connectivityScroll.widthAnchor.constraint(equalToConstant: 480).isActive = true
-            connectivityScroll.heightAnchor.constraint(equalToConstant: 178).isActive = true
-            diagnostics.addArrangedSubview(connectivityCaption)
-            diagnostics.addArrangedSubview(connectivityScroll)
+            connectivityScroll.widthAnchor.constraint(equalToConstant: 650).isActive = true
+            connectivityScroll.heightAnchor.constraint(equalToConstant: 112).isActive = true
             renderConnectivity(nil)
+            let diagnostics = section("Connection Status", contents: [connectivityScroll, connectivityCaption])
 
-            let sendLogs = actionMenu("Send Logs…", entries: [
-                ("Send Latest Log…", #selector(sendLatestLog)),
-                ("Choose Logs…", #selector(chooseLogs))
-            ])
-            let updates = section("Updates", rows: [[
+            let service = section("Service", contents: [], buttons: [startButton, stopButton, restartButton])
+            let config = section("Configuration", contents: [], buttons: [changeConfig, manageModalities])
+            let updates = section("Updates", contents: [updateNotice], buttons: [
                 NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates))
-            ]])
-            updates.addArrangedSubview(updateNotice)
-            let stack = NSStackView(views: [
-                header,
-                section("Service", rows: [[startButton, stopButton, restartButton]]),
-                section("Configuration", rows: [[changeConfig]]),
-                diagnostics,
-                updates,
-                section("Contact Support", rows: [[sendLogs]])
             ])
+            let support = section("Contact Support", contents: [], buttons: [
+                NSButton(title: "Send Latest Log…", target: self, action: #selector(sendLatestLog)),
+                NSButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs))
+            ])
+            let serviceRow = pairedCards(service, config)
+            let supportRow = pairedCards(updates, support)
+            let stack = NSStackView(views: [header, serviceRow, diagnostics, supportRow])
+            for row in [serviceRow, diagnostics, supportRow] {
+                row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+            }
             stack.orientation = .vertical
             stack.alignment = .leading
             stack.spacing = 14
@@ -143,8 +138,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             if let content = window.contentView {
                 content.addSubview(stack)
                 NSLayoutConstraint.activate([
-                    stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 26),
-                    stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -26),
+                    stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+                    stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
                     stack.centerYAnchor.constraint(equalTo: content.centerYAnchor)
                 ])
             }
@@ -156,39 +151,50 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         checkConnectivity()
     }
 
-    private func actionMenu(_ title: String, entries: [(String, Selector)]) -> NSPopUpButton {
-        let button = NSPopUpButton(frame: .zero, pullsDown: true)
-        button.addItem(withTitle: title)
-        for (label, action) in entries {
-            let item = NSMenuItem(title: label, action: action, keyEquivalent: "")
-            item.target = self
-            button.menu?.addItem(item)
-        }
-        return button
+    private func pairedCards(_ first: NSView, _ second: NSView) -> NSStackView {
+        let row = NSStackView(views: [first, second])
+        row.distribution = .fillEqually
+        row.alignment = .top
+        row.spacing = 12
+        first.heightAnchor.constraint(equalTo: second.heightAnchor).isActive = true
+        return row
     }
 
-    private func section(_ title: String, rows: [[NSButton]]) -> NSStackView {
+    private func section(_ title: String, contents: [NSView], buttons: [NSButton] = []) -> NSStackView {
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 12, weight: .semibold)
-        label.textColor = NSColor(srgbRed: 0.49, green: 0.83, blue: 0.97, alpha: 1)
-        let chip = NSStackView(views: [label])
-        chip.edgeInsets = NSEdgeInsets(top: 4, left: 11, bottom: 4, right: 11)
-        chip.widthAnchor.constraint(equalToConstant: label.intrinsicContentSize.width + 22).isActive = true
-        chip.wantsLayer = true
-        chip.layer?.backgroundColor = NSColor(srgbRed: 0.16, green: 0.23, blue: 0.36, alpha: 1).cgColor
-        chip.layer?.cornerRadius = 11
-        chip.layer?.borderWidth = 1
-        chip.layer?.borderColor = label.textColor?.withAlphaComponent(0.25).cgColor
-        let section = NSStackView(views: [chip])
-        section.orientation = .vertical
-        section.alignment = .leading
-        section.spacing = 8
-        for buttons in rows {
+        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.textColor = NSColor(srgbRed: 0.51, green: 0.85, blue: 0.97, alpha: 1)
+        let card = NSStackView(views: [label])
+        card.orientation = .vertical
+        card.alignment = .leading
+        card.spacing = 8
+        card.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+        card.wantsLayer = true
+        card.layer?.backgroundColor = NSColor(srgbRed: 0.137, green: 0.153, blue: 0.282, alpha: 1).cgColor
+        card.layer?.cornerRadius = 24
+        card.layer?.borderWidth = 1
+        card.layer?.borderColor = NSColor(srgbRed: 0.227, green: 0.259, blue: 0.412, alpha: 1).cgColor
+        if buttons.count == 1 {
+            let centered = NSView()
+            let button = buttons[0]
+            button.translatesAutoresizingMaskIntoConstraints = false
+            centered.addSubview(button)
+            card.addArrangedSubview(centered)
+            NSLayoutConstraint.activate([
+                centered.widthAnchor.constraint(equalTo: card.widthAnchor, constant: -32),
+                button.centerXAnchor.constraint(equalTo: centered.centerXAnchor),
+                button.topAnchor.constraint(equalTo: centered.topAnchor),
+                button.bottomAnchor.constraint(equalTo: centered.bottomAnchor)
+            ])
+        } else if !buttons.isEmpty {
             let row = NSStackView(views: buttons)
-            row.spacing = 8
-            section.addArrangedSubview(row)
+            row.distribution = .fillEqually
+            row.spacing = 12
+            card.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: card.widthAnchor, constant: -32).isActive = true
         }
-        return section
+        for content in contents { card.addArrangedSubview(content) }
+        return card
     }
 
     @objc private func sendLatestLog() {
@@ -427,30 +433,44 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: "Waiting for the router")
         let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: "Waiting for the router") }
         let entries = [cloud] + (snapshot?.modalities ?? unknown)
-        let height = max(178, CGFloat(entries.count * 43))
-        let document = NSView(frame: NSRect(x: 0, y: 0, width: 465, height: height))
+        let rowHeight: CGFloat = 34
+        let viewport: CGFloat = 112
+        let width: CGFloat = 633
+        let height = max(viewport, CGFloat(entries.count) * rowHeight)
+        let document = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
         for (index, entry) in entries.enumerated() {
-            let y = height - CGFloat((index + 1) * 43)
+            let y = height - CGFloat(index + 1) * rowHeight
+            let color = entry.connected.map { $0 ? NSColor.systemGreen : NSColor.systemRed } ?? .secondaryLabelColor
             let light = NSTextField(labelWithString: "●")
-            light.textColor = entry.connected.map { $0 ? .systemGreen : .systemRed } ?? .secondaryLabelColor
+            light.textColor = color
             light.setAccessibilityElement(false)
-            light.frame = NSRect(x: 5, y: y + 20, width: 20, height: 20)
-            let state = entry.connected.map { $0 ? "Connected" : "Connection failed" } ?? "Not checked"
-            let name = NSTextField(labelWithString: "\(entry.name ?? "Cloud (Spark API)") — \(state)")
-            name.font = .systemFont(ofSize: 13, weight: .semibold)
-            name.frame = NSRect(x: 29, y: y + 20, width: 430, height: 20)
-            let detail = NSTextField(labelWithString: entry.detail)
-            detail.textColor = .secondaryLabelColor
-            detail.frame = NSRect(x: 29, y: y + 2, width: 430, height: 18)
+            light.frame = NSRect(x: 0, y: y + 7, width: 19, height: 20)
+            let endpoint = entry.name ?? "Cloud (Spark API)"
+            let state = entry.connected.map { $0 ? (entry.name == nil ? "Authenticated" : "Connected") : "Connection failed" } ?? "Not checked"
+            let name = NSTextField(labelWithString: endpoint)
+            name.lineBreakMode = .byTruncatingTail
+            name.frame = NSRect(x: 21, y: y + 7, width: width - 200, height: 20)
+            name.toolTip = "\(endpoint) · \(entry.detail)"
+            name.setAccessibilityLabel("\(endpoint), \(state). \(entry.detail)")
+            let result = NSTextField(labelWithString: state)
+            result.alignment = .right
+            result.textColor = color
+            result.frame = NSRect(x: width - 165, y: y + 7, width: 165, height: 20)
+            result.toolTip = entry.detail
             document.addSubview(light)
             document.addSubview(name)
-            document.addSubview(detail)
+            document.addSubview(result)
+            if index + 1 < entries.count {
+                let separator = NSBox(frame: NSRect(x: 0, y: y, width: width, height: 1))
+                separator.boxType = .separator
+                document.addSubview(separator)
+            }
         }
         let previousHeight = connectivityScroll.documentView?.frame.height ?? 0
-        let offsetFromTop = max(0, previousHeight - 178 - connectivityScroll.contentView.bounds.origin.y)
+        let offsetFromTop = max(0, previousHeight - viewport - connectivityScroll.contentView.bounds.origin.y)
         connectivityScroll.documentView = document
-        connectivityScroll.hasVerticalScroller = height > 178
-        connectivityScroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, height - 178 - offsetFromTop)))
+        connectivityScroll.hasVerticalScroller = height > viewport
+        connectivityScroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, height - viewport - offsetFromTop)))
     }
 
     @objc private func showUpdates() {

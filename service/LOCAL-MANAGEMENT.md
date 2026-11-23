@@ -4,7 +4,7 @@ Open **Spark Router** from Applications on macOS or the Start menu on Windows. B
 
 ## Modality management
 
-Open **Configuration → Change Config → Manage Modalities** to view the configured names, AE titles, IP addresses or hostnames, and ports. Add, edit or remove rows, then choose **Save and Restart**. The editor only shows modality fields. The router preserves the rest of the site's configuration. It rejects stale edits and validates every entry before stopping services. It retains the existing configuration until the router is healthy and Orthanc reports the expected modality table.
+Open **Configuration → Manage Modalities** to view the configured names, AE titles, IP addresses or hostnames, and ports. Add, edit or remove rows, then choose **Save and Restart**. The editor only shows modality fields. The router preserves the rest of the site's configuration. It rejects stale edits and validates every entry before stopping services. It retains the existing configuration until the router is healthy and Orthanc reports the expected modality table.
 
 Use **Test Selected** on a saved modality to run a DICOM C-ECHO through the configured Orthanc instance. A successful echo measures the outbound DICOM association. End-to-end image transfer and inbound connectivity require their own checks.
 
@@ -51,6 +51,6 @@ Before enabling automatic updates at sites, verify signed upgrade, failed-start 
 
 ## Email router logs to support
 
-Under **Contact Support → Send Logs**, **Send Latest Log** emails the most recently modified router log. **Choose Logs** lists files by modification date and filename and sends the selected files when you click **Send Selected Logs**. Both actions ask for confirmation and show the recipient before uploading. Cancel keeps the files on the computer. Confirming submits the original file bytes through the authenticated Spark API to `tech_support@innovxcare.ai`. The operating system may require administrator authorization to read service logs. Each email supports up to ten files, 20 MiB uncompressed, and 3 MiB compressed in transit. A successful result means Spark's mail provider accepted the request.
+Under **Contact Support**, **Send Latest Log** emails the most recently modified router log. **Choose Logs** lists files by modification date and filename and sends the selected files when you click **Send Selected Logs**. Both actions ask for confirmation and show the recipient before uploading. Cancel keeps the files on the computer. Confirming submits the original file bytes through the authenticated Spark API to `tech_support@innovxcare.ai`. The operating system may require administrator authorization to read service logs. Each email supports up to ten files, 20 MiB uncompressed, and 3 MiB compressed in transit. A successful result means Spark's mail provider accepted the request.
 
 Deploy the worklist DICOM service's support endpoint and set `ROUTER_SUPPORT_FROM_EMAIL` to its verified SES sender before using these controls.

@@ -34,22 +34,29 @@ $script:connectivityClient = $null
 $script:nextConnectivityCheck = [DateTime]::MinValue
 $script:lastModalities = @()
 
-function Add-WindowSection($Panel, [string]$Title) {
-    $chip = New-Object Windows.Forms.Label
-    $chip.Text = $Title
-    $chip.TextAlign = 'MiddleCenter'
-    $chip.ForeColor = [Drawing.ColorTranslator]::FromHtml('#7DD4F7')
-    $chip.BackColor = [Drawing.ColorTranslator]::FromHtml('#293B5C')
-    $chip.Font = New-Object Drawing.Font('Segoe UI', 9, [Drawing.FontStyle]::Bold)
-    $chip.Margin = New-Object Windows.Forms.Padding(3, 8, 3, 4)
-    $chip.Add_SizeChanged({
+function New-WindowCard([string]$Title) {
+    $card = New-Object Windows.Forms.TableLayoutPanel
+    $card.ColumnCount = 1
+    $card.RowCount = 3
+    $card.Dock = 'Fill'
+    $card.Margin = New-Object Windows.Forms.Padding(6)
+    $card.Padding = New-Object Windows.Forms.Padding(16, 10, 16, 10)
+    $card.BackColor = [Drawing.ColorTranslator]::FromHtml('#232748')
+    [void]$card.RowStyles.Add((New-Object Windows.Forms.RowStyle('Absolute', 26)))
+    [void]$card.RowStyles.Add((New-Object Windows.Forms.RowStyle('Percent', 100)))
+    [void]$card.RowStyles.Add((New-Object Windows.Forms.RowStyle('AutoSize')))
+    $card.Add_SizeChanged({
         param($sender, $eventArgs)
-        $diameter = [Math]::Min($sender.Width, $sender.Height)
+        $diameter = [Math]::Min(48, [Math]::Min($sender.Width, $sender.Height))
         if ($diameter -le 0) { return }
+        $right = $sender.Width - $diameter
+        $bottom = $sender.Height - $diameter
         $shape = New-Object Drawing.Drawing2D.GraphicsPath
         try {
-            $shape.AddArc(0, 0, $diameter, $diameter, 90, 180)
-            $shape.AddArc(($sender.Width - $diameter), 0, $diameter, $diameter, 270, 180)
+            $shape.AddArc(0, 0, $diameter, $diameter, 180, 90)
+            $shape.AddArc($right, 0, $diameter, $diameter, 270, 90)
+            $shape.AddArc($right, $bottom, $diameter, $diameter, 0, 90)
+            $shape.AddArc(0, $bottom, $diameter, $diameter, 90, 90)
             $shape.CloseFigure()
             $oldRegion = $sender.Region
             $sender.Region = New-Object Drawing.Region($shape)
@@ -58,26 +65,47 @@ function Add-WindowSection($Panel, [string]$Title) {
             $shape.Dispose()
         }
     })
-    $textSize = [Windows.Forms.TextRenderer]::MeasureText($Title, $chip.Font)
-    $chip.Size = New-Object Drawing.Size(($textSize.Width + 20), ($textSize.Height + 8))
-    $Panel.Controls.Add($chip)
-    $actions = New-Object Windows.Forms.FlowLayoutPanel
-    $actions.AutoSize = $true
-    $actions.MaximumSize = New-Object Drawing.Size(465, 0)
-    $actions.WrapContents = $true
-    $Panel.Controls.Add($actions)
+    $heading = New-Object Windows.Forms.Label
+    $heading.Text = $Title
+    $heading.TextAlign = 'MiddleLeft'
+    $heading.Dock = 'Fill'
+    $heading.ForeColor = [Drawing.ColorTranslator]::FromHtml('#82D9F8')
+    $heading.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
+    $card.Controls.Add($heading, 0, 0)
+    return $card
+}
+
+function Add-WindowActions($Card, [int]$Count) {
+    $actions = New-Object Windows.Forms.TableLayoutPanel
+    $actions.ColumnCount = $Count
+    $actions.RowCount = 1
+    $actions.Tag = $Count
+    $actions.Dock = 'Top'
+    $actions.Height = 34
+    if ($Count -eq 1) {
+        $actions.ColumnCount = 3
+        $widths = @(20, 60, 20)
+    } else {
+        $widths = @(1..$Count | ForEach-Object { 100 / $Count })
+    }
+    foreach ($width in $widths) {
+        [void]$actions.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', $width)))
+    }
+    $Card.Controls.Add($actions, 0, 1)
     return $actions
 }
 
 function Add-WindowButton($Actions, [string]$Title) {
     $button = New-Object Windows.Forms.Button
     $button.Text = $Title
-    $button.AutoSize = $true
-    $button.Height = 30
+    $button.Dock = 'Fill'
     $button.FlatStyle = 'Flat'
-    $button.BackColor = [Drawing.ColorTranslator]::FromHtml('#292C48')
+    $button.FlatAppearance.BorderColor = [Drawing.ColorTranslator]::FromHtml('#505B84')
+    $button.BackColor = [Drawing.ColorTranslator]::FromHtml('#303759')
     $button.ForeColor = [Drawing.Color]::White
-    $Actions.Controls.Add($button)
+    $button.Margin = New-Object Windows.Forms.Padding(4, 2, 4, 2)
+    $column = if ($Actions.Tag -eq 1) { 1 } else { $Actions.Controls.Count }
+    $Actions.Controls.Add($button, $column, 0)
     return $button
 }
 
@@ -86,7 +114,9 @@ function Show-Controls {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'Spark Router'
         $form.StartPosition = 'CenterScreen'
-        $form.ClientSize = New-Object Drawing.Size(640, 715)
+        $form.FormBorderStyle = 'FixedSingle'
+        $form.MaximizeBox = $false
+        $form.ClientSize = New-Object Drawing.Size(748, 520)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
         $navy = [Drawing.ColorTranslator]::FromHtml('#191A36')
         $form.BackColor = $navy
@@ -120,7 +150,20 @@ function Show-Controls {
         $script:statusLabel = $label
         $script:updateLabel = New-Object Windows.Forms.Label
         $script:updateLabel.AutoSize = $true
-        $serviceActions = Add-WindowSection $panel 'Service'
+        $cards = New-Object Windows.Forms.TableLayoutPanel
+        $cards.Size = New-Object Drawing.Size(706, 398)
+        $cards.ColumnCount = 2
+        $cards.RowCount = 3
+        [void]$cards.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
+        [void]$cards.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
+        foreach ($height in @(94, 194, 110)) {
+            [void]$cards.RowStyles.Add((New-Object Windows.Forms.RowStyle('Absolute', $height)))
+        }
+        $panel.Controls.Add($cards)
+
+        $service = New-WindowCard 'Service'
+        $cards.Controls.Add($service, 0, 0)
+        $serviceActions = Add-WindowActions $service 3
         foreach ($entry in @(@('Start', $start), @('Stop...', $stop), @('Restart...', $restart))) {
             $button = Add-WindowButton $serviceActions $entry[0]
             $button.Tag = $entry[1]
@@ -128,61 +171,68 @@ function Show-Controls {
             $script:windowButtons += $button
         }
 
-        $config = Add-WindowSection $panel 'Configuration'
-        $change = Add-WindowButton $config 'Change Config...'
+        $config = New-WindowCard 'Configuration'
+        $cards.Controls.Add($config, 1, 0)
+        $configActions = Add-WindowActions $config 2
+        $change = Add-WindowButton $configActions 'Change Config...'
         $change.Tag = $replace
+        $change.Add_Click({ $replace.PerformClick() })
         $script:windowButtons += $change
-        $configMenu = New-Object Windows.Forms.ContextMenuStrip
-        $configMenu.Items.Add('Replace Configuration File...').Add_Click({ $replace.PerformClick() })
-        $configMenu.Items.Add('Manage Modalities...').Add_Click({ Open-Management 'modalities' })
-        $change.ContextMenuStrip = $configMenu
-        $change.Add_Click({ param($sender, $eventArgs)
-            $sender.ContextMenuStrip.Show($sender, (New-Object Drawing.Point(0, $sender.Height)))
-        })
+        $modalities = Add-WindowButton $configActions 'Manage Modalities...'
+        $modalities.Add_Click({ Open-Management 'modalities' })
 
-        [void](Add-WindowSection $panel 'Connection Status')
+        $connections = New-WindowCard 'Connection Status'
+        $cards.Controls.Add($connections, 0, 1)
+        $cards.SetColumnSpan($connections, 2)
         $script:connectivityCaption = New-Object Windows.Forms.Label
         $script:connectivityCaption.AutoSize = $true
-        $panel.Controls.Add($script:connectivityCaption)
+        $script:connectivityCaption.ForeColor = [Drawing.ColorTranslator]::FromHtml('#BEC3DC')
+        $connections.Controls.Add($script:connectivityCaption, 0, 2)
         $grid = New-Object Windows.Forms.DataGridView
-        $grid.Size = New-Object Drawing.Size(590, 178)
+        $grid.Dock = 'Fill'
         $grid.ReadOnly = $true
         $grid.AllowUserToAddRows = $false
         $grid.RowHeadersVisible = $false
-        $grid.BackgroundColor = $navy
-        $grid.DefaultCellStyle.BackColor = [Drawing.ColorTranslator]::FromHtml('#292C48')
+        $grid.ColumnHeadersVisible = $false
+        $grid.CellBorderStyle = 'SingleHorizontal'
+        $grid.BorderStyle = 'None'
+        $grid.GridColor = [Drawing.ColorTranslator]::FromHtml('#3A4269')
+        $grid.BackgroundColor = $connections.BackColor
+        $grid.DefaultCellStyle.BackColor = $connections.BackColor
         $grid.DefaultCellStyle.ForeColor = [Drawing.Color]::White
-        foreach ($column in @('Light', 'Endpoint', 'Status', 'Details')) {
+        $grid.DefaultCellStyle.SelectionBackColor = $connections.BackColor
+        foreach ($column in @('Light', 'Endpoint', 'Status')) {
             [void]$grid.Columns.Add($column, $column)
             $grid.Columns[$column].SortMode = 'NotSortable'
         }
-        $grid.Columns[0].Width = 48
-        $grid.Columns[1].Width = 135
-        $grid.Columns[2].Width = 115
-        $grid.Columns[3].AutoSizeMode = 'Fill'
+        $grid.Columns[0].Width = 28
+        $grid.Columns[1].AutoSizeMode = 'Fill'
+        $grid.Columns[2].Width = 145
+        $grid.Columns[2].DefaultCellStyle.Alignment = 'MiddleRight'
         $script:connectivityGrid = $grid
-        $panel.Controls.Add($grid)
+        $connections.Controls.Add($grid, 0, 1)
         Show-ConnectivityRows $null
-        $updateActions = Add-WindowSection $panel 'Updates'
+
+        $update = New-WindowCard 'Updates'
+        $cards.Controls.Add($update, 0, 2)
+        $updateActions = Add-WindowActions $update 1
         $updates = Add-WindowButton $updateActions 'Check for Updates...'
         $updates.Add_Click({ Open-Management 'updates' })
-        $panel.Controls.Add($script:updateLabel)
+        $update.Controls.Add($script:updateLabel, 0, 2)
 
-        $support = Add-WindowSection $panel 'Contact Support'
-        $send = Add-WindowButton $support 'Send Logs...'
-        $supportMenu = New-Object Windows.Forms.ContextMenuStrip
-        $supportMenu.Items.Add('Send Latest Log...').Add_Click({
+        $support = New-WindowCard 'Contact Support'
+        $cards.Controls.Add($support, 1, 2)
+        $supportActions = Add-WindowActions $support 2
+        $send = Add-WindowButton $supportActions 'Send Latest Log...'
+        $send.Add_Click({
             $answer = [Windows.Forms.MessageBox]::Show(
                 'Email the latest original router log to tech_support@innovxcare.ai?',
                 'Send Router Log?', 'YesNo', 'Question', 'Button2'
             )
             if ($answer -eq [Windows.Forms.DialogResult]::Yes) { Invoke-RouterMaintenance 'support-send' '' }
         })
-        $supportMenu.Items.Add('Choose Logs...').Add_Click({ Open-Management 'support-logs' })
-        $send.ContextMenuStrip = $supportMenu
-        $send.Add_Click({ param($sender, $eventArgs)
-            $sender.ContextMenuStrip.Show($sender, (New-Object Drawing.Point(0, $sender.Height)))
-        })
+        $choose = Add-WindowButton $supportActions 'Choose Logs...'
+        $choose.Add_Click({ Open-Management 'support-logs' })
         $form.Controls.Add($panel)
         $form.Add_FormClosing({ param($sender, $eventArgs)
             if ($eventArgs.CloseReason -eq [Windows.Forms.CloseReason]::UserClosing) {
@@ -220,8 +270,11 @@ function Show-ConnectivityRows($Snapshot) {
             $state = 'Connection failed'
             $color = [Drawing.Color]::LightSalmon
         }
-        $index = $grid.Rows.Add([string][char]0x25CF, $name, $state, $entry.detail)
+        if ($entry.connected -eq $true -and -not $entry.name) { $state = 'Authenticated' }
+        $index = $grid.Rows.Add([string][char]0x25CF, $name, $state)
         $grid.Rows[$index].Cells[0].Style.ForeColor = $color
+        $grid.Rows[$index].Cells[2].Style.ForeColor = $color
+        foreach ($cell in $grid.Rows[$index].Cells) { $cell.ToolTipText = $entry.detail }
     }
     $grid.ClearSelection()
     if ($scroll -ge 0 -and $scroll -lt $grid.Rows.Count) { $grid.FirstDisplayedScrollingRowIndex = $scroll }
