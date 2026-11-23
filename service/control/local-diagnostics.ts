@@ -61,7 +61,7 @@ async function checkSparkAPI(config: Config): Promise<ConnectivityResult> {
     try {
         const base = new URL(String(config.SERVER_API_URL || CONSTANT.SERVER_API_URL));
         if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
-            return { connected: false, detail: 'Spark API requires a valid HTTPS URL' };
+            return { connected: false, detail: 'SPARK API requires a valid HTTPS URL' };
         }
         if (!config.SERVER_API_USERNAME || !config.SERVER_API_PASSWORD) {
             return { connected: false, detail: 'Router API credentials are missing' };
@@ -85,7 +85,7 @@ async function checkSparkAPI(config: Config): Promise<ConnectivityResult> {
 
 export async function cloudStatus(config: Config): Promise<string> {
     const result = await checkSparkAPI(config);
-    return `Spark API: ${result.detail}\nChecked: ${new Date().toISOString()}`;
+    return `SPARK API: ${result.detail}\nChecked: ${new Date().toISOString()}`;
 }
 
 function orthancURL(config: Config, suffix: string): URL {

@@ -5,9 +5,9 @@
     <key>CFBundleIdentifier</key>
     <string>com.innovxcare.sparkrouter.tray</string>
     <key>CFBundleName</key>
-    <string>Spark Router</string>
+    <string>SPARK Router</string>
     <key>CFBundleDisplayName</key>
-    <string>Spark Router</string>
+    <string>SPARK Router</string>
     <key>CFBundleExecutable</key>
     <string>ixc-router-tray</string>
     <key>CFBundleIconFile</key>

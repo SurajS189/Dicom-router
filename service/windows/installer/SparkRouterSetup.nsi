@@ -1,4 +1,4 @@
-; Spark Router one-click installer (NSIS). Build on macOS or Windows: see BUILD.md.
+; SPARK Router one-click installer (NSIS). Build on macOS or Windows: see BUILD.md.
 ; Installs the router and health checker as Windows services that start at boot and
 ; restart after a crash. The site user picks config.json once; it is checked as JSON and
 ; copied to the folder the LocalSystem service reads.
@@ -7,7 +7,7 @@ Unicode true
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
-!define APP_NAME "Spark Router"
+!define APP_NAME "SPARK Router"
 !ifndef APP_VERSION
 !define APP_VERSION "1.0.0"
 !endif
@@ -102,7 +102,7 @@ Section "Install"
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\install-services.ps1" -StopOnly' $0
     ${If} $0 != 0
         SetErrorLevel 1
-        MessageBox MB_ICONSTOP "Spark Router could not stop its existing services (code $0)." /SD IDOK
+        MessageBox MB_ICONSTOP "SPARK Router could not stop its existing services (code $0)." /SD IDOK
         Abort
     ${EndIf}
     SetOutPath "$INSTDIR"
@@ -150,7 +150,7 @@ Section "Install"
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-services.ps1" -WinSwPath "$INSTDIR\WinSW-x64.exe" -InstallDir "$INSTDIR"' $0
     ${If} $0 != 0
         SetErrorLevel 1
-        MessageBox MB_ICONSTOP "The Spark Router services did not start (code $0). Send this message to support." /SD IDOK
+        MessageBox MB_ICONSTOP "The SPARK Router services did not start (code $0). Send this message to support." /SD IDOK
         Abort
     ${EndIf}
 
@@ -171,8 +171,11 @@ Section "Install"
     ${EndIf}
 
     SetShellVarContext all
-    CreateShortCut "$SMSTARTUP\Spark Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1" -AtLogin'
-    CreateShortCut "$SMPROGRAMS\Spark Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
+    ; Refresh the casing of shortcuts left by older installers.
+    Delete "$SMSTARTUP\Spark Router.lnk"
+    Delete "$SMPROGRAMS\Spark Router.lnk"
+    CreateShortCut "$SMSTARTUP\SPARK Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1" -AtLogin'
+    CreateShortCut "$SMPROGRAMS\SPARK Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
 
     WriteUninstaller "$INSTDIR\uninstall.exe"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "DisplayName" "${APP_NAME}"
@@ -181,15 +184,15 @@ Section "Install"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "InstallLocation" "$INSTDIR"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
 
-    MessageBox MB_ICONINFORMATION "Spark Router is installed and running. It starts automatically when this PC starts." /SD IDOK
+    MessageBox MB_ICONINFORMATION "SPARK Router is installed and running. It starts automatically when this PC starts." /SD IDOK
 SectionEnd
 
 Section "Uninstall"
     nsExec::Exec 'schtasks.exe /Delete /TN "Spark Router Update" /F'
     Pop $0
     SetShellVarContext all
-    Delete "$SMSTARTUP\Spark Router.lnk"
-    Delete "$SMPROGRAMS\Spark Router.lnk"
+    Delete "$SMSTARTUP\SPARK Router.lnk"
+    Delete "$SMPROGRAMS\SPARK Router.lnk"
     ; Stops and removes both services. The config folder is kept on purpose.
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\uninstall-services.ps1" -InstallDir "$INSTDIR"'
     Delete "$INSTDIR\uninstall.exe"

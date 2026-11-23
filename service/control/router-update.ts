@@ -15,6 +15,7 @@ const maxPackageSize = 768 * 1024 * 1024;
 
 type Package = { version: string; url: string; sha256: string };
 type Update = { latest: Package; previous: Package };
+type ReleaseCheck = { current: string; available?: string; update?: Update };
 type Policy = { manifestUrl: string; publicKey: string; automatic?: boolean };
 
 function httpsURL(value: string): URL {
@@ -53,7 +54,8 @@ async function boundedBody(response: Response, limit: number): Promise<Buffer> {
     }
 }
 
-async function findUpdate(directory: string, automatic: boolean, timeout = 15_000) {
+async function findUpdate(directory: string, mode: 'check' | 'install' | 'automatic', timeout = 15_000): Promise<ReleaseCheck | undefined> {
+    const automatic = mode === 'automatic';
     const contents = await fs.readFile(path.join(directory, 'update-policy.json'), 'utf8').catch(() => '');
     if (!contents && automatic) return undefined;
     if (!contents) throw new OperatorError('Update policy has not been configured by an administrator.');
@@ -64,6 +66,7 @@ async function findUpdate(directory: string, automatic: boolean, timeout = 15_00
     if (!response.ok) throw new OperatorError('The update feed is unavailable.');
     const envelope = JSON.parse((await boundedBody(response, 64 * 1024)).toString('utf8'));
     if (typeof envelope.payload !== 'string' || typeof envelope.signature !== 'string') throw new OperatorError('The release manifest is invalid.');
+    // Verify the original bytes before parsing any release metadata.
     const payload = Buffer.from(envelope.payload, 'base64');
     const key = createPublicKey(policy.publicKey);
     if (key.asymmetricKeyType !== 'ed25519' || !verify(null, payload, key, Buffer.from(envelope.signature, 'base64'))) {
@@ -75,15 +78,19 @@ async function findUpdate(directory: string, automatic: boolean, timeout = 15_00
     const release = manifest.platforms?.[platform];
     if (!release || !versionPattern.test(release.latest?.version)) return { current };
     if (!higherVersion(release.latest.version, current)) return { current };
-    const previous = release.rollback?.[current];
+    const { latest }: { latest: Package } = release;
+    if (!/^[a-f0-9]{64}$/.test(latest.sha256)) throw new OperatorError('The release checksum is invalid.');
+    httpsURL(latest.url);
+
+    // A newer release can be advertised even when this installation has no safe rollback.
+    const previous: Package | undefined = release.rollback?.[current];
     if (!previous || previous.version !== current || release.rollbackSafe !== true) {
+        if (mode === 'check') return { current, available: latest.version };
         throw new OperatorError('This update does not provide a compatible rollback package for the installed version.');
     }
-    for (const artifact of [release.latest, previous]) {
-        if (!/^[a-f0-9]{64}$/.test(artifact.sha256)) throw new OperatorError('The release checksum is invalid.');
-        httpsURL(artifact.url);
-    }
-    return { current, update: { latest: release.latest, previous } as Update };
+    if (!/^[a-f0-9]{64}$/.test(previous.sha256)) throw new OperatorError('The rollback checksum is invalid.');
+    httpsURL(previous.url);
+    return { current, available: latest.version, update: { latest, previous } };
 }
 
 const startupInterval = 24 * 60 * 60 * 1000;
@@ -111,8 +118,8 @@ export async function checkForStartupUpdate(directory: string): Promise<void> {
 
         // Record the attempt before contacting the feed so crash loops and outages are also throttled.
         await writeStartupStatus(directory, current);
-        const release = await findUpdate(directory, false, 5000);
-        await writeStartupStatus(directory, current, release?.update?.latest.version);
+        const release = await findUpdate(directory, 'check', 5000);
+        await writeStartupStatus(directory, current, release?.available);
     } catch {
         // Startup checks are advisory. The Router Updates command still permits a fresh manual check.
     }
@@ -162,17 +169,23 @@ export async function updateAction(directory: string, action: string, healthy: (
     if (action === 'update-status') {
         return (await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8').catch(() => 'No update attempts recorded.')).trim();
     }
-    const release = await findUpdate(directory, action === 'auto-update');
+    const mode = action === 'auto-update' ? 'automatic' : action === 'check-update' ? 'check' : 'install';
+    const release = await findUpdate(directory, mode);
     if (!release) return 'Automatic updates are disabled.';
-    await writeStartupStatus(directory, release.current, release.update?.latest.version).catch(() => undefined);
-    if (!release.update) return `Spark Router ${release.current} is up to date.`;
-    if (action === 'check-update') return `Spark Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
+    await writeStartupStatus(directory, release.current, release.available).catch(() => undefined);
+    if (!release.available) return `SPARK Router ${release.current} is up to date.`;
+    if (!release.update) return `SPARK Router ${release.available} is available, but installation requires a compatible rollback package.`;
+    if (action === 'check-update') return `SPARK Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
     const lock = path.join(directory, '.router-control.lock');
     await fs.mkdir(lock).catch(() => {
         throw new OperatorError('Another router maintenance operation is in progress.');
     });
     let stage: string | undefined;
     try {
+        // A concurrent update may have finished while this process was fetching the manifest.
+        if (await installedVersion(directory) !== release.current) {
+            throw new OperatorError('The installed version changed during the update check. Check again before installing.');
+        }
         await healthy();
         for (const entry of await fs.readdir(directory)) {
             if (entry.startsWith('.router-update-stage-')) await fs.rm(path.join(directory, entry), { recursive: true, force: true });
@@ -185,7 +198,7 @@ export async function updateAction(directory: string, action: string, healthy: (
         await download(release.update.previous, rollback);
         await verifyInstaller(upgrade);
         await verifyInstaller(rollback);
-        await fs.writeFile(path.join(directory, 'update-result.txt'), `Installing Spark Router ${release.update.latest.version}.\n`, { mode: 0o644 });
+        await fs.writeFile(path.join(directory, 'update-result.txt'), `Installing SPARK Router ${release.update.latest.version}.\n`, { mode: 0o644 });
         const runner = path.join(stage, mac ? 'update-runner' : 'update-runner.exe');
         // The package must be able to replace the original maintenance executable, especially on Windows.
         await fs.copyFile(process.execPath, runner);
@@ -202,7 +215,7 @@ export async function updateAction(directory: string, action: string, healthy: (
                 resolve();
             });
         });
-        return `Spark Router ${release.update.latest.version} is being installed. Reopen Spark Router to check the update result.`;
+        return `SPARK Router ${release.update.latest.version} is being installed. Reopen SPARK Router to check the update result.`;
     } catch (error) {
         await Promise.allSettled([fs.rmdir(lock), ...(stage ? [fs.rm(stage, { recursive: true, force: true })] : [])]);
         throw error;
@@ -252,11 +265,11 @@ export async function runUpdate(parent: number, version: string, previous: strin
         if (!exited) throw new Error('The updater could not release the installed executable.');
         try {
             await apply('upgrade', version);
-            result = `Spark Router ${version} installed and passed its startup check.`;
+            result = `SPARK Router ${version} installed and passed its startup check.`;
         } catch {
             result = 'Update failed and recovery was unsuccessful. Contact support.';
             await apply('rollback', previous);
-            result = `Update failed. Spark Router ${previous} was restored and passed its startup check.`;
+            result = `Update failed. SPARK Router ${previous} was restored and passed its startup check.`;
         }
     } finally {
         // Release the maintenance lock even if writing the operator-facing result fails.

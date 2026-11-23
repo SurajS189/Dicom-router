@@ -98,7 +98,7 @@ async function startAllServers(): Promise<boolean> {
     startRouterHeartbeat();
 
     try {
-        await check('Spark backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
+        await check('SPARK backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
         await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => Boolean(await OrthancClient.checkOrthancStatus()));
 
         await startFHIRServer();

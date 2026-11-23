@@ -44,7 +44,7 @@ test('modality tests use the saved Orthanc entry and verify the live configurati
     assert.equal(await verifyModalities({ ...config, DICOM_MODALITIES: {} }), '');
 });
 
-test('cloud diagnostics only check Spark API authentication and omit credentials from the result', async(t) => {
+test('cloud diagnostics only check SPARK API authentication and omit credentials from the result', async(t) => {
     const config = {
         SERVER_API_URL: 'https://spark.example/api',
         SERVER_API_USERNAME: 'operator',
@@ -59,7 +59,7 @@ test('cloud diagnostics only check Spark API authentication and omit credentials
     });
     const result = await cloudStatus(config);
     assert.equal(fetcher.mock.callCount(), 1);
-    assert.match(result, /^Spark API: authenticated\nChecked: /);
+    assert.match(result, /^SPARK API: authenticated\nChecked: /);
     assert.doesNotMatch(result, /S3|fixture/);
 });
 
@@ -136,8 +136,10 @@ test('updates require a trusted release, valid rollback and verified package byt
     };
     const manifest = { expires: '2099-01-01T00:00:00Z', platforms: { [`${process.platform}-${process.arch}`]: release } };
     let tamper = true;
+    let installedVersionChanged = false;
     t.mock.method(globalThis, 'fetch', async(url: URL) => {
         if (url.pathname !== '/feed') return new Response('invalid installer bytes');
+        if (installedVersionChanged) await fs.writeFile(path.join(dir, 'version.txt'), '1.0.2');
         const payload = Buffer.from(JSON.stringify(manifest));
         return Response.json({
             payload: payload.toString('base64'),
@@ -148,11 +150,15 @@ test('updates require a trusted release, valid rollback and verified package byt
     await assert.rejects(updateAction(dir, 'check-update', healthy), /manifest signature/);
     tamper = false;
     release.rollbackSafe = false;
-    await assert.rejects(updateAction(dir, 'check-update', healthy), /compatible rollback/);
+    assert.match(await updateAction(dir, 'check-update', healthy), /available, but installation requires a compatible rollback/);
+    await assert.rejects(updateAction(dir, 'install-update', healthy), /compatible rollback/);
     release.rollbackSafe = true;
     assert.match(await updateAction(dir, 'check-update', healthy), /1\.0\.1 is available/);
     await assert.rejects(updateAction(dir, 'install-update', healthy), /checksum verification/);
     assert.deepEqual(await fs.readdir(dir), ['update-policy.json']);
+    installedVersionChanged = true;
+    await assert.rejects(updateAction(dir, 'install-update', healthy), /installed version changed/);
+    assert.deepEqual((await fs.readdir(dir)).sort(), ['update-policy.json', 'version.txt']);
 });
 
 test('managed startup checks are advisory and throttle feed attempts for the installed version', async(t) => {

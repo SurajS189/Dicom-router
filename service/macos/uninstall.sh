@@ -14,4 +14,4 @@ rm -f /usr/local/ixc/version.txt /usr/local/ixc/ixc-router-control /usr/local/ix
     /usr/local/ixc/ixc-router-macos-arm64 /usr/local/ixc/ixc-router-health-checker-macos-arm64 \
     /usr/local/ixc/com.ixc.router.plist /usr/local/ixc/com.ixc.router.health.plist /usr/local/ixc/uninstall.sh
 rm -rf "/Applications/Spark Router.app" /usr/local/ixc/update-status
-echo "Spark Router removed. The operator's configuration and data were kept."
+echo "SPARK Router removed. The operator's configuration and data were kept."

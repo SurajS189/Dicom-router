@@ -1,7 +1,7 @@
 <service>
   <id>IXCRouter</id>
   <name>IXC DICOM Router</name>
-  <description>Spark DICOM router. Starts at boot with no login and restarts on failure.</description>
+  <description>SPARK DICOM router. Starts at boot with no login and restarts on failure.</description>
   <executable>%BASE%\ixc-router-win-x64.exe</executable>
   <env name="IXC_ROUTER_MANAGED_SERVICE" value="1"/>
   <startmode>Automatic</startmode>

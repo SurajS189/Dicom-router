@@ -22,13 +22,13 @@ if ($Mode -eq 'updates') {
     $last = Read-RouterResult 'update-status'
     $text = "$($result.Text)`r`n`r`nLast result: $($last.Text)"
     if ($result.Ok -and $result.Text -like '* is available.*') {
-        $answer = [Windows.Forms.MessageBox]::Show("$text`r`n`r`nInstall this update now?", 'Spark Router Updates', 'YesNo', 'Question', 'Button2')
+        $answer = [Windows.Forms.MessageBox]::Show("$text`r`n`r`nInstall this update now?", 'SPARK Router Updates', 'YesNo', 'Question', 'Button2')
         if ($answer -eq [Windows.Forms.DialogResult]::Yes) {
             $installation = Read-RouterResult 'install-update'
-            Show-RouterMessage $installation.Text 'Spark Router Updates'
+            Show-RouterMessage $installation.Text 'SPARK Router Updates'
         }
     } else {
-        Show-RouterMessage $text 'Spark Router Updates'
+        Show-RouterMessage $text 'SPARK Router Updates'
     }
     exit
 }
@@ -110,7 +110,7 @@ if (-not $result.Ok) {
 $snapshot = ConvertFrom-Json -InputObject $result.Text
 $original = @{}
 $form = New-Object Windows.Forms.Form
-$form.Text = 'Spark Router DICOM Modalities'
+$form.Text = 'SPARK Router DICOM Modalities'
 $form.StartPosition = 'CenterScreen'
 $form.Size = New-Object Drawing.Size(670, 420)
 

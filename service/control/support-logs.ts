@@ -57,6 +57,7 @@ export async function sendSupportLogs(config: Record<string, unknown>, directory
     for (const filename of names) {
         const content = await readLog(directory, filename, remaining);
         remaining -= content.length;
+        // Compress the selected file bytes without changing the attachment contents.
         const zipped = await compress(content);
         compressedSize += zipped.length;
         if (compressedSize > maxCompressedBytes) throw new OperatorError('The selected logs are too large for the support upload. Select fewer files.');
@@ -64,7 +65,7 @@ export async function sendSupportLogs(config: Record<string, unknown>, directory
     }
     const base = new URL(String(config.SERVER_API_URL || CONSTANT.SERVER_API_URL));
     if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
-        throw new OperatorError('Sending support logs requires the configured HTTPS Spark API.');
+        throw new OperatorError('Sending support logs requires the configured HTTPS SPARK API.');
     }
     if (!config.SERVER_API_USERNAME || !config.SERVER_API_PASSWORD) throw new OperatorError('Router API credentials are missing.');
     const root = base.href.replace(/\/$/, '');
@@ -75,17 +76,19 @@ export async function sendSupportLogs(config: Record<string, unknown>, directory
     });
     try {
         const auth = await post('/auth/token', { username: config.SERVER_API_USERNAME, password: config.SERVER_API_PASSWORD });
-        if (!auth.ok) throw new OperatorError('Spark rejected the router credentials.');
+        if (!auth.ok) throw new OperatorError('SPARK rejected the router credentials.');
         const token = (await auth.json()).accessToken;
-        if (typeof token !== 'string' || !token) throw new OperatorError('Spark did not return a router token.');
+        if (typeof token !== 'string' || !token) throw new OperatorError('SPARK did not return a router token.');
         const response = await post('/study/support-logs', { logs }, token);
+        // Some older deployments return a generic success page for unknown routes.
+        if (response.status === 200 || response.status === 404) throw new OperatorError('The configured SPARK backend does not expose the support log endpoint.');
         if (response.status === 429) throw new OperatorError('Please wait five minutes before sending logs again.');
         if (response.status !== 201 || (await response.json()).status !== 'accepted') {
-            throw new OperatorError('The Spark support mail endpoint did not accept the logs.');
+            throw new OperatorError('The SPARK support mail endpoint did not accept the logs.');
         }
-        return 'Spark accepted the email for tech_support@innovxcare.ai.';
+        return 'SPARK accepted the email for tech_support@innovxcare.ai.';
     } catch (error) {
         if (error instanceof OperatorError) throw error;
-        throw new OperatorError('Could not confirm that Spark accepted the email. Check connectivity before trying again.');
+        throw new OperatorError('Could not confirm that SPARK accepted the email. Check connectivity before trying again.');
     }
 }

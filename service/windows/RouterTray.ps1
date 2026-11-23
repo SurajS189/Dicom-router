@@ -21,7 +21,7 @@ $start = $menu.Items.Add('Start Router')
 $stop = $menu.Items.Add('Stop Router...')
 $restart = $menu.Items.Add('Restart Router...')
 $replace = $menu.Items.Add('Replace Configuration...')
-$open = $menu.Items.Add('Open Spark Router')
+$open = $menu.Items.Add('Open SPARK Router')
 $quit = $menu.Items.Add('Quit Tray')
 $script:window = $null
 $script:windowButtons = @()
@@ -112,7 +112,7 @@ function Add-WindowButton($Actions, [string]$Title) {
 function Show-Controls {
     if (-not $script:window) {
         $form = New-Object Windows.Forms.Form
-        $form.Text = 'Spark Router'
+        $form.Text = 'SPARK Router'
         $form.StartPosition = 'CenterScreen'
         $form.FormBorderStyle = 'FixedSingle'
         $form.MaximizeBox = $false
@@ -139,7 +139,7 @@ function Show-Controls {
             $brand.Controls.Add($mark)
         }
         $name = New-Object Windows.Forms.Label
-        $name.Text = 'Spark Router'
+        $name.Text = 'SPARK Router'
         $name.AutoSize = $true
         $name.Font = New-Object Drawing.Font('Segoe UI', 16, [Drawing.FontStyle]::Bold)
         $brand.Controls.Add($name)
@@ -256,11 +256,11 @@ function Show-ConnectivityRows($Snapshot) {
         $script:lastModalities = @($Snapshot.modalities)
         $rows = @($Snapshot.cloud) + $script:lastModalities
     } else {
-        $rows = @(@{ name = 'Cloud (Spark API)'; detail = 'Waiting for the router' })
+        $rows = @(@{ name = 'Cloud (SPARK API)'; detail = 'Waiting for the router' })
         $rows += @($script:lastModalities | ForEach-Object { @{ name = $_.name; detail = 'Waiting for the router' } })
     }
     foreach ($entry in $rows) {
-        $name = if ($entry.name) { $entry.name } else { 'Cloud (Spark API)' }
+        $name = if ($entry.name) { $entry.name } else { 'Cloud (SPARK API)' }
         $state = 'Not checked'
         $color = [Drawing.Color]::LightGray
         if ($entry.connected -eq $true) {
@@ -296,11 +296,12 @@ function Start-ConnectivityCheck {
             Set-ConnectivityUnavailable
             return
         }
-        $script:connectivityCaption.Text = 'Checking Spark API and modalities...'
+        $script:connectivityCaption.Text = 'Checking SPARK API and modalities...'
         $script:connectivityClient = New-Object System.Net.WebClient
         $script:connectivityClient.Proxy = $null
         $script:connectivityClient.Encoding = [Text.Encoding]::UTF8
         $script:connectivityClient.Headers['X-Spark-Router-UI'] = '1'
+        # The WinForms timer collects the result so slow checks do not block the window.
         $script:connectivityTask = $script:connectivityClient.DownloadStringTaskAsync("http://127.0.0.1:${port}/connectivity")
         $script:connectivityDeadline = [DateTime]::UtcNow.AddSeconds(42)
     } catch {
@@ -345,7 +346,7 @@ function Update-Window {
             $current = if ($initialVersion) { $initialVersion.Trim() } else { '1.0.0' }
             $age = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $update.checkedAt
             if ($age -ge 0 -and $age -lt 86400000 -and $update.current -eq $current -and $update.available -match '^[0-9]+\.[0-9]+\.[0-9]+$') {
-                $notice = "Update available: Spark Router $($update.available)"
+                $notice = "Update available: SPARK Router $($update.available)"
             }
         } catch {
             # No startup check result is a normal state.
@@ -364,7 +365,7 @@ function Open-Management([string]$Mode) {
             '-File', ('"' + $file + '"'), '-Mode', $Mode
         ) -ErrorAction Stop
     } catch {
-        [void][Windows.Forms.MessageBox]::Show('Router management requires administrator approval.', 'Spark Router')
+        [void][Windows.Forms.MessageBox]::Show('Router management requires administrator approval.', 'SPARK Router')
     }
 }
 
@@ -398,12 +399,12 @@ Add-Type -AssemblyName System.Windows.Forms
 `$output = & $quotedHelper $arguments 2>&1
 if (`$LASTEXITCODE -eq 0) {
     if ('$Action' -eq 'support-send') {
-        [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'Spark Router')
+        [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'SPARK Router')
     } else {
-        [void][Windows.Forms.MessageBox]::Show('Router maintenance complete.', 'Spark Router')
+        [void][Windows.Forms.MessageBox]::Show('Router maintenance complete.', 'SPARK Router')
     }
 } else {
-    [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'Spark Router maintenance failed')
+    [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'SPARK Router maintenance failed')
 }
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
@@ -418,7 +419,7 @@ if (`$LASTEXITCODE -eq 0) {
         $status.Text = 'Router maintenance in progress...'
         Update-Window
     } catch {
-        [void][Windows.Forms.MessageBox]::Show('Router maintenance requires administrator approval.', 'Spark Router')
+        [void][Windows.Forms.MessageBox]::Show('Router maintenance requires administrator approval.', 'SPARK Router')
     }
 }
 
@@ -426,7 +427,7 @@ $start.Add_Click({ Invoke-RouterMaintenance 'start' '' })
 $stop.Add_Click({
     $answer = [Windows.Forms.MessageBox]::Show(
         'The router will stay offline until you start it or this computer reboots.',
-        'Stop Spark Router?',
+        'Stop SPARK Router?',
         [Windows.Forms.MessageBoxButtons]::YesNo,
         [Windows.Forms.MessageBoxIcon]::Warning,
         [Windows.Forms.MessageBoxDefaultButton]::Button2
@@ -439,7 +440,7 @@ $restart.Add_Click({ Invoke-RouterMaintenance 'restart' '' })
 $replace.Add_Click({
     $picker = New-Object Windows.Forms.OpenFileDialog
     try {
-        $picker.Title = 'Select the Spark Router configuration file'
+        $picker.Title = 'Select the SPARK Router configuration file'
         $picker.Filter = 'JSON configuration (*.json)|*.json|All files (*.*)|*.*'
         if ($picker.ShowDialog() -eq [Windows.Forms.DialogResult]::OK) {
             Invoke-RouterMaintenance 'replace' $picker.FileName
@@ -474,7 +475,7 @@ $timer.Add_Tick({
 $tray = New-Object Windows.Forms.NotifyIcon
 $tray.ContextMenuStrip = $menu
 $tray.Icon = [Drawing.SystemIcons]::Application
-$tray.Text = 'Spark Router'
+$tray.Text = 'SPARK Router'
 $tray.Visible = $true
 Update-Status
 if (-not $AtLogin) { Show-Controls }

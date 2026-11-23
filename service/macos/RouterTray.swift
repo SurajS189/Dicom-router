@@ -32,18 +32,18 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         item.isVisible = true
         if let imageURL = Bundle.main.url(forResource: "SparkOrange", withExtension: "png"),
            let image = NSImage(contentsOf: imageURL) {
-            // Preserve the Spark brand color when AppKit draws the menu bar item.
+            // Preserve the SPARK brand color when AppKit draws the menu bar item.
             image.isTemplate = false
             image.size = NSSize(width: 20, height: 20)
             item.button?.image = image
         } else {
-            item.button?.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: "Spark Router")
+            item.button?.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: "SPARK Router")
         }
-        item.button?.toolTip = "Spark Router"
-        item.button?.setAccessibilityLabel("Spark Router")
+        item.button?.toolTip = "SPARK Router"
+        item.button?.setAccessibilityLabel("SPARK Router")
         let menu = NSMenu()
         menu.autoenablesItems = false
-        let controls = NSMenuItem(title: "Open Spark Router…", action: #selector(showControls), keyEquivalent: "")
+        let controls = NSMenuItem(title: "Open SPARK Router…", action: #selector(showControls), keyEquivalent: "")
         controls.target = self
         for entry in [status, .separator(), start, stop, restart, replace, controls, .separator(),
                       NSMenuItem(title: "Quit Tray", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")] {
@@ -72,80 +72,82 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         return false
     }
 
-    @objc private func showControls() {
-        if controlsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 730, height: 500),
-                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            window.title = "Spark Router"
-            window.appearance = NSAppearance(named: .darkAqua)
-            window.backgroundColor = NSColor(srgbRed: 0.098, green: 0.102, blue: 0.212, alpha: 1)
-            window.isReleasedWhenClosed = false
+    private func makeControlsWindow() -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 730, height: 500),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "SPARK Router"
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(srgbRed: 0.098, green: 0.102, blue: 0.212, alpha: 1)
+        window.isReleasedWhenClosed = false
 
-            let startButton = NSButton(title: "Start", target: self, action: #selector(startRouter))
-            let stopButton = NSButton(title: "Stop…", target: self, action: #selector(stopRouter))
-            let restartButton = NSButton(title: "Restart…", target: self, action: #selector(restartRouter))
-            let changeConfig = NSButton(title: "Change Config…", target: self, action: #selector(replaceConfig))
-            let manageModalities = NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities))
-            controlsButtons = [startButton, stopButton, restartButton, changeConfig]
-            updateActions()
-            controlsStatus.stringValue = status.title
+        let startButton = NSButton(title: "Start", target: self, action: #selector(startRouter))
+        let stopButton = NSButton(title: "Stop…", target: self, action: #selector(stopRouter))
+        let restartButton = NSButton(title: "Restart…", target: self, action: #selector(restartRouter))
+        let changeConfig = NSButton(title: "Change Config…", target: self, action: #selector(replaceConfig))
+        let manageModalities = NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities))
+        controlsButtons = [startButton, stopButton, restartButton, changeConfig]
+        updateActions()
+        controlsStatus.stringValue = status.title
 
-            let logo = NSImageView()
-            if let url = Bundle.main.url(forResource: "SparkOrange", withExtension: "png") {
-                logo.image = NSImage(contentsOf: url)
-            }
-            logo.widthAnchor.constraint(equalToConstant: 40).isActive = true
-            logo.heightAnchor.constraint(equalToConstant: 40).isActive = true
-            let title = NSTextField(labelWithString: "Spark Router")
-            title.font = .systemFont(ofSize: 22, weight: .semibold)
-            controlsStatus.textColor = .secondaryLabelColor
-            let heading = NSStackView(views: [title, controlsStatus])
-            heading.orientation = .vertical
-            heading.alignment = .leading
-            heading.spacing = 3
-            let header = NSStackView(views: [logo, heading])
-            header.alignment = .centerY
-            header.spacing = 12
-
-            updateNotice.isHidden = updateNotice.stringValue.isEmpty
-            updateNotice.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
-            connectivityCaption.textColor = .secondaryLabelColor
-            connectivityScroll.drawsBackground = false
-            connectivityScroll.widthAnchor.constraint(equalToConstant: 650).isActive = true
-            connectivityScroll.heightAnchor.constraint(equalToConstant: 112).isActive = true
-            renderConnectivity(nil)
-            let diagnostics = section("Connection Status", contents: [connectivityScroll, connectivityCaption])
-
-            let service = section("Service", contents: [], buttons: [startButton, stopButton, restartButton])
-            let config = section("Configuration", contents: [], buttons: [changeConfig, manageModalities])
-            let updates = section("Updates", contents: [updateNotice], buttons: [
-                NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates))
-            ])
-            let support = section("Contact Support", contents: [], buttons: [
-                NSButton(title: "Send Latest Log…", target: self, action: #selector(sendLatestLog)),
-                NSButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs))
-            ])
-            let serviceRow = pairedCards(service, config)
-            let supportRow = pairedCards(updates, support)
-            let stack = NSStackView(views: [header, serviceRow, diagnostics, supportRow])
-            for row in [serviceRow, diagnostics, supportRow] {
-                row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-            }
-            stack.orientation = .vertical
-            stack.alignment = .leading
-            stack.spacing = 14
-            stack.translatesAutoresizingMaskIntoConstraints = false
-            if let content = window.contentView {
-                content.addSubview(stack)
-                NSLayoutConstraint.activate([
-                    stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
-                    stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
-                    stack.centerYAnchor.constraint(equalTo: content.centerYAnchor)
-                ])
-            }
-            window.center()
-            controlsWindow = window
+        let logo = NSImageView()
+        if let url = Bundle.main.url(forResource: "SparkOrange", withExtension: "png") {
+            logo.image = NSImage(contentsOf: url)
         }
+        logo.widthAnchor.constraint(equalToConstant: 40).isActive = true
+        logo.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        let title = NSTextField(labelWithString: "SPARK Router")
+        title.font = .systemFont(ofSize: 22, weight: .semibold)
+        controlsStatus.textColor = .secondaryLabelColor
+        let heading = NSStackView(views: [title, controlsStatus])
+        heading.orientation = .vertical
+        heading.alignment = .leading
+        heading.spacing = 3
+        let header = NSStackView(views: [logo, heading])
+        header.alignment = .centerY
+        header.spacing = 12
+
+        updateNotice.isHidden = updateNotice.stringValue.isEmpty
+        updateNotice.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
+        connectivityCaption.textColor = .secondaryLabelColor
+        connectivityScroll.drawsBackground = false
+        connectivityScroll.widthAnchor.constraint(equalToConstant: 650).isActive = true
+        connectivityScroll.heightAnchor.constraint(equalToConstant: 112).isActive = true
+        renderConnectivity(nil)
+        let diagnostics = section("Connection Status", contents: [connectivityScroll, connectivityCaption])
+
+        let service = section("Service", contents: [], buttons: [startButton, stopButton, restartButton])
+        let config = section("Configuration", contents: [], buttons: [changeConfig, manageModalities])
+        let updates = section("Updates", contents: [updateNotice], buttons: [
+            NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates))
+        ])
+        let support = section("Contact Support", contents: [], buttons: [
+            NSButton(title: "Send Latest Log…", target: self, action: #selector(sendLatestLog)),
+            NSButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs))
+        ])
+        let serviceRow = pairedCards(service, config)
+        let supportRow = pairedCards(updates, support)
+        let stack = NSStackView(views: [header, serviceRow, diagnostics, supportRow])
+        for row in [serviceRow, diagnostics, supportRow] {
+            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 14
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        if let content = window.contentView {
+            content.addSubview(stack)
+            NSLayoutConstraint.activate([
+                stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+                stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+                stack.centerYAnchor.constraint(equalTo: content.centerYAnchor)
+            ])
+        }
+        window.center()
+        return window
+    }
+
+    @objc private func showControls() {
+        if controlsWindow == nil { controlsWindow = makeControlsWindow() }
         NSApp.activate(ignoringOtherApps: true)
         controlsWindow?.makeKeyAndOrderFront(nil)
         checkConnectivity()
@@ -297,7 +299,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let current = (try? String(contentsOf: directory.appendingPathComponent("version.txt"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? "1.0.0"
         guard result["current"] as? String == current, age >= 0, age < 86400 else { return nil }
-        return "Update available: Spark Router \(available)"
+        return "Update available: SPARK Router \(available)"
     }
 
     private func refresh() {
@@ -333,7 +335,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     @objc private func stopRouter() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Stop Spark Router?"
+        alert.messageText = "Stop SPARK Router?"
         alert.informativeText = "The router will stay offline until you start it or this computer reboots."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Cancel")
@@ -349,7 +351,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     @objc private func replaceConfig() {
         NSApp.activate(ignoringOtherApps: true)
         let picker = NSOpenPanel()
-        picker.message = "Select the Spark Router configuration file"
+        picker.message = "Select the SPARK Router configuration file"
         picker.canChooseDirectories = false
         guard picker.runModal() == .OK, let url = picker.url else { return }
         maintenance("replace", file: url.path)
@@ -392,6 +394,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     private func checkConnectivity() {
         guard !connectivityPending else { return }
+        // Rediscover the ephemeral loopback port after each router restart.
         let marker = URL(fileURLWithPath: "/usr/local/ixc/update-status/connectivity-port.txt")
         guard let value = try? String(contentsOf: marker, encoding: .utf8),
               let port = UInt16(value.trimmingCharacters(in: .whitespacesAndNewlines)), port > 0,
@@ -400,7 +403,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             return
         }
         connectivityPending = true
-        connectivityCaption.stringValue = "Checking Spark API and modalities…"
+        connectivityCaption.stringValue = "Checking SPARK API and modalities…"
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 42)
         request.setValue("1", forHTTPHeaderField: "X-Spark-Router-UI")
         URLSession.shared.dataTask(with: request) { data, response, _ in
@@ -445,7 +448,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             light.textColor = color
             light.setAccessibilityElement(false)
             light.frame = NSRect(x: 0, y: y + 7, width: 19, height: 20)
-            let endpoint = entry.name ?? "Cloud (Spark API)"
+            let endpoint = entry.name ?? "Cloud (SPARK API)"
             let state = entry.connected.map { $0 ? (entry.name == nil ? "Authenticated" : "Connected") : "Connection failed" } ?? "Not checked"
             let name = NSTextField(labelWithString: endpoint)
             name.lineBreakMode = .byTruncatingTail
