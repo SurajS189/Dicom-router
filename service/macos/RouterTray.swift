@@ -124,13 +124,16 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 ("Send Latest Log…", #selector(sendLatestLog)),
                 ("Choose Logs…", #selector(chooseLogs))
             ])
+            let updates = section("Updates", rows: [[
+                NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates))
+            ]])
+            updates.addArrangedSubview(updateNotice)
             let stack = NSStackView(views: [
                 header,
                 section("Service", rows: [[startButton, stopButton, restartButton]]),
                 section("Configuration", rows: [[changeConfig]]),
                 diagnostics,
-                NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates)),
-                updateNotice,
+                updates,
                 section("Contact Support", rows: [[sendLogs]])
             ])
             stack.orientation = .vertical
@@ -166,12 +169,20 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     private func section(_ title: String, rows: [[NSButton]]) -> NSStackView {
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 13, weight: .semibold)
-        label.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
-        let section = NSStackView(views: [label])
+        label.font = .systemFont(ofSize: 12, weight: .semibold)
+        label.textColor = NSColor(srgbRed: 0.49, green: 0.83, blue: 0.97, alpha: 1)
+        let chip = NSStackView(views: [label])
+        chip.edgeInsets = NSEdgeInsets(top: 4, left: 11, bottom: 4, right: 11)
+        chip.widthAnchor.constraint(equalToConstant: label.intrinsicContentSize.width + 22).isActive = true
+        chip.wantsLayer = true
+        chip.layer?.backgroundColor = NSColor(srgbRed: 0.16, green: 0.23, blue: 0.36, alpha: 1).cgColor
+        chip.layer?.cornerRadius = 11
+        chip.layer?.borderWidth = 1
+        chip.layer?.borderColor = label.textColor?.withAlphaComponent(0.25).cgColor
+        let section = NSStackView(views: [chip])
         section.orientation = .vertical
         section.alignment = .leading
-        section.spacing = 6
+        section.spacing = 8
         for buttons in rows {
             let row = NSStackView(views: buttons)
             row.spacing = 8

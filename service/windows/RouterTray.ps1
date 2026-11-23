@@ -34,13 +34,33 @@ $script:connectivityClient = $null
 $script:nextConnectivityCheck = [DateTime]::MinValue
 $script:lastModalities = @()
 
-function Add-WindowSection($Panel, [string]$Title, [Drawing.Color]$Accent) {
-    $heading = New-Object Windows.Forms.Label
-    $heading.Text = $Title
-    $heading.AutoSize = $true
-    $heading.ForeColor = $Accent
-    $heading.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
-    $Panel.Controls.Add($heading)
+function Add-WindowSection($Panel, [string]$Title) {
+    $chip = New-Object Windows.Forms.Label
+    $chip.Text = $Title
+    $chip.TextAlign = 'MiddleCenter'
+    $chip.ForeColor = [Drawing.ColorTranslator]::FromHtml('#7DD4F7')
+    $chip.BackColor = [Drawing.ColorTranslator]::FromHtml('#293B5C')
+    $chip.Font = New-Object Drawing.Font('Segoe UI', 9, [Drawing.FontStyle]::Bold)
+    $chip.Margin = New-Object Windows.Forms.Padding(3, 8, 3, 4)
+    $chip.Add_SizeChanged({
+        param($sender, $eventArgs)
+        $diameter = [Math]::Min($sender.Width, $sender.Height)
+        if ($diameter -le 0) { return }
+        $shape = New-Object Drawing.Drawing2D.GraphicsPath
+        try {
+            $shape.AddArc(0, 0, $diameter, $diameter, 90, 180)
+            $shape.AddArc(($sender.Width - $diameter), 0, $diameter, $diameter, 270, 180)
+            $shape.CloseFigure()
+            $oldRegion = $sender.Region
+            $sender.Region = New-Object Drawing.Region($shape)
+            if ($oldRegion) { $oldRegion.Dispose() }
+        } finally {
+            $shape.Dispose()
+        }
+    })
+    $textSize = [Windows.Forms.TextRenderer]::MeasureText($Title, $chip.Font)
+    $chip.Size = New-Object Drawing.Size(($textSize.Width + 20), ($textSize.Height + 8))
+    $Panel.Controls.Add($chip)
     $actions = New-Object Windows.Forms.FlowLayoutPanel
     $actions.AutoSize = $true
     $actions.MaximumSize = New-Object Drawing.Size(465, 0)
@@ -66,10 +86,9 @@ function Show-Controls {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'Spark Router'
         $form.StartPosition = 'CenterScreen'
-        $form.ClientSize = New-Object Drawing.Size(640, 665)
+        $form.ClientSize = New-Object Drawing.Size(640, 715)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
         $navy = [Drawing.ColorTranslator]::FromHtml('#191A36')
-        $accent = [Drawing.ColorTranslator]::FromHtml('#48C0F0')
         $form.BackColor = $navy
         $form.ForeColor = [Drawing.Color]::White
         $panel.BackColor = $navy
@@ -101,7 +120,7 @@ function Show-Controls {
         $script:statusLabel = $label
         $script:updateLabel = New-Object Windows.Forms.Label
         $script:updateLabel.AutoSize = $true
-        $serviceActions = Add-WindowSection $panel 'Service' $accent
+        $serviceActions = Add-WindowSection $panel 'Service'
         foreach ($entry in @(@('Start', $start), @('Stop...', $stop), @('Restart...', $restart))) {
             $button = Add-WindowButton $serviceActions $entry[0]
             $button.Tag = $entry[1]
@@ -109,7 +128,7 @@ function Show-Controls {
             $script:windowButtons += $button
         }
 
-        $config = Add-WindowSection $panel 'Configuration' $accent
+        $config = Add-WindowSection $panel 'Configuration'
         $change = Add-WindowButton $config 'Change Config...'
         $change.Tag = $replace
         $script:windowButtons += $change
@@ -121,7 +140,7 @@ function Show-Controls {
             $sender.ContextMenuStrip.Show($sender, (New-Object Drawing.Point(0, $sender.Height)))
         })
 
-        [void](Add-WindowSection $panel 'Connection Status' $accent)
+        [void](Add-WindowSection $panel 'Connection Status')
         $script:connectivityCaption = New-Object Windows.Forms.Label
         $script:connectivityCaption.AutoSize = $true
         $panel.Controls.Add($script:connectivityCaption)
@@ -144,11 +163,12 @@ function Show-Controls {
         $script:connectivityGrid = $grid
         $panel.Controls.Add($grid)
         Show-ConnectivityRows $null
-        $updates = Add-WindowButton $panel 'Check for Updates...'
+        $updateActions = Add-WindowSection $panel 'Updates'
+        $updates = Add-WindowButton $updateActions 'Check for Updates...'
         $updates.Add_Click({ Open-Management 'updates' })
         $panel.Controls.Add($script:updateLabel)
 
-        $support = Add-WindowSection $panel 'Contact Support' $accent
+        $support = Add-WindowSection $panel 'Contact Support'
         $send = Add-WindowButton $support 'Send Logs...'
         $supportMenu = New-Object Windows.Forms.ContextMenuStrip
         $supportMenu.Items.Add('Send Latest Log...').Add_Click({
