@@ -107,14 +107,20 @@ function Show-Controls {
             $script:windowButtons += $button
         }
         $diagnostics = Add-WindowSection $panel 'Diagnostics' $accent
-        foreach ($entry in @(@('Manage Modalities...', 'modalities'), @('Check Cloud Connectivity...', 'cloud'))) {
+        foreach ($entry in @(@('Manage Modalities...', 'modalities'), @('Check Connectivity...', 'cloud'))) {
             $button = Add-WindowButton $diagnostics $entry[0]
             $button.Tag = $entry[1]
             $button.Add_Click({ param($sender, $eventArgs) Open-Management $sender.Tag })
         }
         $support = Add-WindowSection $panel 'Support and Updates' $accent
         $latest = Add-WindowButton $support 'Send Latest Log'
-        $latest.Add_Click({ Invoke-RouterMaintenance 'support-send' '' })
+        $latest.Add_Click({
+            $answer = [Windows.Forms.MessageBox]::Show(
+                'Email the latest original router log to tech_support@innovxcare.ai?',
+                'Send Router Log?', 'YesNo', 'Question', 'Button2'
+            )
+            if ($answer -eq [Windows.Forms.DialogResult]::Yes) { Invoke-RouterMaintenance 'support-send' '' }
+        })
         $choose = Add-WindowButton $support 'Choose Logs...'
         $choose.Add_Click({ Open-Management 'support-logs' })
         $updates = Add-WindowButton $support 'Router Updates...'

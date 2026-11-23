@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import cron from 'node-cron';
-import { checkModality, cloudStatus, editModalities, modalitySnapshot, OperatorError, readConfig, verifyModalities } from './local-diagnostics';
+import { checkModality, cloudStatus, connectivityStatus, editModalities, modalitySnapshot, OperatorError, readConfig, verifyModalities } from './local-diagnostics';
 import { runUpdate, updateAction } from './router-update';
 import { listSupportLogs, sendSupportLogs } from './support-logs';
 import CONSTANT from '../../router-manager/utilities/constant';
@@ -59,10 +59,11 @@ function writeConfig(contents: string): void {
 async function editConfig(operation: string, selected?: string): Promise<string> {
     if (operation === 'support-list') return JSON.stringify(await listSupportLogs(path.dirname(config)));
     if (operation === 'support-send') return sendSupportLogs(readConfig(fs.readFileSync(config, 'utf8')), path.dirname(config), selected);
-    if (['modalities', 'cloud', 'echo', 'verify-modalities'].includes(operation)) {
+    if (['modalities', 'cloud', 'connectivity', 'echo', 'verify-modalities'].includes(operation)) {
         const current = readConfig(fs.readFileSync(config, 'utf8'));
         if (operation === 'modalities') return JSON.stringify(modalitySnapshot(current));
         if (operation === 'cloud') return cloudStatus(current);
+        if (operation === 'connectivity') return JSON.stringify(await connectivityStatus(current));
         if (operation === 'verify-modalities') return verifyModalities(current);
         return checkModality(current, selected ?? '');
     }
@@ -258,7 +259,7 @@ async function main(): Promise<void> {
     const [, , action, argument, selected, previous] = process.argv;
     const healthy = async() => waitForHealth(await editAsServiceUser('current'));
     if (action === 'config' && mac && process.getuid?.() !== 0) {
-        if (!['current', 'validate', 'install', 'restore', 'finish', 'modalities', 'cloud', 'echo', 'validate-modalities', 'install-modalities', 'verify-modalities', 'support-list', 'support-send'].includes(argument))
+        if (!['current', 'validate', 'install', 'restore', 'finish', 'modalities', 'cloud', 'connectivity', 'echo', 'validate-modalities', 'install-modalities', 'verify-modalities', 'support-list', 'support-send'].includes(argument))
             throw new Error('Invalid configuration operation.');
         console.log(await editConfig(argument, selected));
     } else if (['check-update', 'install-update', 'auto-update', 'update-status'].includes(action)) {
@@ -271,7 +272,7 @@ async function main(): Promise<void> {
             },
             healthy,
         });
-    } else if (['modalities', 'cloud', 'echo', 'support-list', 'support-send'].includes(action)) {
+    } else if (['modalities', 'cloud', 'connectivity', 'echo', 'support-list', 'support-send'].includes(action)) {
         console.log(await editAsServiceUser(action, argument));
     } else if (action === 'save-modalities' && argument) {
         await manage(action, argument);

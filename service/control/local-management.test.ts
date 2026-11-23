@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { checkModality, cloudStatus, editModalities, modalitySnapshot, readConfig, verifyModalities } from './local-diagnostics';
+import { checkModality, cloudStatus, connectivityStatus, editModalities, modalitySnapshot, readConfig, verifyModalities } from './local-diagnostics';
 import { updateAction } from './router-update';
 
 test('modality changes preserve other config keys and reject stale or invalid input', () => {
@@ -60,6 +60,33 @@ test('cloud diagnostics only check Spark API authentication and omit credentials
     assert.equal(fetcher.mock.callCount(), 1);
     assert.match(result, /^Spark API: authenticated\nChecked: /);
     assert.doesNotMatch(result, /S3|fixture/);
+});
+
+test('connectivity lists every configured modality with an independent result and a separate API light', async(t) => {
+    const config = {
+        SERVER_API_URL: 'https://spark.example/api',
+        SERVER_API_USERNAME: 'router',
+        SERVER_API_PASSWORD: 'fixture-password',
+        ORTHANC_STATUS_URL: 'http://127.0.0.1:8042',
+        DICOM_MODALITIES: { Offline: ['OFFLINE', '192.0.2.6', 104], Online: ['ONLINE', '192.0.2.5', 104] },
+    };
+    let orthancUp = true;
+    let authUp = true;
+    const request = t.mock.method(globalThis, 'fetch', async(url: URL) => {
+        if (url.hostname === 'spark.example') return authUp ? Response.json({ accessToken: 'fixture' }) : new Response(null, { status: 401 });
+        if (url.pathname === '/system') return new Response(null, { status: orthancUp ? 200 : 503 });
+        return new Response(null, { status: url.pathname.endsWith('/Online/echo') ? 200 : 500 });
+    });
+    const first = await connectivityStatus(config);
+    assert.equal(first.cloud.connected, true);
+    assert.deepEqual(first.modalities.map(device => [device.name, device.connected]), [['Offline', false], ['Online', true]]);
+    assert.equal(request.mock.callCount(), 4);
+    orthancUp = false;
+    authUp = false;
+    const second = await connectivityStatus(config);
+    assert.equal(second.cloud.connected, false);
+    assert.deepEqual(second.modalities.map(device => [device.name, device.connected]), [['Offline', null], ['Online', null]]);
+    assert.equal(request.mock.callCount(), 6);
 });
 
 test('updates require a trusted release, valid rollback and verified package bytes', async(t) => {

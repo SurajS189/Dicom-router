@@ -105,7 +105,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 section("Service", rows: [[startButton, stopButton, restartButton], [replaceButton]]),
                 section("Diagnostics", rows: [[
                     NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
-                    NSButton(title: "Check Cloud Connectivity…", target: self, action: #selector(checkCloud))
+                    NSButton(title: "Check Connectivity…", target: self, action: #selector(checkConnectivity))
                 ]]),
                 section("Support and Updates", rows: [[
                     NSButton(title: "Send Latest Log", target: self, action: #selector(sendLatestLog)),
@@ -153,6 +153,13 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     }
 
     private func sendLogs(_ selected: String? = nil) {
+        let confirmation = NSAlert()
+        confirmation.messageText = "Send Router Logs?"
+        let files = selected.map { $0.split(separator: ",").joined(separator: "\n") } ?? "The latest router log"
+        confirmation.informativeText = "\(files)\n\nThe original files will be emailed to tech_support@innovxcare.ai."
+        confirmation.addButton(withTitle: "Cancel")
+        confirmation.addButton(withTitle: "Send Logs")
+        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
         invoke("support-send", argument: selected) { code, output in
             self.report(code == 0 ? "Log Email Accepted" : "Could Not Send Logs", output)
         }
@@ -195,8 +202,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             alert.accessoryView = scroll
             guard alert.runModal() == .alertSecondButtonReturn else { return }
             let selected = zip(logs, choices).filter { $0.1.state == .on }.map { $0.0.filename }
-            guard !selected.isEmpty else {
-                self.report("Select Router Logs", "Select at least one log file.")
+            guard (1...10).contains(selected.count) else {
+                self.report("Select Router Logs", "Select between one and ten log files.")
                 return
             }
             self.sendLogs(selected.joined(separator: ","))
@@ -323,10 +330,65 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func checkCloud() {
-        invoke("cloud") { code, output in
-            self.report(code == 0 ? "Cloud Connectivity" : "Connectivity Check Failed", output)
+    private struct ConnectivitySnapshot: Decodable {
+        struct Result: Decodable {
+            let name: String?
+            let connected: Bool?
+            let detail: String
         }
+        let checkedAt: String
+        let cloud: Result
+        let modalities: [Result]
+    }
+
+    @objc private func checkConnectivity() {
+        invoke("connectivity") { code, output in
+            guard code == 0, let data = output.data(using: .utf8),
+                  let snapshot = try? JSONDecoder().decode(ConnectivitySnapshot.self, from: data) else {
+                self.report("Connectivity Check Failed", output)
+                return
+            }
+            self.showConnectivity(snapshot)
+        }
+    }
+
+    private func showConnectivity(_ snapshot: ConnectivitySnapshot) {
+        let entries = [snapshot.cloud] + snapshot.modalities
+        let height = CGFloat(entries.count * 48)
+        let document = NSView(frame: NSRect(x: 0, y: 0, width: 490, height: height))
+        for (index, entry) in entries.enumerated() {
+            let y = height - CGFloat((index + 1) * 48)
+            let light = NSTextField(labelWithString: "●")
+            light.textColor = entry.connected.map { $0 ? .systemGreen : .systemRed } ?? .secondaryLabelColor
+            light.setAccessibilityElement(false)
+            light.frame = NSRect(x: 8, y: y + 22, width: 20, height: 20)
+            let state = entry.connected.map { $0 ? "Connected" : "Connection failed" } ?? "Not checked"
+            let name = NSTextField(labelWithString: "\(entry.name ?? "Spark API") — \(state)")
+            name.font = .systemFont(ofSize: 13, weight: .semibold)
+            name.frame = NSRect(x: 32, y: y + 22, width: 445, height: 20)
+            let detail = NSTextField(labelWithString: entry.detail)
+            detail.textColor = .secondaryLabelColor
+            detail.frame = NSRect(x: 32, y: y + 3, width: 445, height: 18)
+            document.addSubview(light)
+            document.addSubview(name)
+            document.addSubview(detail)
+        }
+        let viewport = min(height, 290)
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 500, height: viewport))
+        scroll.documentView = document
+        scroll.hasVerticalScroller = height > viewport
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: height - viewport))
+        let alert = NSAlert()
+        alert.messageText = "Connectivity Status"
+        let date = ISO8601DateFormatter()
+        date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let time = date.date(from: snapshot.checkedAt).map { DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .medium) }
+            ?? snapshot.checkedAt
+        alert.informativeText = "Checked \(time) · \(snapshot.modalities.count) configured modalities"
+        alert.accessoryView = scroll
+        alert.addButton(withTitle: "Close")
+        alert.addButton(withTitle: "Check Again")
+        if alert.runModal() == .alertSecondButtonReturn { checkConnectivity() }
     }
 
     @objc private func showUpdates() {
