@@ -12,8 +12,11 @@ import './mwl-manager/workers/retrieve-worklist-data.worker';
 import '../reports-manager/workers/retrieve-reports.worker';
 import { ENVIRONMENT } from '../configuration-manager';
 import { CONSTANT, loggerService } from '../utilities';
+import { apiKeyAuth } from '../utilities/api-key-auth';
 
 const app = express();
+// R-04 (R1-5812): callers of the manager API must send X-API-Key.
+const requireManagerApiKey = apiKeyAuth(() => ENVIRONMENT.MANAGER_API_KEY_HASH);
 const PORT = ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
 
 export async function startOrthancServer(): Promise<void> {
@@ -33,8 +36,8 @@ export async function startOrthancServer(): Promise<void> {
     // Routes for orthanc image handler.
     app.use('/orthanc-handler', orthancImageHandlerRoutes);
 
-    // For the purpose of testing controllers.
-    app.use('/orthanc-mwl', orthancMWLManagerRoutes);
+    // For the purpose of testing controllers. Requires X-API-Key (R-04, R1-5812).
+    app.use('/orthanc-mwl', requireManagerApiKey, orthancMWLManagerRoutes);
 
     app.listen(PORT, () => {
         loggerService.info(`Orthanc Router Server listening on port ${PORT}`);

@@ -111,6 +111,7 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         // CS sets the plain LABMAT_API_KEY; the middleware compares hashes, so derive it here.
         // LABMAT_API_KEY_HASH is still honoured for installs configured before the plain key.
         LABMAT_API_KEY_HASH: loadedConfig.LABMAT_API_KEY ? crypto.createHash('sha256').update(loadedConfig.LABMAT_API_KEY).digest('hex') : (loadedConfig.LABMAT_API_KEY_HASH ?? ''),
+        MANAGER_API_KEY_HASH: loadedConfig.MANAGER_API_KEY_HASH ?? '',
         DICOM_AETITLE: loadedConfig.DICOM_AETITLE || CONSTANT.ORTHANC.DICOM_AETITLE,
         DICOM_PORT: loadedConfig.DICOM_PORT || CONSTANT.ORTHANC.DICOM_PORT,
         SERVER_API_URL: loadedConfig.SERVER_API_URL,
