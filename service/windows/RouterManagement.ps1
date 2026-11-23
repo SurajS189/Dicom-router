@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('modalities', 'cloud', 'updates', 'support-logs')]
+    [ValidateSet('modalities', 'updates', 'support-logs')]
     [string]$Mode
 )
 
@@ -15,114 +15,6 @@ function Read-RouterResult([string]$Action, [string]$Argument = '') {
 
 function Show-RouterMessage([string]$Text, [string]$Title) {
     [void][Windows.Forms.MessageBox]::Show($Text, $Title)
-}
-
-if ($Mode -eq 'cloud') {
-    $window = New-Object Windows.Forms.Form
-    $window.Text = 'Spark Router Connectivity'
-    $window.StartPosition = 'CenterScreen'
-    $window.ClientSize = New-Object Drawing.Size(660, 360)
-    $heading = New-Object Windows.Forms.Label
-    $heading.Dock = 'Top'
-    $heading.Height = 32
-    $heading.Text = 'Checking Spark API and configured modalities...'
-    $table = New-Object Windows.Forms.DataGridView
-    $table.Dock = 'Fill'
-    $table.ReadOnly = $true
-    $table.AllowUserToAddRows = $false
-    $table.AllowUserToDeleteRows = $false
-    $table.RowHeadersVisible = $false
-    foreach ($column in @('Light', 'Endpoint', 'Status', 'Details')) { [void]$table.Columns.Add($column, $column) }
-    $table.Columns[0].Width = 48
-    $table.Columns[1].Width = 155
-    $table.Columns[2].Width = 120
-    $table.Columns[3].AutoSizeMode = 'Fill'
-
-    $footer = New-Object Windows.Forms.FlowLayoutPanel
-    $footer.Dock = 'Bottom'
-    $footer.Height = 40
-    $refresh = New-Object Windows.Forms.Button
-    $refresh.Text = 'Check Again'
-    $refresh.AutoSize = $true
-    $footer.Controls.Add($refresh)
-    $window.Controls.Add($table)
-    $window.Controls.Add($footer)
-    $window.Controls.Add($heading)
-    $timer = New-Object Windows.Forms.Timer
-    $timer.Interval = 200
-    $script:probe = $null
-
-    function Start-ConnectivityCheck {
-        $refresh.Enabled = $false
-        $table.Rows.Clear()
-        $heading.Text = 'Checking Spark API and configured modalities...'
-        $probe = New-Object Diagnostics.Process
-        $probe.StartInfo.FileName = $helper
-        $probe.StartInfo.Arguments = 'connectivity'
-        $probe.StartInfo.UseShellExecute = $false
-        $probe.StartInfo.CreateNoWindow = $true
-        $probe.StartInfo.RedirectStandardOutput = $true
-        $probe.StartInfo.RedirectStandardError = $true
-        try {
-            [void]$probe.Start()
-            $script:probe = $probe
-            $script:probeOutput = $probe.StandardOutput.ReadToEndAsync()
-            $script:probeError = $probe.StandardError.ReadToEndAsync()
-            $timer.Start()
-        } catch {
-            $probe.Dispose()
-            $heading.Text = 'Unable to start the connectivity check.'
-            $refresh.Enabled = $true
-        }
-    }
-
-    $timer.Add_Tick({
-        if (-not $script:probe.HasExited) { return }
-        $timer.Stop()
-        try {
-            if ($script:probe.ExitCode -ne 0) {
-                $heading.Text = 'Connectivity check failed.'
-                Show-RouterMessage $script:probeError.Result 'Connectivity Check Failed'
-                return
-            }
-            $result = ConvertFrom-Json -InputObject $script:probeOutput.Result -ErrorAction Stop
-            $date = [DateTimeOffset]::Parse($result.checkedAt).ToLocalTime()
-            $heading.Text = "Checked $($date.ToString('g')) | $(@($result.modalities).Count) configured modalities"
-            foreach ($entry in @($result.cloud) + @($result.modalities)) {
-                $name = if ($entry.name) { $entry.name } else { 'Spark API' }
-                $label = 'Not checked'
-                $color = [Drawing.Color]::DimGray
-                if ($entry.connected -eq $true) {
-                    $label = 'Connected'
-                    $color = [Drawing.Color]::ForestGreen
-                } elseif ($entry.connected -eq $false) {
-                    $label = 'Connection failed'
-                    $color = [Drawing.Color]::Firebrick
-                }
-                $index = $table.Rows.Add([string][char]0x25CF, $name, $label, $entry.detail)
-                $table.Rows[$index].Cells[0].Style.ForeColor = $color
-            }
-        } catch {
-            $heading.Text = 'Connectivity results could not be read.'
-        } finally {
-            $script:probe.Dispose()
-            $script:probe = $null
-            $refresh.Enabled = $true
-        }
-    })
-    $refresh.Add_Click({ Start-ConnectivityCheck })
-    $window.Add_Shown({ Start-ConnectivityCheck })
-    try {
-        [void]$window.ShowDialog()
-    } finally {
-        $timer.Dispose()
-        if ($script:probe) {
-            if (-not $script:probe.HasExited) { $script:probe.Kill() }
-            $script:probe.Dispose()
-        }
-        $window.Dispose()
-    }
-    exit
 }
 
 if ($Mode -eq 'updates') {

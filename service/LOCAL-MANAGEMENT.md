@@ -10,7 +10,7 @@ Use **Test Selected** on a saved modality to run a DICOM C-ECHO through the conf
 
 ## Cloud diagnostics
 
-**Check Connectivity** lists the Spark API and every configured DICOM modality. Green means Spark returned an access token or the modality answered its DICOM echo. Red means that check failed. Gray means a modality could not be checked, for example because Orthanc was unavailable. The window shows the check time and details. Use **Check Again** for fresh results.
+The main **Spark Router** window lists the Spark API and every configured DICOM modality. Checks run when the window opens and about once a minute while it is visible. The window requests results from the installed router over loopback, so operators can see the status without administrator authorization. Green means Spark returned an access token or the modality answered its DICOM echo. Red means that check failed. Gray means a modality could not be checked, for example because Orthanc was unavailable. The window shows the check time and details. Use **Check Again** for fresh results.
 
 ## Release updates
 

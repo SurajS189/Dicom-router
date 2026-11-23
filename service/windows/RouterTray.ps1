@@ -30,6 +30,9 @@ $script:updateLabel = $null
 $versionPath = Join-Path $PSScriptRoot 'version.txt'
 $initialVersion = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
 $script:relaunch = $false
+$script:connectivityClient = $null
+$script:nextConnectivityCheck = [DateTime]::MinValue
+$script:lastModalities = @()
 
 function Add-WindowSection($Panel, [string]$Title, [Drawing.Color]$Accent) {
     $heading = New-Object Windows.Forms.Label
@@ -63,7 +66,7 @@ function Show-Controls {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'Spark Router'
         $form.StartPosition = 'CenterScreen'
-        $form.ClientSize = New-Object Drawing.Size(525, 405)
+        $form.ClientSize = New-Object Drawing.Size(640, 620)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
         $navy = [Drawing.ColorTranslator]::FromHtml('#191A36')
         $accent = [Drawing.ColorTranslator]::FromHtml('#48C0F0')
@@ -106,12 +109,33 @@ function Show-Controls {
             $button.Add_Click({ param($sender, $eventArgs) $sender.Tag.PerformClick() })
             $script:windowButtons += $button
         }
-        $diagnostics = Add-WindowSection $panel 'Diagnostics' $accent
-        foreach ($entry in @(@('Manage Modalities...', 'modalities'), @('Check Connectivity...', 'cloud'))) {
-            $button = Add-WindowButton $diagnostics $entry[0]
-            $button.Tag = $entry[1]
-            $button.Add_Click({ param($sender, $eventArgs) Open-Management $sender.Tag })
+        $diagnostics = Add-WindowSection $panel 'Connectivity' $accent
+        $manage = Add-WindowButton $diagnostics 'Manage Modalities...'
+        $manage.Add_Click({ Open-Management 'modalities' })
+        $check = Add-WindowButton $diagnostics 'Check Again'
+        $check.Add_Click({ Start-ConnectivityCheck })
+        $script:connectivityCaption = New-Object Windows.Forms.Label
+        $script:connectivityCaption.AutoSize = $true
+        $panel.Controls.Add($script:connectivityCaption)
+        $grid = New-Object Windows.Forms.DataGridView
+        $grid.Size = New-Object Drawing.Size(590, 178)
+        $grid.ReadOnly = $true
+        $grid.AllowUserToAddRows = $false
+        $grid.RowHeadersVisible = $false
+        $grid.BackgroundColor = $navy
+        $grid.DefaultCellStyle.BackColor = [Drawing.ColorTranslator]::FromHtml('#292C48')
+        $grid.DefaultCellStyle.ForeColor = [Drawing.Color]::White
+        foreach ($column in @('Light', 'Endpoint', 'Status', 'Details')) {
+            [void]$grid.Columns.Add($column, $column)
+            $grid.Columns[$column].SortMode = 'NotSortable'
         }
+        $grid.Columns[0].Width = 48
+        $grid.Columns[1].Width = 135
+        $grid.Columns[2].Width = 115
+        $grid.Columns[3].AutoSizeMode = 'Fill'
+        $script:connectivityGrid = $grid
+        $panel.Controls.Add($grid)
+        Show-ConnectivityRows $null
         $support = Add-WindowSection $panel 'Support and Updates' $accent
         $latest = Add-WindowButton $support 'Send Latest Log'
         $latest.Add_Click({
@@ -137,6 +161,88 @@ function Show-Controls {
     Update-Window
     $script:window.Show()
     $script:window.Activate()
+    Start-ConnectivityCheck
+}
+
+function Show-ConnectivityRows($Snapshot) {
+    $grid = $script:connectivityGrid
+    $scroll = $grid.FirstDisplayedScrollingRowIndex
+    $grid.Rows.Clear()
+    if ($Snapshot) {
+        $script:lastModalities = @($Snapshot.modalities)
+        $rows = @($Snapshot.cloud) + $script:lastModalities
+    } else {
+        $rows = @(@{ name = 'Spark API'; detail = 'Waiting for the router' })
+        $rows += @($script:lastModalities | ForEach-Object { @{ name = $_.name; detail = 'Waiting for the router' } })
+    }
+    foreach ($entry in $rows) {
+        $name = if ($entry.name) { $entry.name } else { 'Spark API' }
+        $state = 'Not checked'
+        $color = [Drawing.Color]::LightGray
+        if ($entry.connected -eq $true) {
+            $state = 'Connected'
+            $color = [Drawing.Color]::LightGreen
+        } elseif ($entry.connected -eq $false) {
+            $state = 'Connection failed'
+            $color = [Drawing.Color]::LightSalmon
+        }
+        $index = $grid.Rows.Add([string][char]0x25CF, $name, $state, $entry.detail)
+        $grid.Rows[$index].Cells[0].Style.ForeColor = $color
+    }
+    $grid.ClearSelection()
+    if ($scroll -ge 0 -and $scroll -lt $grid.Rows.Count) { $grid.FirstDisplayedScrollingRowIndex = $scroll }
+}
+
+function Set-ConnectivityUnavailable {
+    $script:nextConnectivityCheck = [DateTime]::UtcNow.AddSeconds(10)
+    $script:connectivityCaption.Text = 'Connectivity monitor unavailable'
+    Show-ConnectivityRows $null
+}
+
+function Start-ConnectivityCheck {
+    if ($script:connectivityClient) { return }
+    $marker = Join-Path $PSScriptRoot 'update-status\connectivity-port.txt'
+    $port = 0
+    try {
+        $savedPort = (Get-Content -LiteralPath $marker -Raw -ErrorAction Stop).Trim()
+        if (-not [int]::TryParse($savedPort, [ref]$port) -or $port -lt 1 -or $port -gt 65535) {
+            Set-ConnectivityUnavailable
+            return
+        }
+        $script:connectivityCaption.Text = 'Checking Spark API and modalities...'
+        $script:connectivityClient = New-Object System.Net.WebClient
+        $script:connectivityClient.Proxy = $null
+        $script:connectivityClient.Encoding = [Text.Encoding]::UTF8
+        $script:connectivityClient.Headers['X-Spark-Router-UI'] = '1'
+        $script:connectivityTask = $script:connectivityClient.DownloadStringTaskAsync("http://127.0.0.1:${port}/connectivity")
+        $script:connectivityDeadline = [DateTime]::UtcNow.AddSeconds(42)
+    } catch {
+        if ($script:connectivityClient) { $script:connectivityClient.Dispose() }
+        $script:connectivityClient = $null
+        Set-ConnectivityUnavailable
+    }
+}
+
+function Update-Connectivity {
+    if ($script:connectivityClient) {
+        if (-not $script:connectivityTask.IsCompleted -and [DateTime]::UtcNow -lt $script:connectivityDeadline) { return }
+        try {
+            if ($script:connectivityTask.Status -ne 'RanToCompletion') { Set-ConnectivityUnavailable; return }
+            $snapshot = ConvertFrom-Json -InputObject $script:connectivityTask.Result -ErrorAction Stop
+            Show-ConnectivityRows $snapshot
+            $time = [DateTimeOffset]::Parse($snapshot.checkedAt).ToLocalTime().ToString('T')
+            $script:connectivityCaption.Text = "Checked $time | $(@($snapshot.modalities).Count) configured modalities"
+            $script:nextConnectivityCheck = [DateTime]::UtcNow.AddSeconds(60)
+        } catch {
+            Set-ConnectivityUnavailable
+        } finally {
+            $script:connectivityClient.CancelAsync()
+            $script:connectivityClient.Dispose()
+            $script:connectivityClient = $null
+        }
+    } elseif ($script:window -and $script:window.Visible -and [DateTime]::UtcNow -ge $script:nextConnectivityCheck) {
+        Start-ConnectivityCheck
+    }
 }
 
 function Update-Window {
@@ -269,6 +375,7 @@ $timer.Add_Tick({
         return
     }
     if ($reopen.WaitOne(0)) { Show-Controls }
+    Update-Connectivity
     if ($script:maintenance -and -not $script:maintenance.HasExited) { return }
     if ($script:maintenance) {
         $script:maintenance.Dispose()
@@ -289,6 +396,10 @@ try {
     [Windows.Forms.Application]::Run()
 } finally {
     $timer.Dispose()
+    if ($script:connectivityClient) {
+        $script:connectivityClient.CancelAsync()
+        $script:connectivityClient.Dispose()
+    }
     $tray.Dispose()
     $menu.Dispose()
     $mutex.ReleaseMutex()

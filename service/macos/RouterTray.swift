@@ -10,6 +10,11 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private var controlsWindow: NSWindow?
     private let controlsStatus = NSTextField(labelWithString: "Checking router status…")
     private let updateNotice = NSTextField(labelWithString: "")
+    private let connectivityCaption = NSTextField(labelWithString: "Waiting for the connectivity check…")
+    private let connectivityScroll = NSScrollView()
+    private var lastModalities: [ConnectivitySnapshot.Result] = []
+    private var connectivityPending = false
+    private var nextConnectivityCheck = Date.distantPast
     private var controlsButtons: [NSButton] = []
     private var timer: Timer?
     private var busy = false
@@ -53,6 +58,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.refresh()
+            if let self = self, self.controlsWindow?.isVisible == true, Date() >= self.nextConnectivityCheck {
+                self.checkConnectivity()
+            }
         }
         if !CommandLine.arguments.contains("--login") {
             showControls()
@@ -66,7 +74,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     @objc private func showControls() {
         if controlsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 605),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Spark Router"
             window.appearance = NSAppearance(named: .darkAqua)
@@ -100,13 +108,22 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
             updateNotice.isHidden = updateNotice.stringValue.isEmpty
             updateNotice.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
+            let diagnostics = section("Connectivity", rows: [[
+                NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
+                NSButton(title: "Check Again", target: self, action: #selector(checkConnectivity))
+            ]])
+            connectivityCaption.textColor = .secondaryLabelColor
+            connectivityScroll.drawsBackground = false
+            connectivityScroll.widthAnchor.constraint(equalToConstant: 480).isActive = true
+            connectivityScroll.heightAnchor.constraint(equalToConstant: 178).isActive = true
+            diagnostics.addArrangedSubview(connectivityCaption)
+            diagnostics.addArrangedSubview(connectivityScroll)
+            renderConnectivity(nil)
+
             let stack = NSStackView(views: [
                 header, updateNotice,
                 section("Service", rows: [[startButton, stopButton, restartButton], [replaceButton]]),
-                section("Diagnostics", rows: [[
-                    NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
-                    NSButton(title: "Check Connectivity…", target: self, action: #selector(checkConnectivity))
-                ]]),
+                diagnostics,
                 section("Support and Updates", rows: [[
                     NSButton(title: "Send Latest Log", target: self, action: #selector(sendLatestLog)),
                     NSButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs)),
@@ -130,6 +147,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         controlsWindow?.makeKeyAndOrderFront(nil)
+        checkConnectivity()
     }
 
     private func section(_ title: String, rows: [[NSButton]]) -> NSStackView {
@@ -342,53 +360,72 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     }
 
     @objc private func checkConnectivity() {
-        invoke("connectivity") { code, output in
-            guard code == 0, let data = output.data(using: .utf8),
-                  let snapshot = try? JSONDecoder().decode(ConnectivitySnapshot.self, from: data) else {
-                self.report("Connectivity Check Failed", output)
-                return
-            }
-            self.showConnectivity(snapshot)
+        guard !connectivityPending else { return }
+        let marker = URL(fileURLWithPath: "/usr/local/ixc/update-status/connectivity-port.txt")
+        guard let value = try? String(contentsOf: marker, encoding: .utf8),
+              let port = UInt16(value.trimmingCharacters(in: .whitespacesAndNewlines)), port > 0,
+              let url = URL(string: "http://127.0.0.1:\(port)/connectivity") else {
+            connectivityUnavailable()
+            return
         }
+        connectivityPending = true
+        connectivityCaption.stringValue = "Checking Spark API and modalities…"
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 42)
+        request.setValue("1", forHTTPHeaderField: "X-Spark-Router-UI")
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            let snapshot = (response as? HTTPURLResponse)?.statusCode == 200
+                ? data.flatMap { try? JSONDecoder().decode(ConnectivitySnapshot.self, from: $0) }
+                : nil
+            DispatchQueue.main.async {
+                self.connectivityPending = false
+                guard let snapshot = snapshot else { self.connectivityUnavailable(); return }
+                self.nextConnectivityCheck = Date().addingTimeInterval(60)
+                let date = ISO8601DateFormatter()
+                date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                let time = date.date(from: snapshot.checkedAt).map {
+                    DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .medium)
+                } ?? snapshot.checkedAt
+                self.connectivityCaption.stringValue = "Checked \(time) · \(snapshot.modalities.count) configured modalities"
+                self.lastModalities = snapshot.modalities
+                self.renderConnectivity(snapshot)
+            }
+        }.resume()
     }
 
-    private func showConnectivity(_ snapshot: ConnectivitySnapshot) {
-        let entries = [snapshot.cloud] + snapshot.modalities
-        let height = CGFloat(entries.count * 48)
-        let document = NSView(frame: NSRect(x: 0, y: 0, width: 490, height: height))
+    private func connectivityUnavailable() {
+        nextConnectivityCheck = Date().addingTimeInterval(10)
+        connectivityCaption.stringValue = "Connectivity monitor unavailable"
+        renderConnectivity(nil)
+    }
+
+    private func renderConnectivity(_ snapshot: ConnectivitySnapshot?) {
+        let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: "Waiting for the router")
+        let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: "Waiting for the router") }
+        let entries = [cloud] + (snapshot?.modalities ?? unknown)
+        let height = CGFloat(entries.count * 43)
+        let document = NSView(frame: NSRect(x: 0, y: 0, width: 465, height: height))
         for (index, entry) in entries.enumerated() {
-            let y = height - CGFloat((index + 1) * 48)
+            let y = height - CGFloat((index + 1) * 43)
             let light = NSTextField(labelWithString: "●")
             light.textColor = entry.connected.map { $0 ? .systemGreen : .systemRed } ?? .secondaryLabelColor
             light.setAccessibilityElement(false)
-            light.frame = NSRect(x: 8, y: y + 22, width: 20, height: 20)
+            light.frame = NSRect(x: 5, y: y + 20, width: 20, height: 20)
             let state = entry.connected.map { $0 ? "Connected" : "Connection failed" } ?? "Not checked"
             let name = NSTextField(labelWithString: "\(entry.name ?? "Spark API") — \(state)")
             name.font = .systemFont(ofSize: 13, weight: .semibold)
-            name.frame = NSRect(x: 32, y: y + 22, width: 445, height: 20)
+            name.frame = NSRect(x: 29, y: y + 20, width: 430, height: 20)
             let detail = NSTextField(labelWithString: entry.detail)
             detail.textColor = .secondaryLabelColor
-            detail.frame = NSRect(x: 32, y: y + 3, width: 445, height: 18)
+            detail.frame = NSRect(x: 29, y: y + 2, width: 430, height: 18)
             document.addSubview(light)
             document.addSubview(name)
             document.addSubview(detail)
         }
-        let viewport = min(height, 290)
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 500, height: viewport))
-        scroll.documentView = document
-        scroll.hasVerticalScroller = height > viewport
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: height - viewport))
-        let alert = NSAlert()
-        alert.messageText = "Connectivity Status"
-        let date = ISO8601DateFormatter()
-        date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let time = date.date(from: snapshot.checkedAt).map { DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .medium) }
-            ?? snapshot.checkedAt
-        alert.informativeText = "Checked \(time) · \(snapshot.modalities.count) configured modalities"
-        alert.accessoryView = scroll
-        alert.addButton(withTitle: "Close")
-        alert.addButton(withTitle: "Check Again")
-        if alert.runModal() == .alertSecondButtonReturn { checkConnectivity() }
+        let previousHeight = connectivityScroll.documentView?.frame.height ?? 0
+        let offsetFromTop = max(0, previousHeight - 178 - connectivityScroll.contentView.bounds.origin.y)
+        connectivityScroll.documentView = document
+        connectivityScroll.hasVerticalScroller = height > 178
+        connectivityScroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, height - 178 - offsetFromTop)))
     }
 
     @objc private func showUpdates() {

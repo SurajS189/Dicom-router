@@ -1,3 +1,4 @@
+import { startConnectivityServer } from './connectivity-server';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -87,6 +88,34 @@ test('connectivity lists every configured modality with an independent result an
     assert.equal(second.cloud.connected, false);
     assert.deepEqual(second.modalities.map(device => [device.name, device.connected]), [['Offline', null], ['Online', null]]);
     assert.equal(request.mock.callCount(), 6);
+});
+
+test('the main-window listener is loopback-only and shares a diagnostic check across requests', async(t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-connectivity-server-'));
+    let checks = 0;
+    const snapshot = {
+        checkedAt: '2026-11-23T11:15:00.000Z',
+        cloud: { connected: true, detail: 'authenticated' },
+        modalities: [{ name: 'CT Scanner', connected: false, detail: 'DICOM echo failed' }],
+    };
+    const server = await startConnectivityServer(dir, async() => {
+        checks++;
+        return snapshot;
+    });
+    t.after(async() => {
+        server.close();
+        await fs.rm(dir, { recursive: true, force: true });
+    });
+    assert.equal((server.address() as { address: string }).address, '127.0.0.1');
+    const port = await fs.readFile(path.join(dir, 'connectivity-port.txt'), 'utf8');
+    const url = `http://127.0.0.1:${port}/connectivity`;
+    const options = { headers: { 'X-Spark-Router-UI': '1' } };
+    assert.equal((await fetch(url)).status, 404);
+    assert.equal((await fetch(url, { headers: { ...options.headers, Origin: 'https://example.org' } })).status, 404);
+    assert.equal(checks, 0);
+    const results = await Promise.all([fetch(url, options), fetch(url, options)]);
+    assert.deepEqual(await Promise.all(results.map(response => response.json())), [snapshot, snapshot]);
+    assert.equal(checks, 1);
 });
 
 test('updates require a trusted release, valid rollback and verified package bytes', async(t) => {
