@@ -10,12 +10,16 @@
   Folder holding the router and health-checker executables.
 #>
 param(
-    [Parameter(Mandatory = $true)][string]$WinSwPath,
-    [Parameter(Mandatory = $true)][string]$InstallDir
+    [string]$WinSwPath,
+    [string]$InstallDir,
+    [switch]$StopOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $services = @('IXCRouter', 'IXCRouterHealth')
+if (-not $StopOnly -and (-not $WinSwPath -or -not $InstallDir)) {
+    throw 'WinSwPath and InstallDir are required to install the services.'
+}
 
 # Stop the checker first so it cannot restart the router during an upgrade.
 foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
@@ -25,9 +29,13 @@ foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
     Stop-Service -InputObject $service
     $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(40))
     $service.Dispose()
-    & sc.exe delete $svc | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not remove the existing $svc service." }
+    if (-not $StopOnly) {
+        & sc.exe delete $svc | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not remove the existing $svc service." }
+    }
 }
+
+if ($StopOnly) { exit 0 }
 
 foreach ($svc in $services) {
     $xml = Join-Path $PSScriptRoot "$svc.xml"

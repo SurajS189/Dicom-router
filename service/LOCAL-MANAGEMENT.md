@@ -1,0 +1,50 @@
+# Spark Router local management
+
+Open **Spark Router** from Applications on macOS or the Start menu on Windows. Both windows expose service status and management. The tray can also open the window. Operations that read or change the service configuration require administrator approval.
+
+## Modality management
+
+Open **Manage Modalities** to view the configured names, AE titles, IP addresses or hostnames, and ports. Add, edit or remove rows, then choose **Save and Restart**. The editor only shows modality fields. The router preserves the rest of the site's configuration. It rejects stale edits and validates every entry before stopping services. It retains the existing configuration until the router is healthy and Orthanc reports the expected modality table.
+
+Use **Test Selected** on a saved modality to run a DICOM C-ECHO through the configured Orthanc instance. A successful echo measures the outbound DICOM association. End-to-end image transfer and inbound connectivity require their own checks.
+
+## Cloud diagnostics
+
+**Check Cloud Connectivity** authenticates to the site's configured HTTPS Spark API and reports that result separately from S3. Provision an HTTPS `S3_CONNECTIVITY_PROBE_URL` in the router config to enable the S3 check. Use a read-only URL for a small test object in the site's AWS account, with no patient data. For a private object, provision an expiring presigned GET URL and refresh it before expiry. The probe performs a one-byte ranged read. It measures read access to that object, and does not write to the site bucket. It omits tokens, credentials, and presigned URLs from its output. Verify this from a representative site network if the site uses an outbound proxy.
+
+## Release updates
+
+Build versioned packages with `SPARK_ROUTER_RELEASE_VERSION=x.y.z service/macos/build-pkg.sh` on macOS or `makensis -DAPP_VERSION=x.y.z SparkRouterSetup.nsi` from the NSIS directory on Windows. Use the platform's release signing process for the installers. The updater authenticates the release envelope with the pinned Ed25519 key and verifies both installers against the signed SHA-256 checksums, and checks their native package signatures before it stops either service.
+
+Provision `update-policy.json` next to the installed maintenance helper in an administrator-controlled directory (`/usr/local/ixc` on macOS or `%ProgramFiles%\Spark Router` on Windows by default). The policy contains:
+
+```json
+{
+  "manifestUrl": "https://updates.example.org/router/manifest.json",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\n<Ed25519 SPKI public key>\n-----END PUBLIC KEY-----\n",
+  "automatic": false
+}
+```
+
+The feed serves a JSON envelope with `payload` and `signature`, both Base64. Sign the exact UTF-8 payload bytes with the release private key kept outside the installers and endpoints. The signed payload contains:
+
+```json
+{
+  "expires": "2026-12-31T23:59:59Z",
+  "platforms": {
+    "darwin-arm64": {
+      "latest": { "version": "1.2.1", "url": "https://updates.example.org/router/1.2.1.pkg", "sha256": "<64 lowercase hex digits>" },
+      "rollbackSafe": true,
+      "rollback": {
+        "1.2.0": { "version": "1.2.0", "url": "https://updates.example.org/router/1.2.0.pkg", "sha256": "<64 lowercase hex digits>" }
+      }
+    }
+  }
+}
+```
+
+Add the equivalent `win32-x64` entry with Windows installers. Use direct HTTPS URLs for the feed and packages. Publish a rollback entry only after testing that its installer can be run unattended over the candidate version and confirming the candidate makes no incompatible data migration. Use a baseline built with the new installer so the Windows package supports silent upgrade and carries its version marker.
+
+**Router Updates** supports on-demand checks and administrator-approved installs. The installed system job checks at 03:15 local time and can install a newer release only when `automatic` is explicitly enabled, the router responds to its health endpoint, and the feed provides a compatible rollback package. The updater installs outside the running helper, checks the installed version and router health, and attempts the signed previous package if installation or startup fails. The application can show the last result.
+
+Before enabling automatic updates at sites, verify signed upgrade, failed-start rollback, and recovery after interference from endpoint security on a disposable macOS system and a Windows VM. Verify that a manually stopped router stays stopped through an update check.

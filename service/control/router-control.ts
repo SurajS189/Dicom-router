@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import cron from 'node-cron';
+import { checkModality, cloudStatus, editModalities, modalitySnapshot, OperatorError, readConfig, verifyModalities } from './local-diagnostics';
+import { runUpdate, updateAction } from './router-update';
 import CONSTANT from '../../router-manager/utilities/constant';
 
 const mac = process.platform === 'darwin';
@@ -15,9 +17,6 @@ const config = path.join(serviceHome, '.spark-dicom-router', 'config.json');
 const backup = `${config}.previous`;
 const router = mac ? 'com.ixc.router' : 'IXCRouter';
 const monitor = mac ? 'com.ixc.router.health' : 'IXCRouterHealth';
-
-// Messages from this class are written by this helper and are safe to show the operator.
-class OperatorError extends Error {}
 
 function run(program: string, args: string[]): string {
     return execFileSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: 60_000 }).trim();
@@ -56,15 +55,22 @@ function writeConfig(contents: string): void {
     }
 }
 
-function editConfig(operation: string, selected?: string): string {
+async function editConfig(operation: string, selected?: string): Promise<string> {
+    if (['modalities', 'cloud', 'echo', 'verify-modalities'].includes(operation)) {
+        const current = readConfig(fs.readFileSync(config, 'utf8'));
+        if (operation === 'modalities') return JSON.stringify(modalitySnapshot(current));
+        if (operation === 'cloud') return cloudStatus(current);
+        if (operation === 'verify-modalities') return verifyModalities(current);
+        return checkModality(current, selected ?? '');
+    }
     if (operation === 'current') {
         const current = JSON.parse(fs.readFileSync(config, 'utf8'));
         const port = Number(current.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT);
         if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('The current ORTHANC_MANAGER_PORT is invalid.');
         return String(port);
     }
-    if (operation === 'validate' || operation === 'install') {
-        const contents = fs.readFileSync(selected!, 'utf8');
+    if (['validate', 'install', 'validate-modalities', 'install-modalities'].includes(operation)) {
+        const contents = operation.endsWith('-modalities') ? editModalities(readConfig(fs.readFileSync(config, 'utf8')), selected!) : fs.readFileSync(selected!, 'utf8');
         let port: number;
         try {
             port = configPort(contents);
@@ -72,10 +78,12 @@ function editConfig(operation: string, selected?: string): string {
             if (error instanceof SyntaxError) throw new Error('The selected file is not valid JSON.');
             throw error;
         }
-        if (operation === 'install') {
+        if (operation.startsWith('install')) {
             // Exclusive creation preserves a backup left behind by an earlier failed recovery.
             if (fs.existsSync(backup)) {
-                throw new OperatorError(`A configuration backup from an earlier failed replacement exists at ${backup}. Check that ${config} is the configuration you want, then delete the backup and try again.`);
+                throw new OperatorError(
+                    `A configuration backup from an earlier failed replacement exists at ${backup}. Check that ${config} is the configuration you want, then delete the backup and try again.`,
+                );
             }
             fs.writeFileSync(backup, fs.readFileSync(config), { flag: 'wx', mode: 0o600 });
             try {
@@ -95,14 +103,15 @@ function editConfig(operation: string, selected?: string): string {
     return '';
 }
 
-function editAsServiceUser(operation: string, selected?: string): string {
+async function editAsServiceUser(operation: string, selected?: string): Promise<string> {
     if (!mac) {
         return editConfig(operation, selected);
     }
     // Only launchctl needs root on macOS. Use the daemon's account for access to its home.
     const name = run('/usr/bin/plutil', ['-extract', 'UserName', 'raw', plist(router)]);
     if (!name || name === 'root') throw new Error('The router service account is missing.');
-    const args = ['-H', '-u', name, '--', process.execPath, 'config', operation];
+    const executable = path.basename(installDir).startsWith('.router-update-stage-') ? path.join(path.dirname(installDir), 'ixc-router-control') : process.execPath;
+    const args = ['-H', '-u', name, '--', executable, 'config', operation];
     if (selected) args.push(selected);
     try {
         return run('/usr/bin/sudo', args);
@@ -162,6 +171,15 @@ async function waitForHealth(port: string): Promise<void> {
     throw new Error('The router did not become healthy after startup.');
 }
 
+async function waitForModalities(): Promise<void> {
+    const deadline = Date.now() + CONSTANT.ROUTER_HEALTH_CHECK.RESTART_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+        if (await editAsServiceUser('verify-modalities').then(value => value === 'ok', () => false)) return;
+        await delay(1000);
+    }
+    throw new OperatorError('Orthanc did not load the expected modality configuration.');
+}
+
 async function manage(action: string, selected?: string): Promise<void> {
     // Multiple login sessions can open a tray, so serialize maintenance in the shared install directory.
     const lock = path.join(installDir, '.router-control.lock');
@@ -170,6 +188,7 @@ async function manage(action: string, selected?: string): Promise<void> {
     } catch {
         throw new OperatorError(`Another router maintenance operation is in progress. If none is, an interrupted run left ${lock}; delete that folder as an administrator and try again.`);
     }
+    const modalityChange = action === 'save-modalities';
     let changed = false;
     let maintenanceStarted = false;
     try {
@@ -180,7 +199,7 @@ async function manage(action: string, selected?: string): Promise<void> {
             return;
         }
         if (action === 'start') {
-            const port = editAsServiceUser('current');
+            const port = await editAsServiceUser('current');
             // If the router stopped on its own, suspend the checker during this manual start too.
             await serviceAction(monitor, false);
             await serviceAction(router, true);
@@ -189,22 +208,23 @@ async function manage(action: string, selected?: string): Promise<void> {
             return;
         }
         // Reject invalid input before downtime. The install step validates the bytes it actually writes.
-        if (selected) editAsServiceUser('validate', selected);
+        if (selected) await editAsServiceUser(modalityChange ? 'validate-modalities' : 'validate', selected);
         maintenanceStarted = true;
         // Stop the checker first so it cannot restart the router during maintenance.
         await serviceAction(monitor, false);
         await serviceAction(router, false);
-        const port = selected ? editAsServiceUser('install', selected) : '';
+        const port = selected ? await editAsServiceUser(modalityChange ? 'install-modalities' : 'install', selected) : '';
         changed = Boolean(selected);
         await serviceAction(router, true);
         // Keep the backup until the router answers on the candidate's port and the checker is restarted.
         if (changed) await waitForHealth(port);
+        if (modalityChange) await waitForModalities();
         await serviceAction(monitor, true);
         if (changed) {
             // The new configuration is live and healthy. A failure to delete the backup must not roll it back;
             // the leftover backup is reported by the next replacement.
             try {
-                editAsServiceUser('finish');
+                await editAsServiceUser('finish');
             } catch {
                 // Intentionally ignored.
             }
@@ -214,10 +234,14 @@ async function manage(action: string, selected?: string): Promise<void> {
         try {
             await serviceAction(monitor, false);
             await serviceAction(router, false);
-            if (changed) editAsServiceUser('restore');
+            if (changed) await editAsServiceUser('restore');
             await serviceAction(router, true);
+            if (changed && modalityChange) {
+                await waitForHealth(await editAsServiceUser('current'));
+                await waitForModalities();
+            }
             await serviceAction(monitor, true);
-            if (changed) editAsServiceUser('finish');
+            if (changed) await editAsServiceUser('finish');
         } catch {
             throw new Error('Service recovery failed. Contact support before retrying. Any previous configuration backup has been kept.');
         }
@@ -228,10 +252,26 @@ async function manage(action: string, selected?: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-    const [, , action, argument, selected] = process.argv;
+    const [, , action, argument, selected, previous] = process.argv;
+    const healthy = async() => waitForHealth(await editAsServiceUser('current'));
     if (action === 'config' && mac && process.getuid?.() !== 0) {
-        if (!['current', 'validate', 'install', 'restore', 'finish'].includes(argument)) throw new Error('Invalid configuration operation.');
-        console.log(editConfig(argument, selected));
+        if (!['current', 'validate', 'install', 'restore', 'finish', 'modalities', 'cloud', 'echo', 'validate-modalities', 'install-modalities', 'verify-modalities'].includes(argument))
+            throw new Error('Invalid configuration operation.');
+        console.log(await editConfig(argument, selected));
+    } else if (['check-update', 'install-update', 'auto-update', 'update-status'].includes(action)) {
+        console.log(await updateAction(installDir, action, healthy));
+    } else if (action === 'run-update') {
+        await runUpdate(Number(argument), selected, previous, {
+            stop: async() => {
+                await serviceAction(monitor, false);
+                await serviceAction(router, false);
+            },
+            healthy,
+        });
+    } else if (['modalities', 'cloud', 'echo'].includes(action)) {
+        console.log(await editAsServiceUser(action, argument));
+    } else if (action === 'save-modalities' && argument) {
+        await manage(action, argument);
     } else if (['start', 'stop', 'restart'].includes(action) || (action === 'replace' && argument && path.isAbsolute(argument))) {
         await manage(action, action === 'replace' ? argument : undefined);
     } else {
@@ -241,7 +281,7 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
     // Child output may contain local paths or configuration details.
-    const safe = error instanceof OperatorError || (error instanceof Error && !('status' in error) && !('code' in error));
+    const safe = error instanceof OperatorError || (error instanceof Error && error.constructor === Error && !('status' in error) && !('code' in error));
     console.error(safe ? (error as Error).message : 'Router maintenance could not access the service or configuration.');
     process.exitCode = 1;
 });

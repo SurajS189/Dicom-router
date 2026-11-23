@@ -65,7 +65,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     @objc private func showControls() {
         if controlsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 220),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 320),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Spark Router"
             window.isReleasedWhenClosed = false
@@ -78,7 +78,12 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             updateActions()
             controlsStatus.stringValue = status.title
 
-            let stack = NSStackView(views: [controlsStatus, startButton, stopButton, restartButton, replaceButton])
+            let stack = NSStackView(views: [
+                controlsStatus, startButton, stopButton, restartButton, replaceButton,
+                NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities)),
+                NSButton(title: "Check Cloud Connectivity…", target: self, action: #selector(checkCloud)),
+                NSButton(title: "Router Updates…", target: self, action: #selector(showUpdates))
+            ])
             stack.orientation = .vertical
             stack.spacing = 10
             stack.translatesAutoresizingMaskIntoConstraints = false
@@ -174,28 +179,82 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         maintenance("replace", file: url.path)
     }
 
+    private func report(_ title: String, _ output: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = output
+        alert.runModal()
+    }
+
+    @objc private func openModalities() {
+        invoke("modalities") { code, output in
+            guard code == 0, let editor = ModalityEditor(snapshot: output, test: { id in
+                self.invoke("echo", argument: id) { code, output in
+                    self.report(code == 0 ? "DICOM Connectivity" : "Connectivity Check Failed", output)
+                }
+            }) else {
+                self.report("Could Not Open Modalities", output)
+                return
+            }
+            if let payload = editor.edit() {
+                self.maintenance("save-modalities", file: payload)
+            }
+        }
+    }
+
+    @objc private func checkCloud() {
+        invoke("cloud") { code, output in
+            self.report(code == 0 ? "Cloud Connectivity" : "Connectivity Check Failed", output)
+        }
+    }
+
+    @objc private func showUpdates() {
+        invoke("check-update") { code, output in
+            let alert = NSAlert()
+            alert.messageText = "Router Updates"
+            alert.informativeText = output
+            alert.addButton(withTitle: "Close")
+            if code == 0 && output.contains(" is available.") { alert.addButton(withTitle: "Install Update…") }
+            alert.addButton(withTitle: "Last Result")
+            let answer = alert.runModal()
+            if code == 0 && output.contains(" is available.") && answer == .alertSecondButtonReturn {
+                self.maintenance("install-update", file: nil)
+            } else if answer != .alertFirstButtonReturn {
+                self.invoke("update-status") { _, output in self.report("Last Update Result", output) }
+            }
+        }
+    }
+
     private func maintenance(_ action: String, file: String?) {
+        invoke(action, argument: file) { code, output in
+            self.report(code == 0 ? "Router Maintenance" : "Router Maintenance Failed",
+                        output.isEmpty && code == 0 ? "Completed successfully." : output)
+        }
+    }
+
+    private func invoke(_ action: String, argument: String? = nil, completion: @escaping (Int32, String) -> Void) {
+        guard !busy else { return }
         busy = true
         updateActions()
         updateStatus("Router maintenance in progress…")
-        // Ask for administrator authorization only for maintenance. Pass the selected path as a quoted argument.
+        NSApp.activate(ignoringOtherApps: true)
+        // Ask for administrator authorization only for maintenance. Pass data as quoted arguments.
         let script = """
         on run argv
             set commandText to "/usr/local/ixc/ixc-router-control " & quoted form of item 1 of argv
             if (count of argv) is 2 then set commandText to commandText & " " & quoted form of item 2 of argv
-            do shell script commandText with administrator privileges
+            with timeout of 900 seconds
+                do shell script commandText with administrator privileges
+            end timeout
         end run
         """
         DispatchQueue.global().async {
-            let (code, output) = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + (file.map { [$0] } ?? []))
+            let (code, output) = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + (argument.map { [$0] } ?? []))
             DispatchQueue.main.async {
                 self.busy = false
                 self.refresh()
-                NSApp.activate(ignoringOtherApps: true)
-                let alert = NSAlert()
-                alert.messageText = code == 0 ? "Router maintenance complete" : "Router maintenance failed"
-                if code != 0 { alert.informativeText = output }
-                alert.runModal()
+                completion(code, output.trimmingCharacters(in: .whitespacesAndNewlines))
             }
         }
     }

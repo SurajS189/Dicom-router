@@ -1,8 +1,13 @@
+param([switch]$AtLogin)
+
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
+$reopen = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, 'Local\InnovXcare.SparkRouterOpen')
 $mutex = New-Object Threading.Mutex($false, 'Local\InnovXcare.SparkRouterTray')
 if (-not $mutex.WaitOne(0)) {
+    if (-not $AtLogin) { [void]$reopen.Set() }
+    $reopen.Dispose()
     $mutex.Dispose()
     exit
 }
@@ -16,7 +21,74 @@ $start = $menu.Items.Add('Start Router')
 $stop = $menu.Items.Add('Stop Router...')
 $restart = $menu.Items.Add('Restart Router...')
 $replace = $menu.Items.Add('Replace Configuration...')
+$open = $menu.Items.Add('Open Spark Router')
 $quit = $menu.Items.Add('Quit Tray')
+$script:window = $null
+$script:windowButtons = @()
+$script:statusLabel = $null
+
+function Show-Controls {
+    if (-not $script:window) {
+        $form = New-Object Windows.Forms.Form
+        $form.Text = 'Spark Router'
+        $form.StartPosition = 'CenterScreen'
+        $form.ClientSize = New-Object Drawing.Size(310, 310)
+        $panel = New-Object Windows.Forms.FlowLayoutPanel
+        $panel.Dock = 'Fill'
+        $panel.FlowDirection = 'TopDown'
+        $panel.WrapContents = $false
+        $panel.Padding = New-Object Windows.Forms.Padding(18)
+        $label = New-Object Windows.Forms.Label
+        $label.AutoSize = $true
+        $panel.Controls.Add($label)
+        $script:statusLabel = $label
+        foreach ($item in @($start, $stop, $restart, $replace)) {
+            $button = New-Object Windows.Forms.Button
+            $button.Text = $item.Text
+            $button.Width = 260
+            $button.Tag = $item
+            $button.Add_Click({ param($sender, $eventArgs) $sender.Tag.PerformClick() })
+            $panel.Controls.Add($button)
+            $script:windowButtons += $button
+        }
+        foreach ($entry in @(@('Manage Modalities...', 'modalities'), @('Check Cloud Connectivity...', 'cloud'), @('Router Updates...', 'updates'))) {
+            $button = New-Object Windows.Forms.Button
+            $button.Text = $entry[0]
+            $button.Width = 260
+            $button.Tag = $entry[1]
+            $button.Add_Click({ param($sender, $eventArgs) Open-Management $sender.Tag })
+            $panel.Controls.Add($button)
+        }
+        $form.Controls.Add($panel)
+        $form.Add_FormClosing({ param($sender, $eventArgs)
+            if ($eventArgs.CloseReason -eq [Windows.Forms.CloseReason]::UserClosing) {
+                $eventArgs.Cancel = $true
+                $sender.Hide()
+            }
+        })
+        $script:window = $form
+    }
+    Update-Window
+    $script:window.Show()
+    $script:window.Activate()
+}
+
+function Update-Window {
+    if ($script:statusLabel) { $script:statusLabel.Text = $status.Text }
+    foreach ($button in $script:windowButtons) { $button.Enabled = $button.Tag.Enabled }
+}
+
+function Open-Management([string]$Mode) {
+    $file = Join-Path $PSScriptRoot 'RouterManagement.ps1'
+    try {
+        Start-Process -FilePath "$PSHOME\powershell.exe" -Verb RunAs -ArgumentList @(
+            '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'RemoteSigned',
+            '-File', ('"' + $file + '"'), '-Mode', $Mode
+        ) -ErrorAction Stop
+    } catch {
+        [void][Windows.Forms.MessageBox]::Show('Router management requires administrator approval.', 'Spark Router')
+    }
+}
 
 function Update-Status {
     $service = Get-Service -Name IXCRouter -ErrorAction SilentlyContinue
@@ -57,6 +129,7 @@ if (`$LASTEXITCODE -eq 0) {
         $restart.Enabled = $false
         $replace.Enabled = $false
         $status.Text = 'Router maintenance in progress...'
+        Update-Window
     } catch {
         [void][Windows.Forms.MessageBox]::Show('Router maintenance requires administrator approval.', 'Spark Router')
     }
@@ -88,11 +161,13 @@ $replace.Add_Click({
         $picker.Dispose()
     }
 })
+$open.Add_Click({ Show-Controls })
 $quit.Add_Click({ [Windows.Forms.Application]::Exit() })
 
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 3000
 $timer.Add_Tick({
+    if ($reopen.WaitOne(0)) { Show-Controls }
     if ($script:maintenance -and -not $script:maintenance.HasExited) { return }
     if ($script:maintenance) {
         $script:maintenance.Dispose()
@@ -107,6 +182,7 @@ $tray.Icon = [Drawing.SystemIcons]::Application
 $tray.Text = 'Spark Router'
 $tray.Visible = $true
 Update-Status
+if (-not $AtLogin) { Show-Controls }
 $timer.Start()
 try {
     [Windows.Forms.Application]::Run()
@@ -116,4 +192,6 @@ try {
     $menu.Dispose()
     $mutex.ReleaseMutex()
     $mutex.Dispose()
+    $reopen.Dispose()
+    if ($script:window) { $script:window.Dispose() }
 }

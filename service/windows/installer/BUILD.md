@@ -39,3 +39,5 @@ Output: `build/installer/SparkRouterSetup.exe`.
 - Windows shows "protected your PC" for the unsigned file. The user clicks **More info → Run anyway**.
 - The admin prompt can't be skipped. Windows requires it to install a service.
 - The config is copied to `C:\Windows\System32\config\systemprofile\.spark-dicom-router\`, the folder the LocalSystem service reads.
+
+For the management window, modality editor, diagnostics, and versioned update packages, see [local management](../../LOCAL-MANAGEMENT.md).

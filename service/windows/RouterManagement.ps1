@@ -1,0 +1,134 @@
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('modalities', 'cloud', 'updates')]
+    [string]$Mode
+)
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$helper = Join-Path $PSScriptRoot 'ixc-router-control-win-x64.exe'
+
+function Read-RouterResult([string]$Action, [string]$Argument = '') {
+    $output = if ($Argument) { & $helper $Action $Argument 2>&1 } else { & $helper $Action 2>&1 }
+    [PSCustomObject]@{ Ok = ($LASTEXITCODE -eq 0); Text = ($output -join [Environment]::NewLine) }
+}
+
+function Show-RouterMessage([string]$Text, [string]$Title) {
+    [void][Windows.Forms.MessageBox]::Show($Text, $Title)
+}
+
+if ($Mode -eq 'cloud') {
+    $result = Read-RouterResult 'cloud'
+    Show-RouterMessage $result.Text 'Cloud connectivity'
+    exit
+}
+
+if ($Mode -eq 'updates') {
+    $result = Read-RouterResult 'check-update'
+    $last = Read-RouterResult 'update-status'
+    $text = "$($result.Text)`r`n`r`nLast result: $($last.Text)"
+    if ($result.Ok -and $result.Text -like '* is available.*') {
+        $answer = [Windows.Forms.MessageBox]::Show("$text`r`n`r`nInstall this update now?", 'Spark Router Updates', 'YesNo', 'Question', 'Button2')
+        if ($answer -eq [Windows.Forms.DialogResult]::Yes) {
+            $installation = Read-RouterResult 'install-update'
+            Show-RouterMessage $installation.Text 'Spark Router Updates'
+        }
+    } else {
+        Show-RouterMessage $text 'Spark Router Updates'
+    }
+    exit
+}
+
+$result = Read-RouterResult 'modalities'
+if (-not $result.Ok) {
+    Show-RouterMessage $result.Text 'Could not open modalities'
+    exit 1
+}
+$snapshot = ConvertFrom-Json -InputObject $result.Text
+$original = @{}
+$form = New-Object Windows.Forms.Form
+$form.Text = 'Spark Router DICOM Modalities'
+$form.StartPosition = 'CenterScreen'
+$form.Size = New-Object Drawing.Size(670, 420)
+
+$grid = New-Object Windows.Forms.DataGridView
+$grid.Dock = 'Fill'
+$grid.AutoSizeColumnsMode = 'Fill'
+$grid.SelectionMode = 'FullRowSelect'
+$grid.MultiSelect = $false
+foreach ($column in @('Name', 'AE Title', 'IP or Hostname', 'Port')) {
+    [void]$grid.Columns.Add($column, $column)
+}
+foreach ($entry in $snapshot.entries.PSObject.Properties) {
+    $original[$entry.Name] = $entry.Value
+    [void]$grid.Rows.Add($entry.Name, $entry.Value[0], $entry.Value[1], $entry.Value[2])
+}
+$form.Controls.Add($grid)
+
+$buttons = New-Object Windows.Forms.FlowLayoutPanel
+$buttons.Dock = 'Bottom'
+$buttons.Height = 44
+foreach ($name in @('Remove Selected', 'Test Selected', 'Save and Restart', 'Cancel')) {
+    $button = New-Object Windows.Forms.Button
+    $button.Text = $name
+    $button.AutoSize = $true
+    $buttons.Controls.Add($button)
+}
+$form.Controls.Add($buttons)
+$buttons.BringToFront()
+
+$buttons.Controls[0].Add_Click({
+    if ($grid.CurrentRow -and -not $grid.CurrentRow.IsNewRow) {
+        $grid.Rows.Remove($grid.CurrentRow)
+    }
+})
+$buttons.Controls[1].Add_Click({
+    if (-not $grid.CurrentRow -or $grid.CurrentRow.IsNewRow) { return }
+    [void]$grid.EndEdit()
+    $cells = $grid.CurrentRow.Cells
+    $id = [string]$cells[0].Value
+    $saved = $original[$id]
+    if (-not $saved -or $saved[0] -cne [string]$cells[1].Value -or
+        $saved[1] -cne [string]$cells[2].Value -or [string]$saved[2] -ne [string]$cells[3].Value) {
+        Show-RouterMessage 'Save the change before testing this modality.' 'DICOM connectivity'
+        return
+    }
+    $form.UseWaitCursor = $true
+    try {
+        $echo = Read-RouterResult 'echo' $id
+        Show-RouterMessage $echo.Text 'DICOM connectivity'
+    } finally {
+        $form.UseWaitCursor = $false
+    }
+})
+$buttons.Controls[2].Add_Click({
+    [void]$grid.EndEdit()
+    $entries = @{}
+    foreach ($row in $grid.Rows) {
+        if ($row.IsNewRow) { continue }
+        $id = ([string]$row.Cells[0].Value).Trim()
+        $port = 0
+        if (-not $id -or $entries.ContainsKey($id) -or -not [int]::TryParse([string]$row.Cells[3].Value, [ref]$port)) {
+            Show-RouterMessage 'Enter a unique name and a numeric port for every modality.' 'Invalid modality'
+            return
+        }
+        $entries[$id] = @(([string]$row.Cells[1].Value).Trim(), ([string]$row.Cells[2].Value).Trim(), $port)
+    }
+    $json = @{ revision = $snapshot.revision; DICOM_MODALITIES = $entries } | ConvertTo-Json -Depth 5 -Compress
+    $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
+    if ($payload.Length -gt 28000) {
+        Show-RouterMessage 'This modality table exceeds the installer tool input limit.' 'Could not save modalities'
+        return
+    }
+    $form.UseWaitCursor = $true
+    try {
+        $saved = Read-RouterResult 'save-modalities' $payload
+        if ($saved.Ok) { $form.Close() }
+        Show-RouterMessage $(if ($saved.Ok) { 'Orthanc loaded the new modality configuration.' } else { $saved.Text }) 'Save modalities'
+    } finally {
+        $form.UseWaitCursor = $false
+    }
+})
+$buttons.Controls[3].Add_Click({ $form.Close() })
+[void]$form.ShowDialog()
+$form.Dispose()

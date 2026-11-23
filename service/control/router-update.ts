@@ -1,0 +1,241 @@
+import { createHash, createPublicKey, verify } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
+import { OperatorError } from './local-diagnostics';
+
+const execute = promisify(execFile);
+const mac = process.platform === 'darwin';
+const platform = `${process.platform}-${process.arch}`;
+const versionPattern = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
+const maxPackageSize = 768 * 1024 * 1024;
+
+type Package = { version: string; url: string; sha256: string };
+type Update = { latest: Package; previous: Package };
+type Policy = { manifestUrl: string; publicKey: string; automatic?: boolean };
+
+function httpsURL(value: string): URL {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) throw new OperatorError('Update URLs must use HTTPS.');
+    return url;
+}
+
+function higherVersion(candidate: string, current: string): boolean {
+    const left = candidate.split('.').map(Number);
+    const right = current.split('.').map(Number);
+    return left.some((part, index) => part > right[index] && left.slice(0, index).every((prior, i) => prior === right[i]));
+}
+
+async function installedVersion(directory: string): Promise<string> {
+    const version = (await fs.readFile(path.join(directory, 'version.txt'), 'utf8').catch(() => '1.0.0')).trim();
+    if (!versionPattern.test(version)) throw new OperatorError('The installed router version is invalid.');
+    return version;
+}
+
+async function boundedBody(response: Response, limit: number): Promise<Buffer> {
+    if (!response.body) throw new OperatorError('The release feed is empty.');
+    const reader = response.body.getReader();
+    const parts: Buffer[] = [];
+    let size = 0;
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) return Buffer.concat(parts);
+            size += value.byteLength;
+            if (size > limit) throw new OperatorError('The release manifest exceeds its size limit.');
+            parts.push(Buffer.from(value));
+        }
+    } finally {
+        await reader.cancel().catch(() => undefined);
+    }
+}
+
+async function findUpdate(directory: string, automatic: boolean) {
+    const contents = await fs.readFile(path.join(directory, 'update-policy.json'), 'utf8').catch(() => '');
+    if (!contents && automatic) return undefined;
+    if (!contents) throw new OperatorError('Update policy has not been configured by an administrator.');
+    const policy = JSON.parse(contents) as Policy;
+    if (automatic && policy.automatic !== true) return undefined;
+    const current = await installedVersion(directory);
+    const response = await fetch(httpsURL(policy.manifestUrl), { redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new OperatorError('The update feed is unavailable.');
+    const envelope = JSON.parse((await boundedBody(response, 64 * 1024)).toString('utf8'));
+    if (typeof envelope.payload !== 'string' || typeof envelope.signature !== 'string') throw new OperatorError('The release manifest is invalid.');
+    const payload = Buffer.from(envelope.payload, 'base64');
+    const key = createPublicKey(policy.publicKey);
+    if (key.asymmetricKeyType !== 'ed25519' || !verify(null, payload, key, Buffer.from(envelope.signature, 'base64'))) {
+        throw new OperatorError('The release manifest signature is invalid.');
+    }
+    const manifest = JSON.parse(payload.toString('utf8'));
+    const expiration = Date.parse(manifest.expires);
+    if (!Number.isFinite(expiration) || expiration <= Date.now()) throw new OperatorError('The release manifest has expired.');
+    const release = manifest.platforms?.[platform];
+    if (!release || !versionPattern.test(release.latest?.version)) return { current };
+    if (!higherVersion(release.latest.version, current)) return { current };
+    const previous = release.rollback?.[current];
+    if (!previous || previous.version !== current || release.rollbackSafe !== true) {
+        throw new OperatorError('This update does not provide a compatible rollback package for the installed version.');
+    }
+    for (const artifact of [release.latest, previous]) {
+        if (!/^[a-f0-9]{64}$/.test(artifact.sha256)) throw new OperatorError('The release checksum is invalid.');
+        httpsURL(artifact.url);
+    }
+    return { current, update: { latest: release.latest, previous } as Update };
+}
+
+async function download(artifact: Package, destination: string): Promise<void> {
+    const response = await fetch(httpsURL(artifact.url), { redirect: 'error', signal: AbortSignal.timeout(300_000) });
+    if (!response.ok || !response.body) throw new OperatorError('An update package could not be downloaded.');
+    const hash = createHash('sha256');
+    const output = createWriteStream(destination, { flags: 'wx', mode: 0o600 });
+    let size = 0;
+    await import('node:stream/promises').then(({ pipeline }) =>
+        pipeline(
+            response.body!,
+            async function* (source) {
+                for await (const chunk of source) {
+                    size += chunk.byteLength;
+                    if (size > maxPackageSize) throw new OperatorError('An update package exceeds its size limit.');
+                    hash.update(chunk);
+                    yield chunk;
+                }
+            },
+            output,
+        ),
+    );
+    if (hash.digest('hex') !== artifact.sha256) throw new OperatorError('An update package failed checksum verification.');
+}
+
+async function verifyInstaller(file: string): Promise<void> {
+    try {
+        if (mac) {
+            await execute('/usr/sbin/spctl', ['--assess', '--type', 'install', file], { timeout: 60_000 });
+            return;
+        }
+        const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+        const literal = file.replace(/'/g, "''");
+        await execute(powershell, [
+            '-NoProfile', '-NonInteractive', '-Command',
+            `if ((Get-AuthenticodeSignature -LiteralPath '${literal}').Status -ne 'Valid') { exit 1 }`,
+        ], { timeout: 60_000, windowsHide: true });
+    } catch {
+        throw new OperatorError('The operating system could not verify the update installer signature.');
+    }
+}
+
+export async function updateAction(directory: string, action: string, healthy: () => Promise<void>): Promise<string> {
+    if (action === 'update-status') {
+        return (await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8').catch(() => 'No update attempts recorded.')).trim();
+    }
+    const release = await findUpdate(directory, action === 'auto-update');
+    if (!release) return 'Automatic updates are disabled.';
+    if (!release.update) return `Spark Router ${release.current} is up to date.`;
+    if (action === 'check-update') return `Spark Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
+    const lock = path.join(directory, '.router-control.lock');
+    await fs.mkdir(lock).catch(() => {
+        throw new OperatorError('Another router maintenance operation is in progress.');
+    });
+    let stage: string | undefined;
+    try {
+        await healthy();
+        for (const entry of await fs.readdir(directory)) {
+            if (entry.startsWith('.router-update-stage-')) await fs.rm(path.join(directory, entry), { recursive: true, force: true });
+        }
+        stage = await fs.mkdtemp(path.join(directory, '.router-update-stage-'));
+        const extension = mac ? 'pkg' : 'exe';
+        const upgrade = path.join(stage, `upgrade.${extension}`);
+        const rollback = path.join(stage, `rollback.${extension}`);
+        await download(release.update.latest, upgrade);
+        await download(release.update.previous, rollback);
+        await verifyInstaller(upgrade);
+        await verifyInstaller(rollback);
+        await fs.writeFile(path.join(directory, 'update-result.txt'), `Installing Spark Router ${release.update.latest.version}.\n`, { mode: 0o644 });
+        const runner = path.join(stage, mac ? 'update-runner' : 'update-runner.exe');
+        // The package must be able to replace the original maintenance executable, especially on Windows.
+        await fs.copyFile(process.execPath, runner);
+        if (mac) await fs.chmod(runner, 0o700);
+        await new Promise<void>((resolve, reject) => {
+            const child = spawn(runner, ['run-update', String(process.pid), release.update!.latest.version, release.current], {
+                detached: true,
+                stdio: 'ignore',
+                windowsHide: true,
+            });
+            child.once('error', reject);
+            child.once('spawn', () => {
+                child.unref();
+                resolve();
+            });
+        });
+        return `Spark Router ${release.update.latest.version} is being installed. Reopen Spark Router to check the update result.`;
+    } catch (error) {
+        await Promise.allSettled([fs.rmdir(lock), ...(stage ? [fs.rm(stage, { recursive: true, force: true })] : [])]);
+        throw error;
+    }
+}
+
+type ServiceControl = {
+    stop: () => Promise<void>;
+    healthy: () => Promise<void>;
+};
+
+export async function runUpdate(parent: number, version: string, previous: string, services: ServiceControl): Promise<void> {
+    const stage = path.dirname(process.execPath);
+    const directory = path.dirname(stage);
+    const lock = path.join(directory, '.router-control.lock');
+    if (!path.basename(stage).startsWith('.router-update-stage-') || !Number.isSafeInteger(parent) || parent <= 0 || !versionPattern.test(version) || !versionPattern.test(previous)) {
+        throw new OperatorError('Invalid update runner invocation.');
+    }
+    const apply = async(name: string, expected: string) => {
+        // On Windows the service processes have to release their binaries before the installer copies them.
+        await services.stop();
+        const extension = mac ? 'pkg' : 'exe';
+        const payload = path.join(stage, `${name}.${extension}`);
+        if (mac) {
+            await execute('/usr/sbin/installer', ['-pkg', payload, '-target', '/'], { timeout: 300_000 });
+        } else {
+            await execute(payload, ['/S', `/D=${directory}`], { timeout: 300_000, windowsHide: true });
+        }
+        if ((await installedVersion(directory)) !== expected) throw new Error('Installed version does not match the release.');
+        await services.healthy();
+    };
+    let result = 'Update did not start.';
+    try {
+        let exited = false;
+        for (let attempt = 0; attempt < 100; attempt++) {
+            try {
+                process.kill(parent, 0);
+            } catch (error) {
+                if (error && typeof error === 'object' && 'code' in error && error.code === 'ESRCH') {
+                    exited = true;
+                    break;
+                }
+                throw error;
+            }
+            await delay(250);
+        }
+        if (!exited) throw new Error('The updater could not release the installed executable.');
+        try {
+            await apply('upgrade', version);
+            result = `Spark Router ${version} installed and passed its startup check.`;
+        } catch {
+            result = 'Update failed and recovery was unsuccessful. Contact support.';
+            await apply('rollback', previous);
+            result = `Update failed. Spark Router ${previous} was restored and passed its startup check.`;
+        }
+    } finally {
+        // Release the maintenance lock even if writing the operator-facing result fails.
+        try {
+            await fs.writeFile(path.join(directory, 'update-result.txt'), `${result}\n`, { mode: 0o644 });
+        } finally {
+            await fs.rmdir(lock);
+            // Windows keeps the runner executable open until it exits. The next run removes it.
+            if (mac) await fs.rm(stage, { recursive: true, force: true });
+            else {
+                for (const filename of ['upgrade.exe', 'rollback.exe']) await fs.rm(path.join(stage, filename), { force: true });
+            }
+        }
+    }
+}
