@@ -66,23 +66,16 @@ export async function cloudStatus(config: Config): Promise<string> {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username: config.SERVER_API_USERNAME, password: config.SERVER_API_PASSWORD }),
         });
-        api = response.ok && typeof (await response.json()).accessToken === 'string' ? 'authenticated' : `authentication failed (HTTP ${response.status})`;
+        if (!response.ok) {
+            api = `authentication failed (HTTP ${response.status})`;
+        } else {
+            const body = await response.json().catch(() => null);
+            api = typeof body?.accessToken === 'string' && body.accessToken.trim() ? 'authenticated' : 'authentication failed (no valid token returned)';
+        }
     } catch {
         api = 'connection failed or timed out';
     }
-    let storage = 'probe not configured';
-    if (config.S3_CONNECTIVITY_PROBE_URL) {
-        try {
-            const url = new URL(String(config.S3_CONNECTIVITY_PROBE_URL));
-            if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid probe URL');
-            const response = await request(url, { headers: { Range: 'bytes=0-0' } });
-            await response.body?.cancel();
-            storage = response.ok ? 'read succeeded' : `read failed (HTTP ${response.status})`;
-        } catch {
-            storage = 'connection failed or timed out';
-        }
-    }
-    return `Spark API: ${api}\nS3 test object: ${storage}\nChecked: ${new Date().toISOString()}`;
+    return `Spark API: ${api}\nChecked: ${new Date().toISOString()}`;
 }
 
 function orthancURL(config: Config, suffix: string): URL {

@@ -43,26 +43,23 @@ test('modality tests use the saved Orthanc entry and verify the live configurati
     assert.equal(await verifyModalities({ ...config, DICOM_MODALITIES: {} }), '');
 });
 
-test('cloud checks distinguish Spark authentication from S3 and omit credentials from output', async(t) => {
+test('cloud diagnostics only check Spark API authentication and omit credentials from the result', async(t) => {
     const config = {
         SERVER_API_URL: 'https://spark.example/api',
         SERVER_API_USERNAME: 'operator',
         SERVER_API_PASSWORD: 'fixture-password',
-        S3_CONNECTIVITY_PROBE_URL: 'https://s3.example/test?fixture-signed-url',
+        S3_CONNECTIVITY_PROBE_URL: 'https://s3.example/legacy-config',
     };
-    t.mock.method(globalThis, 'fetch', async(url: URL, options: RequestInit) => {
+    const fetcher = t.mock.method(globalThis, 'fetch', async(url: URL, options: RequestInit) => {
+        assert.equal(url.href, 'https://spark.example/api/auth/token');
+        assert.equal(options.method, 'POST');
         assert.equal(options.redirect, 'error');
-        if (url.hostname === 'spark.example') {
-            assert.equal(url.pathname, '/api/auth/token');
-            return Response.json({ accessToken: 'fixture-token' });
-        }
-        assert.equal((options.headers as Record<string, string>).Range, 'bytes=0-0');
-        return new Response(null, { status: 403 });
+        return Response.json({ accessToken: 'fixture-token' });
     });
     const result = await cloudStatus(config);
-    assert.match(result, /Spark API: authenticated/);
-    assert.match(result, /S3 test object: read failed \(HTTP 403\)/);
-    assert.doesNotMatch(result, /fixture/);
+    assert.equal(fetcher.mock.callCount(), 1);
+    assert.match(result, /^Spark API: authenticated\nChecked: /);
+    assert.doesNotMatch(result, /S3|fixture/);
 });
 
 test('updates require a trusted release, valid rollback and verified package bytes', async(t) => {

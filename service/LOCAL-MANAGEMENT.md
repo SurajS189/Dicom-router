@@ -10,7 +10,7 @@ Use **Test Selected** on a saved modality to run a DICOM C-ECHO through the conf
 
 ## Cloud diagnostics
 
-**Check Cloud Connectivity** authenticates to the site's configured HTTPS Spark API and reports that result separately from S3. Provision an HTTPS `S3_CONNECTIVITY_PROBE_URL` in the router config to enable the S3 check. Use a read-only URL for a small test object in the site's AWS account, with no patient data. For a private object, provision an expiring presigned GET URL and refresh it before expiry. The probe performs a one-byte ranged read. It measures read access to that object, and does not write to the site bucket. It omits tokens, credentials, and presigned URLs from its output. Verify this from a representative site network if the site uses an outbound proxy.
+**Check Cloud Connectivity** sends an authentication request to the site's configured HTTPS Spark API. It shows whether the API returned an access token, rejected authentication, or could not be reached. The result includes the check time and excludes credentials and tokens.
 
 ## Release updates
 
