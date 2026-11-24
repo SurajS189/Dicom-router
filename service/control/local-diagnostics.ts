@@ -57,7 +57,44 @@ async function request(url: URL, options: RequestInit = {}) {
 
 type ConnectivityResult = { connected: boolean | null; detail: string };
 
-async function checkSparkAPI(config: Config): Promise<ConnectivityResult> {
+type RouterIdentity = { routerName?: string; siteName?: string; orgName?: string };
+
+function label(value: unknown): string | undefined {
+    return typeof value === 'string' ? value.trim().slice(0, 160) || undefined : undefined;
+}
+
+function configuredRIS(config: Config): string[] {
+    const service = config.CONFIGURATION_SERVICE as { SOURCES?: unknown; DESTINATIONS?: unknown } | undefined;
+    const entries = [service?.SOURCES, service?.DESTINATIONS].flatMap(value => Array.isArray(value) ? value : []);
+    const integrations = new Set<string>();
+    for (const entry of entries) {
+        const vendor = entry?.TYPE === 'VENDOR_API' ? entry.VENDOR : entry?.TYPE;
+        if (vendor === 'RADIO') integrations.add('Radio');
+        if (vendor === 'LABMAT') integrations.add('Labmate');
+        if (vendor === 'ITDOSE') integrations.add('IT Dose');
+    }
+    if (config.LABMAT_API_KEY || config.LABMAT_API_KEY_HASH) integrations.add('Labmate');
+    return [...integrations].sort();
+}
+
+async function cloudIdentity(base: URL, token: string): Promise<RouterIdentity | undefined> {
+    try {
+        const response = await request(new URL(`${base.href.replace(/\/$/, '')}/study/router-identity`), {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) {
+            await response.body?.cancel();
+            return undefined;
+        }
+        const body = await response.json();
+        return { routerName: label(body?.routerName), siteName: label(body?.siteName), orgName: label(body?.orgName) };
+    } catch {
+        // Older backends may return an empty success response. Keep the API auth result independent.
+        return undefined;
+    }
+}
+
+async function checkSparkAPI(config: Config, includeIdentity = false): Promise<ConnectivityResult & { identity?: RouterIdentity }> {
     try {
         const base = new URL(String(config.SERVER_API_URL || CONSTANT.SERVER_API_URL));
         if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
@@ -77,7 +114,9 @@ async function checkSparkAPI(config: Config): Promise<ConnectivityResult> {
         }
         const body = await response.json().catch(() => null);
         const connected = typeof body?.accessToken === 'string' && Boolean(body.accessToken.trim());
-        return { connected, detail: connected ? 'authenticated' : 'authentication failed (no valid token returned)' };
+        if (!connected) return { connected, detail: 'authentication failed (no valid token returned)' };
+        const identity = includeIdentity ? await cloudIdentity(base, body.accessToken) : undefined;
+        return { connected, detail: 'authenticated', identity };
     } catch {
         return { connected: false, detail: 'connection failed or timed out' };
     }
@@ -131,8 +170,8 @@ export async function checkModality(config: Config, id: string): Promise<string>
 export async function connectivityStatus(config: Config) {
     const ids = Object.keys(modalities(config)).sort((a, b) => a.localeCompare(b));
     const deadline = AbortSignal.timeout(35_000);
-    const [cloud, unavailable] = await Promise.all([
-        checkSparkAPI(config),
+    const [{ identity, ...cloud }, unavailable] = await Promise.all([
+        checkSparkAPI(config, true),
         ids.length ? orthancUnavailable(config, deadline) : Promise.resolve(undefined),
     ]);
     const devices = ids.map(name => ({
@@ -153,7 +192,14 @@ export async function connectivityStatus(config: Config) {
         };
         await Promise.all(Array.from({ length: Math.min(ids.length, 8) }, worker));
     }
-    return { checkedAt: new Date().toISOString(), cloud, modalities: devices };
+    const routerName = label(config.ROUTER_NAME) ?? identity?.routerName;
+    return {
+        checkedAt: new Date().toISOString(),
+        cloud,
+        modalities: devices,
+        identity: { ...identity, routerName },
+        configuredRIS: configuredRIS(config),
+    };
 }
 
 export async function verifyModalities(config: Config): Promise<string> {

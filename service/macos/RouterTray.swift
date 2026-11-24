@@ -8,6 +8,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private let restart = NSMenuItem(title: "Restart Router…", action: #selector(restartRouter), keyEquivalent: "")
     private let replace = NSMenuItem(title: "Replace Configuration…", action: #selector(replaceConfig), keyEquivalent: "")
     private var controlsWindow: NSWindow?
+    private let identityLabel = NSTextField(wrappingLabelWithString: "Router · Unavailable\nSite · Unavailable\nOrganization · Unavailable")
+    private var configuredRIS: [String] = []
     private let controlsStatus = NSTextField(labelWithString: "Checking router status…")
     private let updateNotice = NSTextField(labelWithString: "")
     private let connectivityCaption = NSTextField(labelWithString: "Waiting for the connectivity check…")
@@ -102,7 +104,12 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         heading.orientation = .vertical
         heading.alignment = .leading
         heading.spacing = 3
-        let header = NSStackView(views: [logo, heading])
+        identityLabel.alignment = .right
+        identityLabel.textColor = .secondaryLabelColor
+        identityLabel.maximumNumberOfLines = 3
+        identityLabel.lineBreakMode = .byTruncatingTail
+        identityLabel.widthAnchor.constraint(equalToConstant: 320).isActive = true
+        let header = NSStackView(views: [logo, heading, NSView(), identityLabel])
         header.alignment = .centerY
         header.spacing = 12
 
@@ -127,7 +134,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let serviceRow = pairedCards(service, config)
         let supportRow = pairedCards(updates, support)
         let stack = NSStackView(views: [header, serviceRow, diagnostics, supportRow])
-        for row in [serviceRow, diagnostics, supportRow] {
+        for row in [header, serviceRow, diagnostics, supportRow] {
             row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         stack.orientation = .vertical
@@ -390,6 +397,13 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let checkedAt: String
         let cloud: Result
         let modalities: [Result]
+        struct Identity: Decodable {
+            let routerName: String?
+            let siteName: String?
+            let orgName: String?
+        }
+        let identity: Identity?
+        let configuredRIS: [String]?
     }
 
     private func checkConnectivity() {
@@ -420,6 +434,13 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                     DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .medium)
                 } ?? snapshot.checkedAt
                 self.connectivityCaption.stringValue = "Checked \(time) · \(snapshot.modalities.count) configured modalities"
+                self.identityLabel.stringValue = [
+                    "Router · \(snapshot.identity?.routerName ?? "Unavailable")",
+                    "Site · \(snapshot.identity?.siteName ?? "Unavailable")",
+                    "Organization · \(snapshot.identity?.orgName ?? "Unavailable")"
+                ].joined(separator: "\n")
+                self.identityLabel.toolTip = self.identityLabel.stringValue
+                self.configuredRIS = snapshot.configuredRIS ?? []
                 self.lastModalities = snapshot.modalities
                 self.renderConnectivity(snapshot)
             }
@@ -435,7 +456,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private func renderConnectivity(_ snapshot: ConnectivitySnapshot?) {
         let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: "Waiting for the router")
         let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: "Waiting for the router") }
-        let entries = [cloud] + (snapshot?.modalities ?? unknown)
+        var entries = [cloud] + (snapshot?.modalities ?? unknown)
+        if !configuredRIS.isEmpty {
+            entries.append(ConnectivitySnapshot.Result(name: "3P RIS · " + configuredRIS.joined(separator: ", "), connected: nil, detail: ""))
+        }
         let rowHeight: CGFloat = 34
         let viewport: CGFloat = 112
         let width: CGFloat = 633
@@ -460,9 +484,13 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             result.textColor = color
             result.frame = NSRect(x: width - 165, y: y + 7, width: 165, height: 20)
             result.toolTip = entry.detail
-            document.addSubview(light)
             document.addSubview(name)
-            document.addSubview(result)
+            if entry.detail.isEmpty {
+                name.setAccessibilityLabel(endpoint)
+            } else {
+                document.addSubview(light)
+                document.addSubview(result)
+            }
             if index + 1 < entries.count {
                 let separator = NSBox(frame: NSRect(x: 0, y: y, width: width, height: 1))
                 separator.boxType = .separator

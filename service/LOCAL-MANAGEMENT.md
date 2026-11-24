@@ -12,6 +12,8 @@ Use **Test Selected** on a saved modality to run a DICOM C-ECHO through the conf
 
 The main **SPARK Router** window lists the SPARK API and every configured DICOM modality. Checks run when the window opens and about once a minute while it is visible. The window requests results from the installed router over loopback, so operators can see the status without administrator authorization. Green means SPARK returned an access token or the modality answered its DICOM echo. Red means that check failed. Gray means a modality could not be checked, for example because Orthanc was unavailable. The window shows the check time and details.
 
+The header shows the router, site, and organization names. Set the optional `ROUTER_NAME` in the local config to override the registered router name. The site and organization names come from the authenticated backend and display as **Unavailable** until the identity endpoint responds. Connection Status lists configured 3P RIS integrations when present. It displays their names without running RIS connectivity checks.
+
 ## Release updates
 
 Build versioned packages with `SPARK_ROUTER_RELEASE_VERSION=x.y.z service/macos/build-pkg.sh` on macOS or `makensis -DAPP_VERSION=x.y.z SparkRouterSetup.nsi` from the NSIS directory on Windows. Use the platform's release signing process for the installers. The updater authenticates the release envelope with the pinned Ed25519 key and verifies both installers against the signed SHA-256 checksums, and checks their native package signatures before it stops either service.

@@ -69,11 +69,17 @@ test('connectivity lists every configured modality with an independent result an
         SERVER_API_USERNAME: 'router',
         SERVER_API_PASSWORD: 'fixture-password',
         ORTHANC_STATUS_URL: 'http://127.0.0.1:8042',
+        ROUTER_NAME: 'Local router',
+        CONFIGURATION_SERVICE: { SOURCES: [{ TYPE: 'RADIO' }, { TYPE: 'VENDOR_API', VENDOR: 'ITDOSE' }, { TYPE: 'LABMAT' }] },
         DICOM_MODALITIES: { Offline: ['OFFLINE', '192.0.2.6', 104], Online: ['ONLINE', '192.0.2.5', 104] },
     };
     let orthancUp = true;
     let authUp = true;
-    const request = t.mock.method(globalThis, 'fetch', async(url: URL) => {
+    const request = t.mock.method(globalThis, 'fetch', async(url: URL, options?: RequestInit) => {
+        if (url.pathname.endsWith('/router-identity')) {
+            assert.equal(new Headers(options?.headers).get('Authorization'), 'Bearer fixture');
+            return Response.json({ routerName: 'Cloud router', siteName: 'Test site', orgName: 'Test org', ignored: 'private' });
+        }
         if (url.hostname === 'spark.example') return authUp ? Response.json({ accessToken: 'fixture' }) : new Response(null, { status: 401 });
         if (url.pathname === '/system') return new Response(null, { status: orthancUp ? 200 : 503 });
         return new Response(null, { status: url.pathname.endsWith('/Online/echo') ? 200 : 500 });
@@ -81,13 +87,17 @@ test('connectivity lists every configured modality with an independent result an
     const first = await connectivityStatus(config);
     assert.equal(first.cloud.connected, true);
     assert.deepEqual(first.modalities.map(device => [device.name, device.connected]), [['Offline', false], ['Online', true]]);
-    assert.equal(request.mock.callCount(), 4);
+    assert.deepEqual(first.identity, { routerName: 'Local router', siteName: 'Test site', orgName: 'Test org' });
+    assert.deepEqual(first.configuredRIS, ['IT Dose', 'Labmate', 'Radio']);
+    assert.equal(request.mock.callCount(), 5);
     orthancUp = false;
     authUp = false;
     const second = await connectivityStatus(config);
     assert.equal(second.cloud.connected, false);
     assert.deepEqual(second.modalities.map(device => [device.name, device.connected]), [['Offline', null], ['Online', null]]);
-    assert.equal(request.mock.callCount(), 6);
+    assert.equal(second.identity.routerName, 'Local router');
+    assert.equal(second.identity.siteName, undefined);
+    assert.equal(request.mock.callCount(), 7);
 });
 
 test('the main-window listener is loopback-only and shares a diagnostic check across requests', async(t) => {
@@ -97,6 +107,8 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
         checkedAt: '2026-11-23T11:15:00.000Z',
         cloud: { connected: true, detail: 'authenticated' },
         modalities: [{ name: 'CT Scanner', connected: false, detail: 'DICOM echo failed' }],
+        identity: { routerName: undefined },
+        configuredRIS: [],
     };
     const server = await startConnectivityServer(dir, async() => {
         checks++;

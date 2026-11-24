@@ -7,6 +7,7 @@
 import { CONFIGURATION_SERVICE } from './configuration-service.model';
 
 export type EnvironmentConfig = {
+    ROUTER_NAME?: string;
   HL7_PORT?: number;
   FHIR_PORT?: number;
   ORTHANC_MANAGER_PORT?: number;

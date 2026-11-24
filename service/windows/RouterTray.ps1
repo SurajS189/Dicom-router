@@ -33,6 +33,7 @@ $script:relaunch = $false
 $script:connectivityClient = $null
 $script:nextConnectivityCheck = [DateTime]::MinValue
 $script:lastModalities = @()
+$script:configuredRIS = @()
 
 function New-WindowCard([string]$Title) {
     $card = New-Object Windows.Forms.TableLayoutPanel
@@ -143,7 +144,19 @@ function Show-Controls {
         $name.AutoSize = $true
         $name.Font = New-Object Drawing.Font('Segoe UI', 16, [Drawing.FontStyle]::Bold)
         $brand.Controls.Add($name)
-        $panel.Controls.Add($brand)
+        $header = New-Object Windows.Forms.Panel
+        $header.Size = New-Object Drawing.Size(706, 52)
+        $brand.Location = New-Object Drawing.Point(0, 0)
+        $header.Controls.Add($brand)
+        $script:identityLabel = New-Object Windows.Forms.Label
+        $script:identityLabel.Location = New-Object Drawing.Point(410, 0)
+        $script:identityLabel.Size = New-Object Drawing.Size(296, 52)
+        $script:identityLabel.TextAlign = 'TopRight'
+        $script:identityLabel.AutoEllipsis = $true
+        $script:identityLabel.Text = "Router: Unavailable`r`nSite: Unavailable`r`nOrganization: Unavailable"
+        $header.Controls.Add($script:identityLabel)
+        $script:identityLabel.BringToFront()
+        $panel.Controls.Add($header)
         $label = New-Object Windows.Forms.Label
         $label.AutoSize = $true
         $panel.Controls.Add($label)
@@ -253,6 +266,12 @@ function Show-ConnectivityRows($Snapshot) {
     $scroll = $grid.FirstDisplayedScrollingRowIndex
     $grid.Rows.Clear()
     if ($Snapshot) {
+        $identity = $Snapshot.identity
+        $routerName = if ($identity.routerName) { $identity.routerName } else { 'Unavailable' }
+        $siteName = if ($identity.siteName) { $identity.siteName } else { 'Unavailable' }
+        $orgName = if ($identity.orgName) { $identity.orgName } else { 'Unavailable' }
+        $script:identityLabel.Text = "Router: $routerName`r`nSite: $siteName`r`nOrganization: $orgName"
+        $script:configuredRIS = @($Snapshot.configuredRIS | Where-Object { $_ })
         $script:lastModalities = @($Snapshot.modalities)
         $rows = @($Snapshot.cloud) + $script:lastModalities
     } else {
@@ -275,6 +294,9 @@ function Show-ConnectivityRows($Snapshot) {
         $grid.Rows[$index].Cells[0].Style.ForeColor = $color
         $grid.Rows[$index].Cells[2].Style.ForeColor = $color
         foreach ($cell in $grid.Rows[$index].Cells) { $cell.ToolTipText = $entry.detail }
+    }
+    if ($script:configuredRIS.Count) {
+        [void]$grid.Rows.Add('', ('3P RIS - ' + ($script:configuredRIS -join ', ')), '')
     }
     $grid.ClearSelection()
     if ($scroll -ge 0 -and $scroll -lt $grid.Rows.Count) { $grid.FirstDisplayedScrollingRowIndex = $scroll }
