@@ -18,7 +18,7 @@ async function waitForModalities(): Promise<void> {
     throw new OperatorError('Orthanc did not load the expected modality configuration.');
 }
 
-async function manage(action: string, selected?: string): Promise<void> {
+async function manage(action: string, selected?: string, verifyTarget?: string): Promise<string | undefined> {
     // Multiple login sessions can open a tray, so serialize maintenance in the shared install directory.
     const lock = path.join(installDir, '.router-control.lock');
     try {
@@ -33,7 +33,7 @@ async function manage(action: string, selected?: string): Promise<void> {
         if (action === 'stop') {
             // The health checker must stay down while the operator has the router stopped.
             await stopRouterServices();
-            return;
+            return undefined;
         }
         if (action === 'start') {
             const port = await editAsServiceUser('current');
@@ -42,7 +42,7 @@ async function manage(action: string, selected?: string): Promise<void> {
             await serviceAction(routerService, true);
             await waitForHealth(port);
             await serviceAction(healthService, true);
-            return;
+            return undefined;
         }
         // Reject invalid input before downtime. The install step validates the bytes it actually writes.
         if (selected) await editAsServiceUser(modalityChange ? 'validate-modalities' : 'validate', selected);
@@ -56,6 +56,15 @@ async function manage(action: string, selected?: string): Promise<void> {
         if (changed) await waitForHealth(port);
         if (modalityChange) await waitForModalities();
         await serviceAction(healthService, true);
+        // Keep the maintenance lock through verification so the test uses the configuration just installed.
+        let verification: string | undefined;
+        if (verifyTarget) {
+            const { revision } = JSON.parse(await editAsServiceUser('modalities'));
+            const result = await editAsServiceUser('echo-result', verifyTarget)
+                .then(value => JSON.parse(value))
+                .catch(() => ({ connected: null, detail: 'Could not run the DICOM verification.' }));
+            verification = JSON.stringify({ revision, result });
+        }
         if (changed) {
             // The new configuration is live and healthy. A failure to delete the backup must not roll it back;
             // the leftover backup is reported by the next replacement.
@@ -65,6 +74,7 @@ async function manage(action: string, selected?: string): Promise<void> {
                 // Intentionally ignored.
             }
         }
+        return verification;
     } catch (error) {
         if (!maintenanceStarted) throw error;
         try {
@@ -87,7 +97,7 @@ async function manage(action: string, selected?: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-    const [, , action, argument, selected, previous] = process.argv;
+    const [, , action, argument, selected, previous, recovery] = process.argv;
     const healthy = async() => waitForHealth(await editAsServiceUser('current'));
     if (action === 'config' && process.platform === 'darwin' && process.getuid?.() !== 0) {
         if (!isConfigOperation(argument)) throw new OperatorError('Invalid configuration operation.');
@@ -98,9 +108,11 @@ async function main(): Promise<void> {
         await runUpdate(Number(argument), selected, previous, {
             stop: stopRouterServices,
             healthy,
-        });
+        }, recovery === 'no-rollback');
     } else if (isTrayConfigAction(action)) {
         console.log(await editAsServiceUser(action, argument));
+    } else if (action === 'save-and-test-modality' && argument && selected) {
+        console.log(await manage('save-modalities', argument, selected));
     } else if (action === 'save-modalities' && argument) {
         await manage(action, argument);
     } else if (['start', 'stop', 'restart'].includes(action) || (action === 'replace' && argument && path.isAbsolute(argument))) {

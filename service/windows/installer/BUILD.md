@@ -18,9 +18,11 @@ The installer is built with NSIS, so it can be built on this Mac.
 ## Build
 ```sh
 cd service/windows/installer
-makensis SparkRouterSetup.nsi
+makensis -DAPP_VERSION=1.0.1-alpha.4 -DAPP_NUMERIC_VERSION=1.0.1.4 SparkRouterSetup.nsi
 ```
-Output: `build/installer/SparkRouterSetup.exe`.
+Output: `build/installer/SparkRouterSetup.exe`. Set `APP_VERSION` to the exact version published in the YAML. The updater verifies this version from the signed EXE metadata. Set `APP_NUMERIC_VERSION` to the corresponding four-part Windows file version.
+
+To provision Windows auto-update on first install, add `-DWINDOWS_AUTO_UPDATE_SIGNER_SHA256=<fingerprint>` using the SHA-256 fingerprint of the SPARK signing certificate. Sign the final installer through the Windows release pipeline before publishing its SHA-512.
 
 ## Test on a clean Windows PC
 1. Double-click `SparkRouterSetup.exe`. Click **Yes** on the Windows prompt.
@@ -30,7 +32,7 @@ Output: `build/installer/SparkRouterSetup.exe`.
 5. `Invoke-WebRequest http://localhost:3500/health -UseBasicParsing` returns `200`.
 6. Crash test: `taskkill /F /IM ixc-router-win-x64.exe`. The router is back within about 10 seconds.
 7. Reboot without logging in. Repeat step 4.
-8. Log in and open the SPARK Router tray menu. Check status, stop the router, and verify both services stay stopped. Start the router and verify the checker comes up after the router returns healthy. Exercise restart, then stop again and verify both services start after a reboot.
+8. Log in and open the SPARK Router tray menu. Check status, stop the router, and verify both services stay stopped. Start the router and verify the checker comes up after the router returns healthy. Stop again and verify both services start after a reboot.
 9. Replace the config with malformed JSON and verify that the original remains active. On a disposable test machine, repeat with valid JSON whose Orthanc manager port conflicts with the HL7 listener. Verify that the previous configuration is restored and both services come back.
 10. Uninstall from Windows Settings → Apps. The config folder stays.
 

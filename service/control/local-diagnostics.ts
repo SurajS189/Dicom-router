@@ -1,5 +1,8 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import CONSTANT from '../../router-manager/utilities/constant';
 
 export class OperatorError extends Error {}
@@ -160,38 +163,83 @@ async function echoModality(config: Config, id: string, signal?: AbortSignal): P
     }
 }
 
-export async function checkModality(config: Config, id: string): Promise<string> {
+const executePing = promisify(execFile);
+const notChecked: ConnectivityResult = { connected: null, detail: 'Not completed before check deadline' };
+
+async function pingModality(host: unknown, signal?: AbortSignal): Promise<ConnectivityResult> {
+    if (typeof host !== 'string' || (!isIP(host) && !/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(host))) {
+        return { connected: null, detail: 'Modality host is invalid' };
+    }
+    try {
+        const options = { signal, timeout: 4000, windowsHide: true };
+        if (process.platform === 'win32') {
+            // Use the ICMP status directly. Windows ping.exe can count a gateway error as a reply.
+            const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+            const command = `$ping = New-Object System.Net.NetworkInformation.Ping; try { if ($ping.Send('${host}', 2000).Status -ne 'Success') { exit 1 } } catch { exit 1 } finally { $ping.Dispose() }`;
+            await executePing(powershell, ['-NoProfile', '-NonInteractive', '-Command', command], options);
+        } else {
+            const binary = isIP(host) === 6 && process.platform === 'darwin' ? '/sbin/ping6' : process.platform === 'darwin' ? '/sbin/ping' : 'ping';
+            await executePing(binary, ['-c', '1', host], options);
+        }
+        return { connected: true, detail: 'ICMP ping replied' };
+    } catch (error) {
+        if (signal?.aborted) return notChecked;
+        const { code } = error as { code?: string };
+        if (code === 'ENOENT' || code === 'EACCES') return { connected: null, detail: 'ICMP ping tool unavailable' };
+        return { connected: false, detail: 'No ICMP ping reply' };
+    }
+}
+
+async function checkDevice(config: Config, name: string, orthanc: Promise<string | undefined>, ping: typeof pingModality, signal?: AbortSignal) {
+    const [pingResult, echo] = await Promise.all([
+        ping(modalities(config)[name]?.[1], signal),
+        orthanc.then(unavailable => unavailable ? { connected: null, detail: unavailable } : echoModality(config, name, signal)),
+    ]);
+    return { name, ...echo, ping: pingResult };
+}
+
+export async function modalityEchoResult(config: Config, id: string): Promise<ConnectivityResult> {
     if (!Object.prototype.hasOwnProperty.call(modalities(config), id)) throw new OperatorError('The selected modality is not in the saved configuration.');
     const unavailable = await orthancUnavailable(config);
-    const detail = unavailable ?? (await echoModality(config, id)).detail;
+    return unavailable ? { connected: null, detail: unavailable } : echoModality(config, id);
+}
+
+export async function checkModality(config: Config, id: string): Promise<string> {
+    const { detail } = await modalityEchoResult(config, id);
     return `${id}: ${detail}\nChecked: ${new Date().toISOString()}`;
 }
 
-export async function connectivityStatus(config: Config) {
+export async function refreshConnectivity(config: Config, target: string, snapshot: Awaited<ReturnType<typeof connectivityStatus>>, ping = pingModality) {
+    if (!target) {
+        const { identity, ...cloud } = await checkSparkAPI(config, true);
+        return { ...snapshot, cloud, identity: { ...identity, routerName: label(config.ROUTER_NAME) ?? identity?.routerName } };
+    }
+    if (!Object.prototype.hasOwnProperty.call(modalities(config), target)) return undefined;
+    const result = await checkDevice(config, target, orthancUnavailable(config), ping);
+    return {
+        ...snapshot,
+        modalities: snapshot.modalities.map(entry => entry.name === target ? result : entry),
+    };
+}
+
+export async function connectivityStatus(config: Config, ping = pingModality) {
     const ids = Object.keys(modalities(config)).sort((a, b) => a.localeCompare(b));
     const deadline = AbortSignal.timeout(35_000);
-    const [{ identity, ...cloud }, unavailable] = await Promise.all([
-        checkSparkAPI(config, true),
-        ids.length ? orthancUnavailable(config, deadline) : Promise.resolve(undefined),
+    const cloudCheck = checkSparkAPI(config, true);
+    const orthanc = ids.length ? orthancUnavailable(config, deadline) : Promise.resolve(undefined);
+    const devices = ids.map(name => ({ name, ...notChecked, ping: notChecked }));
+    // Bound simultaneous device probes. Ping still runs when Orthanc cannot perform Echo.
+    let next = 0;
+    const worker = async() => {
+        while (next < ids.length && !deadline.aborted) {
+            const index = next++;
+            Object.assign(devices[index], await checkDevice(config, ids[index], orthanc, ping, deadline));
+        }
+    };
+    const [{ identity, ...cloud }] = await Promise.all([
+        cloudCheck,
+        Promise.all(Array.from({ length: Math.min(ids.length, 8) }, worker)),
     ]);
-    const devices = ids.map(name => ({
-        name,
-        connected: null as boolean | null,
-        detail: 'Not completed before check deadline',
-    }));
-    if (unavailable) {
-        for (const device of devices) device.detail = unavailable;
-    } else {
-        // Bound simultaneous DICOM associations and keep the helper responsive on large sites.
-        let next = 0;
-        const worker = async() => {
-            while (next < ids.length && !deadline.aborted) {
-                const index = next++;
-                Object.assign(devices[index], await echoModality(config, ids[index], deadline));
-            }
-        };
-        await Promise.all(Array.from({ length: Math.min(ids.length, 8) }, worker));
-    }
     const routerName = label(config.ROUTER_NAME) ?? identity?.routerName;
     return {
         checkedAt: new Date().toISOString(),

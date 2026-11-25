@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import cron from 'node-cron';
 import CONSTANT from '../../router-manager/utilities/constant';
-import { checkModality, cloudStatus, connectivityStatus, editModalities, modalitySnapshot, OperatorError, readConfig, verifyModalities } from './local-diagnostics';
+import { checkModality, cloudStatus, connectivityStatus, editModalities, modalityEchoResult, modalitySnapshot, OperatorError, readConfig, verifyModalities } from './local-diagnostics';
 import { daemonPlist, routerService, runServiceCommand, windowsRoot } from './service-actions';
 import { listSupportLogs, sendSupportLogs } from './support-logs';
 
@@ -14,7 +14,7 @@ const serviceHome = mac ? os.homedir() : path.join(windowsRoot, 'System32', 'con
 const config = path.join(serviceHome, '.spark-dicom-router', 'config.json');
 const backup = `${config}.previous`;
 
-const trayActions = ['modalities', 'cloud', 'connectivity', 'echo', 'support-list', 'support-send'] as const;
+const trayActions = ['modalities', 'cloud', 'connectivity', 'echo', 'echo-result', 'support-list', 'support-send'] as const;
 const configOperations = ['current', 'validate', 'install', 'restore', 'finish', 'validate-modalities', 'install-modalities', 'verify-modalities', ...trayActions] as const;
 type ConfigOperation = typeof configOperations[number];
 
@@ -59,12 +59,13 @@ function writeConfig(contents: string): void {
 export async function editConfig(operation: ConfigOperation, selected?: string): Promise<string> {
     if (operation === 'support-list') return JSON.stringify(await listSupportLogs(path.dirname(config)));
     if (operation === 'support-send') return sendSupportLogs(readConfig(fs.readFileSync(config, 'utf8')), path.dirname(config), selected);
-    if (['modalities', 'cloud', 'connectivity', 'echo', 'verify-modalities'].includes(operation)) {
+    if (['modalities', 'cloud', 'connectivity', 'echo', 'echo-result', 'verify-modalities'].includes(operation)) {
         const current = readConfig(fs.readFileSync(config, 'utf8'));
         if (operation === 'modalities') return JSON.stringify(modalitySnapshot(current));
         if (operation === 'cloud') return cloudStatus(current);
         if (operation === 'connectivity') return JSON.stringify(await connectivityStatus(current));
         if (operation === 'verify-modalities') return verifyModalities(current);
+        if (operation === 'echo-result') return JSON.stringify(await modalityEchoResult(current, selected ?? ''));
         return checkModality(current, selected ?? '');
     }
     if (operation === 'current') {

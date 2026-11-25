@@ -5,7 +5,6 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private let status = NSMenuItem(title: "Checking router status…", action: nil, keyEquivalent: "")
     private let start = NSMenuItem(title: "Start Router", action: #selector(startRouter), keyEquivalent: "")
     private let stop = NSMenuItem(title: "Stop Router…", action: #selector(stopRouter), keyEquivalent: "")
-    private let restart = NSMenuItem(title: "Restart Router…", action: #selector(restartRouter), keyEquivalent: "")
     private let replace = NSMenuItem(title: "Replace Configuration…", action: #selector(replaceConfig), keyEquivalent: "")
     private var controlsWindow: NSWindow?
     private let identityLabel = NSTextField(wrappingLabelWithString: "Router · Unavailable\nSite · Unavailable\nOrganization · Unavailable")
@@ -16,6 +15,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private let connectivityScroll = NSScrollView()
     private var lastModalities: [ConnectivitySnapshot.Result] = []
     private var connectivityPending = false
+    private var lastManualRefresh: [String: TimeInterval] = [:]
     private var nextConnectivityCheck = Date.distantPast
     private var controlsButtons: [NSButton] = []
     private var timer: Timer?
@@ -47,12 +47,12 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         menu.autoenablesItems = false
         let controls = NSMenuItem(title: "Open SPARK Router…", action: #selector(showControls), keyEquivalent: "")
         controls.target = self
-        for entry in [status, .separator(), start, stop, restart, replace, controls, .separator(),
-                      NSMenuItem(title: "Quit Tray", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")] {
-            if entry.action == #selector(NSApplication.terminate(_:)) { entry.target = NSApp }
+        let quit = NSMenuItem(title: "Quit Tray…", action: #selector(confirmQuitTray), keyEquivalent: "q")
+        quit.target = self
+        for entry in [status, .separator(), start, stop, replace, controls, .separator(), quit] {
             menu.addItem(entry)
         }
-        for command in [start, stop, restart, replace] {
+        for command in [start, stop, replace] {
             command.target = self
         }
         updateActions()
@@ -78,16 +78,15 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 730, height: 500),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "SPARK Router"
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.backgroundColor = NSColor(srgbRed: 0.098, green: 0.102, blue: 0.212, alpha: 1)
+        RouterTheme.apply(to: window)
         window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
 
         let startButton = NSButton(title: "Start", target: self, action: #selector(startRouter))
         let stopButton = NSButton(title: "Stop…", target: self, action: #selector(stopRouter))
-        let restartButton = NSButton(title: "Restart…", target: self, action: #selector(restartRouter))
         let changeConfig = NSButton(title: "Change Config…", target: self, action: #selector(replaceConfig))
         let manageModalities = NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities))
-        controlsButtons = [startButton, stopButton, restartButton, changeConfig]
+        controlsButtons = [startButton, stopButton, changeConfig]
         updateActions()
         controlsStatus.stringValue = status.title
 
@@ -122,7 +121,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         renderConnectivity(nil)
         let diagnostics = section("Connection Status", contents: [connectivityScroll, connectivityCaption])
 
-        let service = section("Service", contents: [], buttons: [startButton, stopButton, restartButton])
+        let service = section("Service", contents: [], buttons: [startButton, stopButton])
         let config = section("Configuration", contents: [], buttons: [changeConfig, manageModalities])
         let updates = section("Updates", contents: [updateNotice], buttons: [
             NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates))
@@ -172,17 +171,17 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private func section(_ title: String, contents: [NSView], buttons: [NSButton] = []) -> NSStackView {
         let label = NSTextField(labelWithString: title)
         label.font = .systemFont(ofSize: 13, weight: .semibold)
-        label.textColor = NSColor(srgbRed: 0.51, green: 0.85, blue: 0.97, alpha: 1)
+        label.textColor = RouterTheme.accent
         let card = NSStackView(views: [label])
         card.orientation = .vertical
         card.alignment = .leading
         card.spacing = 8
         card.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
         card.wantsLayer = true
-        card.layer?.backgroundColor = NSColor(srgbRed: 0.137, green: 0.153, blue: 0.282, alpha: 1).cgColor
+        card.layer?.backgroundColor = RouterTheme.surface.cgColor
         card.layer?.cornerRadius = 24
         card.layer?.borderWidth = 1
-        card.layer?.borderColor = NSColor(srgbRed: 0.227, green: 0.259, blue: 0.412, alpha: 1).cgColor
+        card.layer?.borderColor = RouterTheme.border.cgColor
         if buttons.count == 1 {
             let centered = NSView()
             let button = buttons[0]
@@ -211,15 +210,17 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     }
 
     private func sendLogs(_ selected: String? = nil) {
-        let confirmation = NSAlert()
+        let confirmation = RouterDialog()
         confirmation.messageText = "Send Router Logs?"
         let files = selected.map { $0.split(separator: ",").joined(separator: "\n") } ?? "The latest router log"
         confirmation.informativeText = "\(files)\n\nThe original files will be emailed to tech_support@innovxcare.ai."
         confirmation.addButton(withTitle: "Cancel")
         confirmation.addButton(withTitle: "Send Logs")
-        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
-        invoke("support-send", argument: selected) { code, output in
-            self.report(code == 0 ? "Log Email Accepted" : "Could Not Send Logs", output)
+        confirmation.presentSpark(attachedTo: controlsWindow) { answer in
+            guard answer == .alertSecondButtonReturn else { return }
+            self.invoke("support-send", argument: selected) { code, output in
+                self.report(code == 0 ? "Log Email Accepted" : "Could Not Send Logs", output)
+            }
         }
     }
 
@@ -239,32 +240,104 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 self.report("No Router Logs", "No local router log files were found.")
                 return
             }
-            let height = Double(logs.count * 28)
+            let picker = LogPicker(logs: logs)
+            picker.show(attachedTo: self.controlsWindow) { selection in
+                if let selection { self.sendLogs(selection.joined(separator: ",")) }
+            }
+        }
+    }
+
+    private final class LogPicker: NSObject, NSWindowDelegate {
+        private let logs: [LogEntry]
+        private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 360),
+                                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        private var choices: [NSButton] = []
+        private let send = NSButton()
+        private var selection: [String]?
+
+        init(logs: [LogEntry]) {
+            self.logs = logs
+            super.init()
+            window.title = "Choose Logs to Send"
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            RouterTheme.apply(to: window)
+            guard let content = window.contentView else { return }
+
+            let logo = NSImageView(frame: NSRect(x: 20, y: 310, width: 36, height: 36))
+            if let url = Bundle.main.url(forResource: "SparkOrange", withExtension: "png") {
+                logo.image = NSImage(contentsOf: url)
+            }
+            let title = NSTextField(labelWithString: "Choose Logs to Send")
+            title.alignment = .center
+            title.font = .systemFont(ofSize: 21, weight: .semibold)
+            title.frame = NSRect(x: 62, y: 315, width: 456, height: 26)
+            let hint = NSTextField(wrappingLabelWithString: "Select up to ten logs to send to tech_support@innovxcare.ai. Dates are shown in UTC.")
+            hint.textColor = RouterTheme.accent
+            hint.frame = NSRect(x: 20, y: 268, width: 540, height: 35)
+
+            let height = CGFloat(logs.count * 28)
             let document = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: height))
-            let choices = logs.enumerated().map { index, log in
-                let checkbox = NSButton(checkboxWithTitle: "\(log.modified.prefix(10))    \(log.filename)", target: nil, action: nil)
-                checkbox.frame = NSRect(x: 4, y: height - Double((index + 1) * 28), width: 510, height: 28)
+            choices = logs.enumerated().map { index, log in
+                let checkbox = NSButton(checkboxWithTitle: "\(log.modified.prefix(10))    \(log.filename)",
+                                        target: self, action: #selector(selectionChanged))
+                checkbox.frame = NSRect(x: 8, y: height - CGFloat((index + 1) * 28), width: 505, height: 28)
+                checkbox.toolTip = log.filename
                 document.addSubview(checkbox)
                 return checkbox
             }
-            let viewport = min(height, 252)
-            let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 520, height: viewport))
+            let scroll = NSScrollView(frame: NSRect(x: 20, y: 60, width: 540, height: 202))
+            RouterTheme.apply(to: scroll)
             scroll.documentView = document
-            scroll.hasVerticalScroller = height > viewport
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: height - viewport))
-            let alert = NSAlert()
-            alert.messageText = "Choose Logs to Send"
-            alert.informativeText = "Select up to ten logs to send to tech_support@innovxcare.ai. Dates are shown in UTC."
-            alert.addButton(withTitle: "Cancel")
-            alert.addButton(withTitle: "Send Selected Logs")
-            alert.accessoryView = scroll
-            guard alert.runModal() == .alertSecondButtonReturn else { return }
-            let selected = zip(logs, choices).filter { $0.1.state == .on }.map { $0.0.filename }
-            guard (1...10).contains(selected.count) else {
-                self.report("Select Router Logs", "Select between one and ten log files.")
-                return
+            scroll.hasVerticalScroller = true
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, height - scroll.contentSize.height)))
+            scroll.reflectScrolledClipView(scroll.contentView)
+
+            let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelSelection))
+            cancel.keyEquivalent = "\u{1b}"
+            cancel.frame = NSRect(x: 20, y: 15, width: 83, height: 28)
+            send.title = "Send Selected Logs"
+            send.target = self
+            send.action = #selector(sendSelection)
+            send.bezelStyle = .rounded
+            send.bezelColor = RouterTheme.accent
+            send.frame = NSRect(x: 390, y: 15, width: 170, height: 28)
+            send.isEnabled = false
+            for view in [logo, title, hint, scroll, cancel, send] { content.addSubview(view) }
+        }
+
+        func show(attachedTo parent: NSWindow?, completion: @escaping ([String]?) -> Void) {
+            if let parent, parent.isVisible {
+                parent.beginSheet(window) { [self] _ in
+                    window.orderOut(nil)
+                    completion(selection)
+                }
+            } else {
+                NSApp.activate(ignoringOtherApps: true)
+                window.center()
+                NSApp.runModal(for: window)
+                window.orderOut(nil)
+                completion(selection)
             }
-            self.sendLogs(selected.joined(separator: ","))
+        }
+
+        @objc private func selectionChanged() {
+            send.isEnabled = (1...10).contains(choices.filter { $0.state == .on }.count)
+        }
+
+        @objc private func sendSelection() {
+            selection = zip(logs, choices).filter { $0.1.state == .on }.map { $0.0.filename }
+            cancelSelection()
+        }
+
+        @objc private func cancelSelection() {
+            if let parent = window.sheetParent { parent.endSheet(window) }
+            else { NSApp.stopModal() }
+        }
+
+        func windowShouldClose(_ sender: NSWindow) -> Bool {
+            cancelSelection()
+            return false
         }
     }
 
@@ -278,11 +351,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let available = servicesInstalled && !busy
         start.isEnabled = available && (!routerRunning || !checkerRunning)
         stop.isEnabled = available && (routerLoaded || checkerLoaded)
-        // Restart and Replace must stay available while the router is down: a bad configuration
-        // is exactly what stops it, and Replace is how an operator recovers.
-        restart.isEnabled = available
+        // Replace stays available while the router is down so an operator can recover a bad config.
         replace.isEnabled = available
-        for (button, menuItem) in zip(controlsButtons, [start, stop, restart, replace]) {
+        for (button, menuItem) in zip(controlsButtons, [start, stop, replace]) {
             button.isEnabled = menuItem.isEnabled
         }
     }
@@ -335,55 +406,86 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func confirmQuitTray() {
+        let alert = RouterDialog()
+        alert.messageText = "Quit SPARK Router tray?"
+        let serviceMessage: String
+        if busy || !servicesInstalled {
+            serviceMessage = "Quitting the tray does not change the router service state."
+        } else if routerRunning {
+            serviceMessage = "The router service will keep running in the background."
+        } else {
+            serviceMessage = "The router service is currently stopped."
+        }
+        alert.informativeText = serviceMessage + " To bring back the tray icon, open SPARK Router from Applications."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Quit Tray").keyEquivalent = ""
+        alert.presentSpark(attachedTo: controlsWindow) { answer in
+            guard answer == .alertSecondButtonReturn else { return }
+            NSApp.terminate(nil)
+        }
+    }
+
     @objc private func startRouter() {
         maintenance("start", file: nil)
     }
 
     @objc private func stopRouter() {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
+        let alert = RouterDialog()
         alert.messageText = "Stop SPARK Router?"
         alert.informativeText = "The router will stay offline until you start it or this computer reboots."
-        alert.alertStyle = .warning
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Stop Router")
-        guard alert.runModal() == .alertSecondButtonReturn else { return }
-        maintenance("stop", file: nil)
-    }
-
-    @objc private func restartRouter() {
-        maintenance("restart", file: nil)
+        alert.presentSpark(attachedTo: controlsWindow) { answer in
+            guard answer == .alertSecondButtonReturn else { return }
+            self.maintenance("stop", file: nil)
+        }
     }
 
     @objc private func replaceConfig() {
-        NSApp.activate(ignoringOtherApps: true)
         let picker = NSOpenPanel()
         picker.message = "Select the SPARK Router configuration file"
         picker.canChooseDirectories = false
-        guard picker.runModal() == .OK, let url = picker.url else { return }
-        maintenance("replace", file: url.path)
+        picker.appearance = NSAppearance(named: .darkAqua)
+        let finished: (NSApplication.ModalResponse) -> Void = { answer in
+            guard answer == .OK, let url = picker.url else { return }
+            self.maintenance("replace", file: url.path)
+        }
+        if let controlsWindow, controlsWindow.isVisible {
+            picker.beginSheetModal(for: controlsWindow, completionHandler: finished)
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            finished(picker.runModal())
+        }
     }
 
     private func report(_ title: String, _ output: String) {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
+        let alert = RouterDialog()
         alert.messageText = title
         alert.informativeText = output
-        alert.runModal()
+        alert.presentSpark(attachedTo: controlsWindow)
     }
 
     @objc private func openModalities() {
         invoke("modalities") { code, output in
-            guard code == 0, let editor = ModalityEditor(snapshot: output, test: { id in
-                self.invoke("echo", argument: id) { code, output in
-                    self.report(code == 0 ? "DICOM Connectivity" : "Connectivity Check Failed", output)
+            guard code == 0, let editor = ModalityEditor(snapshot: output, test: { id, completion in
+                guard !self.busy else { completion(nil, "Router maintenance is already in progress."); return }
+                self.invoke("echo-result", argument: id) { code, output in
+                    let result = code == 0 ? try? JSONDecoder().decode(ModalityEditor.TestResult.self, from: Data(output.utf8)) : nil
+                    completion(result?.connected, result?.detail ?? output)
+                }
+            }, saveAndTest: { payload, target, completion in
+                guard !self.busy else { completion(nil, "Router maintenance is already in progress."); return }
+                self.invoke("save-and-test-modality", argument: payload, target: target) { code, output in
+                    let result = code == 0 ? try? JSONDecoder().decode(ModalityEditor.SaveTestResult.self, from: Data(output.utf8)) : nil
+                    completion(result, result == nil && code == 0 ? "The router did not return the verification result." : output)
                 }
             }) else {
                 self.report("Could Not Open Modalities", output)
                 return
             }
-            if let payload = editor.edit() {
-                self.maintenance("save-modalities", file: payload)
+            editor.edit(attachedTo: self.controlsWindow) { payload in
+                if let payload { self.maintenance("save-modalities", file: payload) }
             }
         }
     }
@@ -393,6 +495,11 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let name: String?
             let connected: Bool?
             let detail: String
+            struct Ping: Decodable {
+                let connected: Bool?
+                let detail: String
+            }
+            var ping: Ping? = nil
         }
         let checkedAt: String
         let cloud: Result
@@ -406,19 +513,39 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let configuredRIS: [String]?
     }
 
-    private func checkConnectivity() {
+    private final class ConnectionRefreshButton: NSButton {
+        var targetName = ""
+    }
+
+    @objc private func refreshConnection(_ button: ConnectionRefreshButton) {
+        checkConnectivity(target: button.targetName)
+    }
+
+    private func checkConnectivity(target: String? = nil) {
         guard !connectivityPending else { return }
+        if let target {
+            let now = ProcessInfo.processInfo.systemUptime
+            lastManualRefresh = lastManualRefresh.filter { now - $0.value < 5 }
+            guard lastManualRefresh[target] == nil else { return }
+            lastManualRefresh[target] = now
+        }
         // Rediscover the ephemeral loopback port after each router restart.
         let marker = URL(fileURLWithPath: "/usr/local/ixc/update-status/connectivity-port.txt")
         guard let value = try? String(contentsOf: marker, encoding: .utf8),
               let port = UInt16(value.trimmingCharacters(in: .whitespacesAndNewlines)), port > 0,
-              let url = URL(string: "http://127.0.0.1:\(port)/connectivity") else {
+              var url = URLComponents(string: "http://127.0.0.1:\(port)/connectivity") else {
             connectivityUnavailable()
             return
         }
+        if let target {
+            url.queryItems = [URLQueryItem(name: "refresh", value: target)]
+            url.percentEncodedQuery = url.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        guard let endpoint = url.url else { return }
+        let label = target.map { $0.isEmpty ? "Cloud (SPARK API)" : $0 }
         connectivityPending = true
-        connectivityCaption.stringValue = "Checking SPARK API and modalities…"
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 42)
+        connectivityCaption.stringValue = label.map { "Checking \($0)…" } ?? "Checking SPARK API and modalities…"
+        var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 42)
         request.setValue("1", forHTTPHeaderField: "X-Spark-Router-UI")
         URLSession.shared.dataTask(with: request) { data, response, _ in
             let snapshot = (response as? HTTPURLResponse)?.statusCode == 200
@@ -426,14 +553,18 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 : nil
             DispatchQueue.main.async {
                 self.connectivityPending = false
-                guard let snapshot = snapshot else { self.connectivityUnavailable(); return }
-                self.nextConnectivityCheck = Date().addingTimeInterval(60)
+                guard let snapshot else {
+                    if let label { self.connectivityCaption.stringValue = "Could not refresh \(label). Try again." }
+                    else { self.connectivityUnavailable() }
+                    return
+                }
+                if target == nil { self.nextConnectivityCheck = Date().addingTimeInterval(60) }
                 let date = ISO8601DateFormatter()
                 date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
                 let time = date.date(from: snapshot.checkedAt).map {
                     DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .medium)
                 } ?? snapshot.checkedAt
-                self.connectivityCaption.stringValue = "Checked \(time) · \(snapshot.modalities.count) configured modalities"
+                self.connectivityCaption.stringValue = label.map { "Refreshed \($0)" } ?? "Checked \(time) · \(snapshot.modalities.count) configured modalities"
                 self.identityLabel.stringValue = [
                     "Router · \(snapshot.identity?.routerName ?? "Unavailable")",
                     "Site · \(snapshot.identity?.siteName ?? "Unavailable")",
@@ -451,6 +582,28 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         nextConnectivityCheck = Date().addingTimeInterval(10)
         connectivityCaption.stringValue = "Connectivity monitor unavailable"
         renderConnectivity(nil)
+    }
+
+    private final class ConnectionHelpButton: NSButton {
+        var helpTitle = ""
+        var helpText = ""
+    }
+
+    @objc private func showConnectionHelp(_ button: ConnectionHelpButton) {
+        report(button.helpTitle, button.helpText)
+    }
+
+    private func connectionHelp(_ check: String, endpoint: String, detail: String, x: CGFloat, y: CGFloat) -> NSButton {
+        let button = ConnectionHelpButton(frame: NSRect(x: x, y: y + 4, width: 24, height: 25))
+        button.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)
+        button.bezelStyle = .texturedRounded
+        button.target = self
+        button.action = #selector(showConnectionHelp(_:))
+        button.helpTitle = "Troubleshoot \(check) · \(endpoint)"
+        button.helpText = RouterTheme.connectionHelp(check, detail: detail)
+        button.toolTip = button.helpTitle
+        button.setAccessibilityLabel(button.helpTitle)
+        return button
     }
 
     private func renderConnectivity(_ snapshot: ConnectivitySnapshot?) {
@@ -473,23 +626,54 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             light.setAccessibilityElement(false)
             light.frame = NSRect(x: 0, y: y + 7, width: 19, height: 20)
             let endpoint = entry.name ?? "Cloud (SPARK API)"
-            let state = entry.connected.map { $0 ? (entry.name == nil ? "Authenticated" : "Connected") : "Connection failed" } ?? "Not checked"
+            let isModality = entry.name != nil && !entry.detail.isEmpty
+            let state = entry.connected.map { $0 ? "Authenticated" : "Connection failed" } ?? "Not checked"
+            let pingState = entry.ping?.connected.map { $0 ? "reply" : "no reply" } ?? "not checked"
+            let echoState = entry.connected.map { $0 ? "reply" : "failed" } ?? "not checked"
             let name = NSTextField(labelWithString: endpoint)
             name.lineBreakMode = .byTruncatingTail
-            name.frame = NSRect(x: 21, y: y + 7, width: width - 200, height: 20)
+            name.frame = NSRect(x: 21, y: y + 7, width: width - 350, height: 20)
             name.toolTip = "\(endpoint) · \(entry.detail)"
             name.setAccessibilityLabel("\(endpoint), \(state). \(entry.detail)")
             let result = NSTextField(labelWithString: state)
             result.alignment = .right
             result.textColor = color
-            result.frame = NSRect(x: width - 165, y: y + 7, width: 165, height: 20)
+            result.frame = NSRect(x: width - 222, y: y + 7, width: 165, height: 20)
             result.toolTip = entry.detail
+            if isModality {
+                let ping = NSTextField(labelWithString: "● Ping: \(pingState)")
+                ping.textColor = entry.ping?.connected.map { $0 ? .systemGreen : .systemRed } ?? .secondaryLabelColor
+                ping.frame = NSRect(x: width - 316, y: y + 7, width: 115, height: 20)
+                ping.toolTip = entry.ping?.detail
+                result.stringValue = "● Verify: \(echoState)"
+                result.frame = NSRect(x: width - 174, y: y + 7, width: 116, height: 20)
+                name.setAccessibilityLabel(endpoint)
+                light.isHidden = true
+                document.addSubview(ping)
+                if entry.ping?.connected != true {
+                    document.addSubview(connectionHelp("Ping", endpoint: endpoint, detail: entry.ping?.detail ?? "",
+                                                        x: width - 200, y: y))
+                }
+            }
             document.addSubview(name)
             if entry.detail.isEmpty {
                 name.setAccessibilityLabel(endpoint)
             } else {
                 document.addSubview(light)
                 document.addSubview(result)
+                if entry.connected != true {
+                    document.addSubview(connectionHelp(isModality ? "Verify" : "Cloud", endpoint: endpoint,
+                                                        detail: entry.detail, x: width - 55, y: y))
+                }
+                let button = ConnectionRefreshButton(frame: NSRect(x: width - 29, y: y + 4, width: 25, height: 25))
+                button.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+                button.bezelStyle = .texturedRounded
+                button.target = self
+                button.action = #selector(refreshConnection(_:))
+                button.targetName = entry.name ?? ""
+                button.toolTip = "Refresh \(endpoint)"
+                button.setAccessibilityLabel("Refresh \(endpoint)")
+                document.addSubview(button)
             }
             if index + 1 < entries.count {
                 let separator = NSBox(frame: NSRect(x: 0, y: y, width: width, height: 1))
@@ -506,17 +690,18 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     @objc private func showUpdates() {
         invoke("check-update") { code, output in
-            let alert = NSAlert()
+            let alert = RouterDialog()
             alert.messageText = "Router Updates"
             alert.informativeText = output
             alert.addButton(withTitle: "Close")
             if code == 0 && output.contains(" is available.") { alert.addButton(withTitle: "Install Update…") }
             alert.addButton(withTitle: "Last Result")
-            let answer = alert.runModal()
-            if code == 0 && output.contains(" is available.") && answer == .alertSecondButtonReturn {
-                self.maintenance("install-update", file: nil)
-            } else if answer != .alertFirstButtonReturn {
-                self.invoke("update-status") { _, output in self.report("Last Update Result", output) }
+            alert.presentSpark(attachedTo: self.controlsWindow) { answer in
+                if code == 0 && output.contains(" is available.") && answer == .alertSecondButtonReturn {
+                    self.maintenance("install-update", file: nil)
+                } else if answer != .alertFirstButtonReturn {
+                    self.invoke("update-status") { _, output in self.report("Last Update Result", output) }
+                }
             }
         }
     }
@@ -528,24 +713,25 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func invoke(_ action: String, argument: String? = nil, completion: @escaping (Int32, String) -> Void) {
+    private func invoke(_ action: String, argument: String? = nil, target: String? = nil, completion: @escaping (Int32, String) -> Void) {
         guard !busy else { return }
         busy = true
         updateActions()
         updateStatus("Router maintenance in progress…")
-        NSApp.activate(ignoringOtherApps: true)
         // Ask for administrator authorization only for maintenance. Pass data as quoted arguments.
         let script = """
         on run argv
             set commandText to "/usr/local/ixc/ixc-router-control " & quoted form of item 1 of argv
-            if (count of argv) is 2 then set commandText to commandText & " " & quoted form of item 2 of argv
+            repeat with i from 2 to count of argv
+                set commandText to commandText & " " & quoted form of item i of argv
+            end repeat
             with timeout of 900 seconds
                 do shell script commandText with administrator privileges
             end timeout
         end run
         """
         DispatchQueue.global().async {
-            let (code, output) = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + (argument.map { [$0] } ?? []))
+            let (code, output) = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + [argument, target].compactMap { $0 })
             DispatchQueue.main.async {
                 self.busy = false
                 self.refresh()

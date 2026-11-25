@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { checkModality, cloudStatus, connectivityStatus, editModalities, modalitySnapshot, readConfig, verifyModalities } from './local-diagnostics';
+import { checkModality, cloudStatus, connectivityStatus, editModalities, modalityEchoResult, modalitySnapshot, readConfig, refreshConnectivity, verifyModalities } from './local-diagnostics';
 import { updateAction } from './router-update';
 
 test('modality changes preserve other config keys and reject stale or invalid input', () => {
@@ -24,11 +24,12 @@ test('modality changes preserve other config keys and reject stale or invalid in
 
 test('modality tests use the saved Orthanc entry and verify the live configuration', async(t) => {
     const config = { ORTHANC_STATUS_URL: 'http://127.0.0.1:8042', DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] } };
+    let echoStatus = 200;
     const mock = t.mock.method(globalThis, 'fetch', async(url: URL, options: RequestInit) => {
         assert.equal(options.redirect, 'error');
         if (url.pathname === '/modalities/Scanner/echo') {
             assert.equal(options.method, 'POST');
-            return new Response(null, { status: 200 });
+            return new Response(null, { status: echoStatus });
         }
         if (url.pathname === '/modalities') {
             assert.equal(url.search, '?expand');
@@ -40,6 +41,8 @@ test('modality tests use the saved Orthanc entry and verify the live configurati
     await assert.rejects(checkModality(config, 'unsaved'), /not in the saved/);
     assert.equal(mock.mock.callCount(), 0);
     assert.match(await checkModality(config, 'Scanner'), /echo succeeded/);
+    echoStatus = 500;
+    assert.deepEqual(await modalityEchoResult(config, 'Scanner'), { connected: false, detail: 'DICOM echo failed (HTTP 500)' });
     assert.equal(await verifyModalities(config), 'ok');
     assert.equal(await verifyModalities({ ...config, DICOM_MODALITIES: {} }), '');
 });
@@ -84,36 +87,48 @@ test('connectivity lists every configured modality with an independent result an
         if (url.pathname === '/system') return new Response(null, { status: orthancUp ? 200 : 503 });
         return new Response(null, { status: url.pathname.endsWith('/Online/echo') ? 200 : 500 });
     });
-    const first = await connectivityStatus(config);
+    const ping = t.mock.fn(async(host: unknown) => ({ connected: host === '192.0.2.6', detail: 'ICMP result' }));
+    const first = await connectivityStatus(config, ping);
     assert.equal(first.cloud.connected, true);
+    assert.deepEqual(first.modalities.map(device => device.ping.connected), [true, false]);
     assert.deepEqual(first.modalities.map(device => [device.name, device.connected]), [['Offline', false], ['Online', true]]);
     assert.deepEqual(first.identity, { routerName: 'Local router', siteName: 'Test site', orgName: 'Test org' });
     assert.deepEqual(first.configuredRIS, ['IT Dose', 'Labmate', 'Radio']);
     assert.equal(request.mock.callCount(), 5);
+    const refreshed = await refreshConnectivity(config, 'Online', first, ping);
+    assert.deepEqual(refreshed?.modalities, first.modalities);
+    assert.deepEqual(ping.mock.calls.map(call => call.arguments[0]), ['192.0.2.6', '192.0.2.5', '192.0.2.5']);
+    assert.deepEqual(request.mock.calls.slice(5).map(call => new URL(String(call.arguments[0])).pathname), ['/system', '/modalities/Online/echo']);
+    assert.equal(await refreshConnectivity(config, 'unknown', first), undefined);
     orthancUp = false;
     authUp = false;
-    const second = await connectivityStatus(config);
+    const second = await connectivityStatus(config, ping);
     assert.equal(second.cloud.connected, false);
     assert.deepEqual(second.modalities.map(device => [device.name, device.connected]), [['Offline', null], ['Online', null]]);
+    assert.deepEqual(second.modalities.map(device => device.ping.connected), [true, false]);
     assert.equal(second.identity.routerName, 'Local router');
     assert.equal(second.identity.siteName, undefined);
-    assert.equal(request.mock.callCount(), 7);
+    assert.equal(request.mock.callCount(), 9);
 });
 
 test('the main-window listener is loopback-only and shares a diagnostic check across requests', async(t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-connectivity-server-'));
     let checks = 0;
+    const pingResult = { connected: true, detail: 'ICMP ping replied' };
     const snapshot = {
         checkedAt: '2026-11-23T11:15:00.000Z',
         cloud: { connected: true, detail: 'authenticated' },
-        modalities: [{ name: 'CT Scanner', connected: false, detail: 'DICOM echo failed' }],
-        identity: { routerName: undefined },
+        modalities: [{ name: 'CT Scanner', connected: false, detail: 'DICOM echo failed', ping: pingResult }],
+        identity: { routerName: 'Test router' },
         configuredRIS: [],
     };
     const server = await startConnectivityServer(dir, async() => {
         checks++;
         return snapshot;
-    });
+    }, async(target, previous) => target === 'CT Scanner' ? {
+        ...previous,
+        modalities: [{ name: target, connected: true, detail: 'DICOM echo succeeded', ping: pingResult }],
+    } : undefined);
     t.after(async() => {
         server.close();
         await fs.rm(dir, { recursive: true, force: true });
@@ -127,6 +142,9 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     assert.equal(checks, 0);
     const results = await Promise.all([fetch(url, options), fetch(url, options)]);
     assert.deepEqual(await Promise.all(results.map(response => response.json())), [snapshot, snapshot]);
+    const refreshed = await fetch(`${url}?refresh=CT%20Scanner`, options);
+    assert.deepEqual((await refreshed.json()).modalities, [{ name: 'CT Scanner', connected: true, detail: 'DICOM echo succeeded', ping: pingResult }]);
+    assert.equal((await fetch(`${url}?refresh=unknown`, options)).status, 404);
     assert.equal(checks, 1);
 });
 

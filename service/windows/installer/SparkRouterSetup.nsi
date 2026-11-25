@@ -11,6 +11,9 @@ SetCompressor /SOLID lzma
 !ifndef APP_VERSION
 !define APP_VERSION "1.0.0"
 !endif
+!ifndef APP_NUMERIC_VERSION
+!define APP_NUMERIC_VERSION "1.0.0.0"
+!endif
 !define BUILD_DIR "..\..\..\build\windows-site"
 ; 32-bit installer: Sysnative is the 64-bit System32 folder, so the LocalSystem service config lands where the 64-bit service reads it.
 !define SERVICE_DIR_CONFIG "$WINDIR\Sysnative\config\systemprofile\.spark-dicom-router"
@@ -24,6 +27,12 @@ OutFile "..\..\..\build\installer\SparkRouterSetup.exe"
 ; The tray launches the maintenance helper with elevation, so install it under Program Files.
 InstallDir "$PROGRAMFILES64\Spark Router"
 ShowInstDetails show
+VIProductVersion "${APP_NUMERIC_VERSION}"
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileVersion" "${APP_NUMERIC_VERSION}"
+VIAddVersionKey "LegalCopyright" "InnovXcare"
+VIAddVersionKey "FileDescription" "SPARK Router installer"
 
 Var ConfigPath
 Var ConfigDialog
@@ -113,7 +122,9 @@ Section "Install"
     File "${BUILD_DIR}\ixc-router-control-win-x64.exe"
     File "..\RouterTray.ps1"
     File "..\..\macos\resources\SparkOrange.png"
+    File "..\..\macos\resources\SparkOrange.ico"
     File "..\RouterManagement.ps1"
+    File "..\RouterTheme.ps1"
     File "..\install-update-task.ps1"
     FileOpen $0 "$INSTDIR\version.txt" w
     FileWrite $0 "${APP_VERSION}"
@@ -155,7 +166,11 @@ Section "Install"
     ${EndIf}
 
     ; A scheduled run exits without installing unless an administrator enabled automatic updates.
+!ifdef WINDOWS_AUTO_UPDATE_SIGNER_SHA256
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -SigningCertificateSha256 "${WINDOWS_AUTO_UPDATE_SIGNER_SHA256}"' $0
+!else
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR"' $0
+!endif
     ${If} $0 != 0
         DetailPrint "The automatic update task could not be registered."
     ${EndIf}

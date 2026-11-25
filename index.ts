@@ -25,7 +25,7 @@ import net from 'net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startConnectivityServer } from './service/control/connectivity-server';
-import { connectivityStatus } from './service/control/local-diagnostics';
+import { connectivityStatus, refreshConnectivity } from './service/control/local-diagnostics';
 import { checkForStartupUpdate } from './service/control/router-update';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
 import { AuthClient, OrthancClient } from './router-manager/api-manager';
@@ -177,7 +177,8 @@ async function bootstrap(): Promise<void> {
     endReport(logFile);
     if (started && process.env.IXC_ROUTER_MANAGED_SERVICE === '1') {
         void checkUpdatesAfterStartup();
-        void startConnectivityServer(path.join(path.dirname(process.execPath), 'update-status'), () => connectivityStatus({ ...ENVIRONMENT }))
+        void startConnectivityServer(path.join(path.dirname(process.execPath), 'update-status'), () => connectivityStatus({ ...ENVIRONMENT }),
+            (target, snapshot) => refreshConnectivity({ ...ENVIRONMENT }, target, snapshot))
             .catch(() => loggerService.warn('The local connectivity status panel is unavailable.'));
     }
 }

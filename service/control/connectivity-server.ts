@@ -2,33 +2,60 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
-import { connectivityStatus } from './local-diagnostics';
+import { connectivityStatus, refreshConnectivity } from './local-diagnostics';
 
 const minInterval = 30_000;
 
 export async function startConnectivityServer(
     directory: string,
     check: () => ReturnType<typeof connectivityStatus>,
+    // eslint-disable-next-line no-unused-vars -- The base rule treats function type parameters as unused values.
+    refresh?: (_target: string, _snapshot: Awaited<ReturnType<typeof connectivityStatus>>) => ReturnType<typeof refreshConnectivity>,
 ) {
     let lastCheck = 0;
     let result: ReturnType<typeof connectivityStatus> | undefined;
+    let refreshing = false;
     const server = createServer(async(request, response) => {
         const address = server.address();
         // This endpoint is local, read-only and isolated from the router's clinical HTTP listeners.
         if (!address || typeof address === 'string' || request.headers.host !== `127.0.0.1:${address.port}` ||
             request.headers.origin || request.headers['x-spark-router-ui'] !== '1' ||
-            request.method !== 'GET' || request.url !== '/connectivity') {
+            request.method !== 'GET' || !request.url) {
             response.writeHead(404).end();
             return;
         }
-        if (!result || Date.now() - lastCheck >= minInterval) {
-            result = Promise.resolve().then(check).finally(() => {
-                lastCheck = Date.now();
-            });
-            // Every request shares this promise until the check completes.
-            lastCheck = Number.POSITIVE_INFINITY;
+        const [pathname, query] = request.url.split('?', 2);
+        const target = new URLSearchParams(query).get('refresh');
+        if (pathname !== '/connectivity' || (query !== undefined && (target === null || !refresh))) {
+            response.writeHead(404).end();
+            return;
         }
         try {
+            if (!refreshing && (!result || (target === null && Date.now() - lastCheck >= minInterval))) {
+                result = Promise.resolve().then(check).finally(() => {
+                    lastCheck = Date.now();
+                });
+                // Regular refreshes share the full check until it completes.
+                lastCheck = Number.POSITIVE_INFINITY;
+            }
+            if (target !== null && refresh) {
+                // Serialize explicit probes so repeated clicks cannot fan out DICOM or cloud requests.
+                if (refreshing || !result || lastCheck === Number.POSITIVE_INFINITY) {
+                    response.writeHead(429).end();
+                    return;
+                }
+                refreshing = true;
+                try {
+                    const updated = await refresh(target, await result);
+                    if (!updated) {
+                        response.writeHead(404).end();
+                        return;
+                    }
+                    result = Promise.resolve(updated);
+                } finally {
+                    refreshing = false;
+                }
+            }
             const data = await result;
             response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
             response.end(JSON.stringify(data));

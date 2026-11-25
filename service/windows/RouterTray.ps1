@@ -2,6 +2,7 @@ param([switch]$AtLogin)
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+. (Join-Path $PSScriptRoot 'RouterTheme.ps1')
 
 $reopen = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, 'Local\InnovXcare.SparkRouterOpen')
 $mutex = New-Object Threading.Mutex($false, 'Local\InnovXcare.SparkRouterTray')
@@ -19,10 +20,9 @@ $status.Enabled = $false
 [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
 $start = $menu.Items.Add('Start Router')
 $stop = $menu.Items.Add('Stop Router...')
-$restart = $menu.Items.Add('Restart Router...')
 $replace = $menu.Items.Add('Replace Configuration...')
 $open = $menu.Items.Add('Open SPARK Router')
-$quit = $menu.Items.Add('Quit Tray')
+$quit = $menu.Items.Add('Quit Tray...')
 $script:window = $null
 $script:windowButtons = @()
 $script:statusLabel = $null
@@ -31,6 +31,8 @@ $versionPath = Join-Path $PSScriptRoot 'version.txt'
 $initialVersion = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
 $script:relaunch = $false
 $script:connectivityClient = $null
+$script:refreshClock = [Diagnostics.Stopwatch]::StartNew()
+$script:lastManualRefresh = [hashtable]::new([StringComparer]::Ordinal)
 $script:nextConnectivityCheck = [DateTime]::MinValue
 $script:lastModalities = @()
 $script:configuredRIS = @()
@@ -42,7 +44,7 @@ function New-WindowCard([string]$Title) {
     $card.Dock = 'Fill'
     $card.Margin = New-Object Windows.Forms.Padding(6)
     $card.Padding = New-Object Windows.Forms.Padding(16, 10, 16, 10)
-    $card.BackColor = [Drawing.ColorTranslator]::FromHtml('#232748')
+    $card.BackColor = $script:RouterTheme.Surface
     [void]$card.RowStyles.Add((New-Object Windows.Forms.RowStyle('Absolute', 26)))
     [void]$card.RowStyles.Add((New-Object Windows.Forms.RowStyle('Percent', 100)))
     [void]$card.RowStyles.Add((New-Object Windows.Forms.RowStyle('AutoSize')))
@@ -70,7 +72,7 @@ function New-WindowCard([string]$Title) {
     $heading.Text = $Title
     $heading.TextAlign = 'MiddleLeft'
     $heading.Dock = 'Fill'
-    $heading.ForeColor = [Drawing.ColorTranslator]::FromHtml('#82D9F8')
+    $heading.ForeColor = $script:RouterTheme.Accent
     $heading.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
     $card.Controls.Add($heading, 0, 0)
     return $card
@@ -100,10 +102,7 @@ function Add-WindowButton($Actions, [string]$Title) {
     $button = New-Object Windows.Forms.Button
     $button.Text = $Title
     $button.Dock = 'Fill'
-    $button.FlatStyle = 'Flat'
-    $button.FlatAppearance.BorderColor = [Drawing.ColorTranslator]::FromHtml('#505B84')
-    $button.BackColor = [Drawing.ColorTranslator]::FromHtml('#303759')
-    $button.ForeColor = [Drawing.Color]::White
+    Set-RouterButtonTheme $button
     $button.Margin = New-Object Windows.Forms.Padding(4, 2, 4, 2)
     $column = if ($Actions.Tag -eq 1) { 1 } else { $Actions.Controls.Count }
     $Actions.Controls.Add($button, $column, 0)
@@ -114,16 +113,15 @@ function Show-Controls {
     if (-not $script:window) {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'SPARK Router'
+        $form.Icon = $tray.Icon
         $form.StartPosition = 'CenterScreen'
         $form.FormBorderStyle = 'FixedSingle'
         $form.MaximizeBox = $false
         $form.ClientSize = New-Object Drawing.Size(748, 520)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
-        $navy = [Drawing.ColorTranslator]::FromHtml('#191A36')
-        $form.BackColor = $navy
-        $form.ForeColor = [Drawing.Color]::White
-        $panel.BackColor = $navy
-        $panel.ForeColor = [Drawing.Color]::White
+        Set-RouterFormTheme $form
+        $panel.BackColor = $form.BackColor
+        $panel.ForeColor = $form.ForeColor
         $panel.AutoScroll = $true
         $panel.Dock = 'Fill'
         $panel.FlowDirection = 'TopDown'
@@ -176,8 +174,8 @@ function Show-Controls {
 
         $service = New-WindowCard 'Service'
         $cards.Controls.Add($service, 0, 0)
-        $serviceActions = Add-WindowActions $service 3
-        foreach ($entry in @(@('Start', $start), @('Stop...', $stop), @('Restart...', $restart))) {
+        $serviceActions = Add-WindowActions $service 2
+        foreach ($entry in @(@('Start', $start), @('Stop...', $stop))) {
             $button = Add-WindowButton $serviceActions $entry[0]
             $button.Tag = $entry[1]
             $button.Add_Click({ param($sender, $eventArgs) $sender.Tag.PerformClick() })
@@ -214,14 +212,29 @@ function Show-Controls {
         $grid.DefaultCellStyle.BackColor = $connections.BackColor
         $grid.DefaultCellStyle.ForeColor = [Drawing.Color]::White
         $grid.DefaultCellStyle.SelectionBackColor = $connections.BackColor
-        foreach ($column in @('Light', 'Endpoint', 'Status')) {
-            [void]$grid.Columns.Add($column, $column)
+        foreach ($column in @('Light', 'Endpoint', 'Ping', 'PingHelp', 'Status', 'StatusHelp', 'Refresh')) {
+            [void]$grid.Columns.Add($column, '')
             $grid.Columns[$column].SortMode = 'NotSortable'
         }
-        $grid.Columns[0].Width = 28
-        $grid.Columns[1].AutoSizeMode = 'Fill'
-        $grid.Columns[2].Width = 145
-        $grid.Columns[2].DefaultCellStyle.Alignment = 'MiddleRight'
+        $grid.Columns['Light'].Width = 28
+        $grid.Columns['Endpoint'].AutoSizeMode = 'Fill'
+        $grid.Columns['Ping'].Width = 115
+        $grid.Columns['PingHelp'].Width = 30
+        $grid.Columns['Status'].Width = 135
+        $grid.Columns['Status'].DefaultCellStyle.Alignment = 'MiddleRight'
+        $grid.Columns['StatusHelp'].Width = 30
+        $grid.Columns['Refresh'].Width = 38
+        $grid.Add_CellContentClick({
+            param($sender, $eventArgs)
+            if ($eventArgs.ColumnIndex -lt 0 -or $eventArgs.RowIndex -lt 0) { return }
+            $cell = $sender.Rows[$eventArgs.RowIndex].Cells[$eventArgs.ColumnIndex]
+            if ($cell -isnot [Windows.Forms.DataGridViewButtonCell]) { return }
+            if ($cell.OwningColumn.Name -eq 'Refresh') {
+                Start-ConnectivityCheck -TargetName ([string]$cell.Tag) -Single
+            } else {
+                Show-ConnectionHelp $cell.Tag
+            }
+        })
         $script:connectivityGrid = $grid
         $connections.Controls.Add($grid, 0, 1)
         Show-ConnectivityRows $null
@@ -238,11 +251,9 @@ function Show-Controls {
         $supportActions = Add-WindowActions $support 2
         $send = Add-WindowButton $supportActions 'Send Latest Log...'
         $send.Add_Click({
-            $answer = [Windows.Forms.MessageBox]::Show(
-                'Email the latest original router log to tech_support@innovxcare.ai?',
-                'Send Router Log?', 'YesNo', 'Question', 'Button2'
-            )
-            if ($answer -eq [Windows.Forms.DialogResult]::Yes) { Invoke-RouterMaintenance 'support-send' '' }
+            if (Show-RouterDialog 'Email the latest original router log to tech_support@innovxcare.ai?' 'Send Router Log?' 'Send Log') {
+                Invoke-RouterMaintenance 'support-send' ''
+            }
         })
         $choose = Add-WindowButton $supportActions 'Choose Logs...'
         $choose.Add_Click({ Open-Management 'support-logs' })
@@ -275,7 +286,7 @@ function Show-ConnectivityRows($Snapshot) {
         $script:lastModalities = @($Snapshot.modalities)
         $rows = @($Snapshot.cloud) + $script:lastModalities
     } else {
-        $rows = @(@{ name = 'Cloud (SPARK API)'; detail = 'Waiting for the router' })
+        $rows = @(@{ name = $null; detail = 'Waiting for the router' })
         $rows += @($script:lastModalities | ForEach-Object { @{ name = $_.name; detail = 'Waiting for the router' } })
     }
     foreach ($entry in $rows) {
@@ -290,10 +301,40 @@ function Show-ConnectivityRows($Snapshot) {
             $color = [Drawing.Color]::LightSalmon
         }
         if ($entry.connected -eq $true -and -not $entry.name) { $state = 'Authenticated' }
-        $index = $grid.Rows.Add([string][char]0x25CF, $name, $state)
+        $dot = [string][char]0x25CF
+        $pingText = ''
+        $pingColor = [Drawing.Color]::LightGray
+        if ($entry.name) {
+            $dot = ''
+            $pingText = "$([char]0x25CF) Ping: not checked"
+            if ($entry.ping.connected -eq $true) {
+                $pingText = "$([char]0x25CF) Ping: reply"
+                $pingColor = [Drawing.Color]::LightGreen
+            } elseif ($entry.ping.connected -eq $false) {
+                $pingText = "$([char]0x25CF) Ping: no reply"
+                $pingColor = [Drawing.Color]::LightSalmon
+            }
+            $echo = if ($entry.connected -eq $true) { 'reply' } elseif ($entry.connected -eq $false) { 'failed' } else { 'not checked' }
+            $state = "$([char]0x25CF) Verify: $echo"
+        }
+        $index = $grid.Rows.Add($dot, $name, $pingText, '', $state)
         $grid.Rows[$index].Cells[0].Style.ForeColor = $color
-        $grid.Rows[$index].Cells[2].Style.ForeColor = $color
+        $grid.Rows[$index].Cells[2].Style.ForeColor = $pingColor
+        $grid.Rows[$index].Cells['Status'].Style.ForeColor = $color
         foreach ($cell in $grid.Rows[$index].Cells) { $cell.ToolTipText = $entry.detail }
+        $grid.Rows[$index].Cells[2].ToolTipText = [string]$entry.ping.detail
+        if ($entry.name -and $entry.ping.connected -ne $true) {
+            $grid.Rows[$index].Cells['PingHelp'] = New-ConnectionHelpCell 'Ping' $name $entry.ping.detail
+        }
+        if ($entry.connected -ne $true) {
+            $check = if ($entry.name) { 'Verify' } else { 'Cloud' }
+            $grid.Rows[$index].Cells['StatusHelp'] = New-ConnectionHelpCell $check $name $entry.detail
+        }
+        $refresh = New-Object Windows.Forms.DataGridViewButtonCell
+        $refresh.Value = [string][char]0x21BB
+        $refresh.Tag = [string]$entry.name
+        $refresh.ToolTipText = "Refresh $name"
+        $grid.Rows[$index].Cells['Refresh'] = $refresh
     }
     if ($script:configuredRIS.Count) {
         [void]$grid.Rows.Add('', ('3P RIS - ' + ($script:configuredRIS -join ', ')), '')
@@ -308,8 +349,16 @@ function Set-ConnectivityUnavailable {
     Show-ConnectivityRows $null
 }
 
-function Start-ConnectivityCheck {
+function Start-ConnectivityCheck([string]$TargetName, [switch]$Single) {
     if ($script:connectivityClient) { return }
+    if ($Single) {
+        $now = $script:refreshClock.Elapsed.TotalSeconds
+        foreach ($key in @($script:lastManualRefresh.Keys)) {
+            if ($now - $script:lastManualRefresh[$key] -ge 5) { $script:lastManualRefresh.Remove($key) }
+        }
+        if ($script:lastManualRefresh.ContainsKey($TargetName)) { return }
+        $script:lastManualRefresh[$TargetName] = $now
+    }
     $marker = Join-Path $PSScriptRoot 'update-status\connectivity-port.txt'
     $port = 0
     try {
@@ -318,13 +367,19 @@ function Start-ConnectivityCheck {
             Set-ConnectivityUnavailable
             return
         }
-        $script:connectivityCaption.Text = 'Checking SPARK API and modalities...'
+        $script:refreshLabel = $null
+        $url = "http://127.0.0.1:${port}/connectivity"
+        if ($Single) {
+            $script:refreshLabel = if ($TargetName) { $TargetName } else { 'Cloud (SPARK API)' }
+            $url += '?refresh=' + [Uri]::EscapeDataString($TargetName)
+        }
+        $script:connectivityCaption.Text = if ($Single) { "Checking $script:refreshLabel..." } else { 'Checking SPARK API and modalities...' }
         $script:connectivityClient = New-Object System.Net.WebClient
         $script:connectivityClient.Proxy = $null
         $script:connectivityClient.Encoding = [Text.Encoding]::UTF8
         $script:connectivityClient.Headers['X-Spark-Router-UI'] = '1'
         # The WinForms timer collects the result so slow checks do not block the window.
-        $script:connectivityTask = $script:connectivityClient.DownloadStringTaskAsync("http://127.0.0.1:${port}/connectivity")
+        $script:connectivityTask = $script:connectivityClient.DownloadStringTaskAsync($url)
         $script:connectivityDeadline = [DateTime]::UtcNow.AddSeconds(42)
     } catch {
         if ($script:connectivityClient) { $script:connectivityClient.Dispose() }
@@ -337,14 +392,19 @@ function Update-Connectivity {
     if ($script:connectivityClient) {
         if (-not $script:connectivityTask.IsCompleted -and [DateTime]::UtcNow -lt $script:connectivityDeadline) { return }
         try {
-            if ($script:connectivityTask.Status -ne 'RanToCompletion') { Set-ConnectivityUnavailable; return }
+            if ($script:connectivityTask.Status -ne 'RanToCompletion') { throw 'Connectivity request failed' }
             $snapshot = ConvertFrom-Json -InputObject $script:connectivityTask.Result -ErrorAction Stop
             Show-ConnectivityRows $snapshot
             $time = [DateTimeOffset]::Parse($snapshot.checkedAt).ToLocalTime().ToString('T')
-            $script:connectivityCaption.Text = "Checked $time | $(@($snapshot.modalities).Count) configured modalities"
-            $script:nextConnectivityCheck = [DateTime]::UtcNow.AddSeconds(60)
+            if ($script:refreshLabel) {
+                $script:connectivityCaption.Text = "Refreshed $script:refreshLabel"
+            } else {
+                $script:connectivityCaption.Text = "Checked $time | $(@($snapshot.modalities).Count) configured modalities"
+                $script:nextConnectivityCheck = [DateTime]::UtcNow.AddSeconds(60)
+            }
         } catch {
-            Set-ConnectivityUnavailable
+            if ($script:refreshLabel) { $script:connectivityCaption.Text = "Could not refresh $script:refreshLabel. Try again." }
+            else { Set-ConnectivityUnavailable }
         } finally {
             $script:connectivityClient.CancelAsync()
             $script:connectivityClient.Dispose()
@@ -387,8 +447,18 @@ function Open-Management([string]$Mode) {
             '-File', ('"' + $file + '"'), '-Mode', $Mode
         ) -ErrorAction Stop
     } catch {
-        [void][Windows.Forms.MessageBox]::Show('Router management requires administrator approval.', 'SPARK Router')
+        [void](Show-RouterDialog 'Router management requires administrator approval.' 'SPARK Router')
     }
+}
+
+function Confirm-QuitTray {
+    $service = Get-Service -Name IXCRouter -ErrorAction SilentlyContinue
+    $message = switch ($service.Status) {
+        'Running' { 'The router service will keep running in the background.' }
+        'Stopped' { 'The router service is currently stopped.' }
+        default { 'Quitting the tray does not change the router service state.' }
+    }
+    return (Show-RouterDialog "$message To bring back the tray icon, open SPARK Router from the Start menu." 'Quit SPARK Router tray?' 'Quit Tray')
 }
 
 function Update-Status {
@@ -401,7 +471,6 @@ function Update-Status {
     $start.Enabled = $ready -and ($routerState -eq 'Stopped' -or $checkerState -eq 'Stopped')
     $stop.Enabled = $ready -and ($routerState -eq 'Running' -or $checkerState -eq 'Running')
     # Stay available while the router is stopped so a bad configuration can be replaced.
-    $restart.Enabled = $ready
     $replace.Enabled = $ready
 }
 
@@ -414,19 +483,22 @@ function Invoke-RouterMaintenance([string]$Action, [string]$ConfigPath) {
     # Encode the script for the elevated PowerShell; quote the file path as a literal.
     $quotedHelper = "'" + $helper.Replace("'", "''") + "'"
     $quotedPath = "'" + $ConfigPath.Replace("'", "''") + "'"
-    if ($Action -notin @('start', 'stop', 'restart', 'replace', 'support-send')) { return }
+    $quotedTheme = "'" + (Join-Path $PSScriptRoot 'RouterTheme.ps1').Replace("'", "''") + "'"
+    if ($Action -notin @('start', 'stop', 'replace', 'support-send')) { return }
     $arguments = if ($Action -eq 'replace') { "replace $quotedPath" } else { $Action }
     $command = @"
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+. $quotedTheme
 `$output = & $quotedHelper $arguments 2>&1
 if (`$LASTEXITCODE -eq 0) {
     if ('$Action' -eq 'support-send') {
-        [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'SPARK Router')
+        [void](Show-RouterDialog (`$output -join [Environment]::NewLine) 'SPARK Router')
     } else {
-        [void][Windows.Forms.MessageBox]::Show('Router maintenance complete.', 'SPARK Router')
+        [void](Show-RouterDialog 'Router maintenance complete.' 'SPARK Router')
     }
 } else {
-    [void][Windows.Forms.MessageBox]::Show((`$output -join [Environment]::NewLine), 'SPARK Router maintenance failed')
+    [void](Show-RouterDialog (`$output -join [Environment]::NewLine) 'SPARK Router maintenance failed')
 }
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
@@ -436,29 +508,20 @@ if (`$LASTEXITCODE -eq 0) {
         ) -ErrorAction Stop
         $start.Enabled = $false
         $stop.Enabled = $false
-        $restart.Enabled = $false
         $replace.Enabled = $false
         $status.Text = 'Router maintenance in progress...'
         Update-Window
     } catch {
-        [void][Windows.Forms.MessageBox]::Show('Router maintenance requires administrator approval.', 'SPARK Router')
+        [void](Show-RouterDialog 'Router maintenance requires administrator approval.' 'SPARK Router')
     }
 }
 
 $start.Add_Click({ Invoke-RouterMaintenance 'start' '' })
 $stop.Add_Click({
-    $answer = [Windows.Forms.MessageBox]::Show(
-        'The router will stay offline until you start it or this computer reboots.',
-        'Stop SPARK Router?',
-        [Windows.Forms.MessageBoxButtons]::YesNo,
-        [Windows.Forms.MessageBoxIcon]::Warning,
-        [Windows.Forms.MessageBoxDefaultButton]::Button2
-    )
-    if ($answer -eq [Windows.Forms.DialogResult]::Yes) {
+    if (Show-RouterDialog 'The router will stay offline until you start it or this computer reboots.' 'Stop SPARK Router?' 'Stop Router') {
         Invoke-RouterMaintenance 'stop' ''
     }
 })
-$restart.Add_Click({ Invoke-RouterMaintenance 'restart' '' })
 $replace.Add_Click({
     $picker = New-Object Windows.Forms.OpenFileDialog
     try {
@@ -472,7 +535,9 @@ $replace.Add_Click({
     }
 })
 $open.Add_Click({ Show-Controls })
-$quit.Add_Click({ [Windows.Forms.Application]::Exit() })
+$quit.Add_Click({
+    if (Confirm-QuitTray) { [Windows.Forms.Application]::Exit() }
+})
 
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 3000
@@ -496,7 +561,9 @@ $timer.Add_Tick({
 
 $tray = New-Object Windows.Forms.NotifyIcon
 $tray.ContextMenuStrip = $menu
-$tray.Icon = [Drawing.SystemIcons]::Application
+$iconPath = Join-Path $PSScriptRoot 'SparkOrange.ico'
+$customIcon = if (Test-Path -LiteralPath $iconPath) { New-Object Drawing.Icon($iconPath) }
+$tray.Icon = if ($customIcon) { $customIcon } else { [Drawing.SystemIcons]::Application }
 $tray.Text = 'SPARK Router'
 $tray.Visible = $true
 Update-Status
@@ -511,6 +578,7 @@ try {
         $script:connectivityClient.Dispose()
     }
     $tray.Dispose()
+    if ($customIcon) { $customIcon.Dispose() }
     $menu.Dispose()
     $mutex.ReleaseMutex()
     $mutex.Dispose()

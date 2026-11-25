@@ -89,9 +89,9 @@ for label in com.ixc.router com.ixc.router.health; do
     launchctl bootstrap system "$PLIST_DIR/$label.plist"
 done
 
-# The updater is inactive unless administrators explicitly enable it in update-policy.json.
+# macOS updates are manual. Remove the scheduled updater left by earlier installers.
 unload_job "system/com.ixc.router.update"
-launchctl bootstrap system "$PLIST_DIR/com.ixc.router.update.plist"
+rm -f "$PLIST_DIR/com.ixc.router.update.plist"
 
 # Only the tray runs in the interactive session. Future logins load it from LaunchAgents.
 if launchctl print "gui/$CONSOLE_UID" >/dev/null 2>&1; then
