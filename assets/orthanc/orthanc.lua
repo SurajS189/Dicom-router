@@ -232,30 +232,6 @@ local function findReferencedSOPInstanceUID(node)
 end
 
 ----------------------------------------------------------------
--- Helpers: SR document title code (0040,A043) and template id (0040,DB00)
--- Orthanc simplified tags render sequences as arrays of tables, so
--- ConceptNameCodeSequence[1].CodeValue is e.g. "125000" (OB-GYN US report).
--- Return "" when absent so the JSON field is always a string.
-----------------------------------------------------------------
-local function getSRTitleCode(itags)
-  local seq = itags and itags.ConceptNameCodeSequence
-  local item = type(seq) == "table" and seq[1] or nil
-  if type(item) == "table" and item.CodeValue then
-    return tostring(item.CodeValue)
-  end
-  return ""
-end
-
-local function getSRTemplateId(itags)
-  local seq = itags and itags.ContentTemplateSequence
-  local item = type(seq) == "table" and seq[1] or nil
-  if type(item) == "table" and item.TemplateIdentifier then
-    return tostring(item.TemplateIdentifier)
-  end
-  return ""
-end
-
-----------------------------------------------------------------
 -- Helper: Extract modality referenced by an SR instance
 ----------------------------------------------------------------
 local function getReferencedModality(srInstanceId)
@@ -422,12 +398,6 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         ascensionNumber = itags.AccessionNumber or "",
         institutionName = itags.InstitutionName or "",
         institutionAddress = "",
-        -- Hints for the backend's normalizeModality (SR -> US / MG / CT ...). An SR's own
-        -- Modality is just "SR", the title code and template say what it is a report of.
-        seriesDescription = itags.SeriesDescription or "",
-        sopClassUids = itags.SOPClassUID or "",
-        srTitleCode = getSRTitleCode(itags),
-        srTemplateId = getSRTemplateId(itags),
       }
     }
 
@@ -470,7 +440,6 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
       studyDate = itags.StudyDate or "",
       studyNumber = itags.StudyID or "",
       studyDescription = itags.StudyDescription or "",
-      seriesDescription = itags.SeriesDescription or "",
       modality = modality,
       anatomy = "",
       referringPhysician = itags.ReferringPhysicianName or "",
@@ -721,7 +690,6 @@ function OnStableSeries(seriesId, tags)
   worklist.studyDate = shared.StudyDate or studyTags.StudyDate or nil
   worklist.studyNumber = shared.StudyID or studyTags.StudyID or ""
   worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
-  worklist.seriesDescription = shared.SeriesDescription or "" -- lets the backend recognise OT dose-report screenshots
   worklist.modality = modality or ""
   worklist.anatomy = "" -- not typically present in tags; leave blank
   worklist.referringPhysician = shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""
