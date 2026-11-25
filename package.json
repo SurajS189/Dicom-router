@@ -1,6 +1,6 @@
 {
   "name": "ixc-router",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "",
   "license": "ISC",
   "author": "",
@@ -23,9 +23,9 @@
     "create:migration": "knex --knexfile ./knex-file.ts migrate:make",
     "migrate": "knex --knexfile ./knex-file.ts migrate:latest",
     "rollback": "knex --knexfile ./knex-file.ts migrate:rollback",
-    "pkg:mac:arm64": "pkg . --targets node24-macos-arm64 --output build/ixc-router-macos-arm64",
-    "pkg:mac:x64": "pkg . --targets node24-macos-x64   --output build/ixc-router-macos-x64",
-    "pkg:win:x64": "npm run copy:sqlite3:win && pkg . --targets node24-win-x64     --output build/ixc-router-win-x64.exe && npm run restore:sqlite3",
+    "pkg:mac:arm64": "node scripts/stage-pkg.mjs macos-arm64 && pkg build/pkg/macos-arm64/dist-bundle/index.js --config build/pkg/macos-arm64/pkg.json --targets node24-macos-arm64 --output build/ixc-router-macos-arm64",
+    "pkg:mac:x64": "node scripts/stage-pkg.mjs macos-x64 && pkg build/pkg/macos-x64/dist-bundle/index.js --config build/pkg/macos-x64/pkg.json --targets node24-macos-x64 --output build/ixc-router-macos-x64",
+    "pkg:win:x64": "node scripts/stage-pkg.mjs win-x64 && npm run copy:sqlite3:win && pkg build/pkg/win-x64/dist-bundle/index.js --config build/pkg/win-x64/pkg.json --targets node24-win-x64 --output build/ixc-router-win-x64.exe && npm run restore:sqlite3",
     "pkg:win": "npm run clean && npm run build && npm run build:bundle && npm run pkg:win:x64",
     "pkg:mac": "npm run clean && npm run build && npm run build:bundle && npm run pkg:mac:arm64 && npm run pkg:mac:x64",
     "pkg:all": "npm run clean && npm run build && npm run build:bundle && npm run pkg:mac:arm64 && npm run pkg:mac:x64 && npm run pkg:win:x64",
@@ -40,7 +40,8 @@
     "pkg:all-with-health-checker": "npm run pkg:all && npm run health-checker:bundle && npm run health-checker:pkg:all && npm run router-control:bundle && npm run router-control:pkg:mac && npm run router-control:pkg:win",
     "router-control:bundle": "tsup service/control/router-control.ts --out-dir build/router-control",
     "router-control:pkg:win": "pkg build/router-control/router-control.js --targets node24-win-x64 --output build/ixc-router-control-win-x64.exe",
-    "router-control:pkg:mac": "pkg build/router-control/router-control.js --targets node24-macos-arm64 --output build/ixc-router-control-macos-arm64"
+    "router-control:pkg:mac": "pkg build/router-control/router-control.js --targets node24-macos-arm64 --output build/ixc-router-control-macos-arm64",
+    "router-control:pkg:mac:x64": "pkg build/router-control/router-control.js --targets node24-macos-x64 --output build/ixc-router-control-macos-x64"
   },
   "engines": {
     "node": ">=24"
