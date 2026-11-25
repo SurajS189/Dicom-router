@@ -32,6 +32,9 @@ export async function updateOrthancJson(srcPath: string, destPath: string): Prom
 
     parsed.LuaScriptsVariables.RouterStableSeriesURL = `http://localhost:${port}${CONSTANT.ORTHANC.STABLE_SERIES_ENDPOINT}`;
     parsed.LuaScriptsVariables.OrthancSeriesExportFolder = ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH;
+    // The Lua script no longer creates folders (no shell), so the router creates the export folder.
+    if (!ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH) throw new Error('Missing ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH');
+    await fs.mkdir(ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH, { recursive: true });
 
     parsed.DicomAet = ENVIRONMENT.DICOM_AETITLE;
     parsed.DicomPort = ENVIRONMENT.DICOM_PORT;

@@ -25,75 +25,24 @@ local function join(...)
   return table.concat(parts, SEP)
 end
  
--- Simple command quoting for cmd/bash
-local function q(s)
-  s = tostring(s or "")
-  if IS_WINDOWS then
-    -- Wrap in double quotes, escape inner double quotes for cmd.exe
-    s = s:gsub('"', '\\"')
-    return '"' .. s .. '"'
-  else
-    -- Prefer single quotes, escape embedded single quotes
-    return "'" .. s:gsub("'", [['"'"']]) .. "'"
-  end
-end
- 
--- PowerShell-safe string literal with double quotes escaped
-local function q_ps(s)
-  s = tostring(s or "")
-  s = s:gsub('"', '\\"')
-  return '"' .. s .. '"'
-end
- 
-local function mkdir_p(path)
-  if IS_WINDOWS then
-    -- Windows mkdir creates intermediate dirs by default
-    return os.execute("mkdir " .. q(path))
-  else
-    return os.execute("mkdir -p " .. q(path))
-  end
-end
- 
-local function remove_tree(path)
-  if IS_WINDOWS then
-    return os.execute("rmdir /S /Q " .. q(path))
-  else
-    return os.execute("rm -rf " .. q(path))
-  end
-end
- 
-local function zip_dir_contents(srcDir, outZip)
-  if IS_WINDOWS then
-    -- tar.exe with -a (creates .zip)
-    local tarCmd = 'tar -a -c -f ' .. q(outZip) .. ' -C ' .. q(srcDir) .. ' .'
-    return os.execute(tarCmd)
-  else
-    -- Standard zip on Linux
-    local zipCmd = 'cd ' .. q(srcDir) ..
-                   ' && zip -r -q -D -X ' .. q(outZip) .. ' .'
-    return os.execute(zipCmd)
-  end
+-- No shell: this script never runs a command. Zips come from Orthanc's own archive API.
+-- DICOM UIDs are digits and dots, max 64 chars. Anything else never reaches a path.
+local function isValidUid(uid)
+  return type(uid) == "string" and #uid > 0 and #uid <= 64 and uid:match("^[0-9%.]+$") ~= nil
 end
 
-local function zip_single_file(baseDir, filename, outZip)
-  if IS_WINDOWS then
-    -- tar.exe needs to run from the base directory
-    local cmd = 'tar -a -c -f '
-      .. q(outZip)
-      .. ' -C '
-      .. q(baseDir)
-      .. ' '
-      .. q(filename)
-    return os.execute(cmd)
-  else
-    local cmd = 'cd '
-      .. q(baseDir)
-      .. ' && zip -q -D -X '
-      .. q(outZip)
-      .. ' '
-      .. q(filename)
-    return os.execute(cmd)
-  end
+local function writeFile(path, bytes)
+  local fh = assert(io.open(path, "wb"))
+  fh:write(bytes)
+  fh:close()
+end
+
+-- Zip the given Orthanc instance IDs. Returns true on success.
+local function createArchive(instanceIds, outZip)
+  local bytes = RestApiPost('/tools/create-archive', DumpJson({ Resources = instanceIds }, true))
+  if bytes == nil or #bytes == 0 then return false end
+  writeFile(outZip, bytes)
+  return true
 end
 -- ===== end OS utilities =====
 
@@ -102,9 +51,7 @@ local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
 local exportFolder = luaConfig["OrthancSeriesExportFolder"]
 local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
 
-if exportFolder ~= nil then
-  mkdir_p(exportFolder)
-else
+if exportFolder == nil then
   error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
 end
 
@@ -327,32 +274,21 @@ local function getReferencedModality(srInstanceId)
   return ""
 end
 
--- Create a quick ZIP containing a single DICOM instance (SR case)
+-- Create a ZIP containing a single DICOM instance (SR case), flat in the export folder
 local function CreateSingleSRZip(instanceId, exportFolder, timestamp)
   local tags = ParseJson(RestApiGet('/instances/' .. instanceId .. '/tags?simplify'))
-  local sop = tags.SOPInstanceUID or instanceId
-  local seriesUID = tags.SeriesInstanceUID or "UNKNOWN_SERIES"
-  local studyUID = tags.StudyInstanceUID or "UNKNOWN_STUDY"
+  local seriesUID = tags.SeriesInstanceUID or ""
+  local studyUID = tags.StudyInstanceUID or ""
+  local sopUID = tags.SOPInstanceUID or ""
 
-  local seriesFolder = join(exportFolder, seriesUID)
-  mkdir_p(seriesFolder)
+  if not isValidUid(seriesUID) or not isValidUid(studyUID) or not isValidUid(sopUID) then
+    print("[SR] Rejected instance " .. tostring(instanceId) .. ": invalid UID")
+    return nil
+  end
 
-  -- prefix SR_ to the exported file name
-  local filename = "SR_" .. sop .. ".dcm"
-  local dcmPath = join(seriesFolder, filename)
-
-  local dcmBytes = RestApiGet('/instances/' .. instanceId .. '/file')
-
-  local fh = assert(io.open(dcmPath, "wb"))
-  fh:write(dcmBytes)
-  fh:close()
-
-  local zipPath = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
-
-  local ok = zip_single_file(seriesFolder, filename, zipPath)
-  
-  if not ok then
-    print("[ZIP] ERROR: Failed to zip file: " .. filename)
+  local zipPath = join(exportFolder, seriesUID .. "_" .. timestamp .. ".zip")
+  if not createArchive({ instanceId }, zipPath) then
+    print("[ZIP] ERROR: Failed to archive SR instance " .. tostring(instanceId))
     return nil
   end
 
@@ -379,7 +315,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
 
     if not zipPath then return end
 
-    local seriesFolder = join(exportFolder, seriesUID)
+    local seriesFolder = exportFolder
 
     print("SR Export ZIP created: " .. tostring(zipPath))
 
@@ -493,113 +429,42 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
 end
 
 ----------------------------------------------------------------
--- Create a single ZIP that contains DICOM (.dcm) for all series,
--- and PNGs ONLY if the series modality is Ultrasound (US).
--- Flat archive: no subfolders inside the ZIP.
-----------------------------------------------------------------
-local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
-  local function toInstanceId(item)
-    if type(item) == "string" then
-      return item
-    elseif type(item) == "table" then
-      return item.ID or item.Id or item.id or item["ID"] or item["Id"] or item["id"]
-    end
+-- Zip every non-SR instance of the series (SR is exported separately). Ultrasound PNGs were
+-- dropped: the recipient does not need them (confirmed by Suraj).
+local function CreateSeriesZip(seriesId, exportFolder, seriesUID, timestamp, isUltrasound)
+  local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify'))
+  if type(instances) ~= "table" or #instances == 0 then
+    print("[ZIP] No instances found for series " .. tostring(seriesId))
     return nil
   end
 
-  -- Workspace where we place raw DICOMs and (optionally) PNGs before zipping
-  local work = join(seriesFolder, "flat_" .. timestamp)
-  mkdir_p(work)
-
-  -- List all instances in the series
-  local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify'))
-  if type(instances) ~= "table" or #instances == 0 then
-    print("[FLAT-ZIP] No instances found (or unexpected response) for series " .. tostring(seriesId))
-    return nil, 0, 0
-  end
-
-  local totalPngs, totalDcMs = 0, 0
-  local priority = 0
-
+  local ids = {}
   for _, item in ipairs(instances) do
-    local iid = toInstanceId(item)
-    if not iid then
-      print("[FLAT-ZIP] WARN: Could not resolve instance ID from element: " .. DumpJson(item, true))
-    else
-      -- Read tags to get SOPInstanceUID and number of frames
+    local iid = (type(item) == "string") and item
+                or (type(item) == "table" and (item.ID or item.Id or item.id))
+    if iid then
       local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
-      local sop   = itags.SOPInstanceUID or iid
-      local nframes = tonumber(itags.NumberOfFrames or "1") or 1
-
-      local instanceIsSR = isStructuredReport(itags)
-      if instanceIsSR then
-        print("[FLAT-ZIP] Skipping SR instance (exported separately)")
+      if isStructuredReport(itags) then
+        print("[ZIP] Skipping SR instance (exported separately)")
       else
-        -- 1) Always write the original DICOM
-        local dcmBytes = RestApiGet('/instances/' .. iid .. '/file')
-        do
-          local out = join(work, sop .. ".dcm")
-          local fh = assert(io.open(out, "wb"))
-          fh:write(dcmBytes)
-          fh:close()
-          totalDcMs = totalDcMs + 1
-        end
-
-        -- 2) PNGs only for Ultrasound (US)
-        if isUltrasound and (not instanceIsSR) then
-          priority = 1
-          if nframes > 1 then
-            for f = 0, nframes - 1 do
-              local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
-              if png ~= nil then
-                local out = join(work, string.format("%s_frame%04d.png", sop, f))
-                local fh = assert(io.open(out, "wb"))
-                fh:write(png)
-                fh:close()
-                totalPngs = totalPngs + 1
-              end
-            end
-          else
-            local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
-            if png ~= nil then
-              local out = join(work, sop .. ".png")
-              local fh = assert(io.open(out, "wb"))
-              fh:write(png)
-              fh:close()
-              totalPngs = totalPngs + 1
-            end
-          end
-        end
+        ids[#ids + 1] = iid
       end
     end
   end
 
-  if totalDcMs == 0 then
-    print("[FLAT-ZIP] No DICOMs exported for series " .. tostring(seriesId))
-  end
-  if not isUltrasound then
-    print("[FLAT-ZIP] Skipped PNG rendering (Modality is not US).")
-  elseif totalPngs == 0 then
-    print("[FLAT-ZIP] No PNGs rendered (US modality but zero frames/images?).")
+  if #ids == 0 then
+    print("[ZIP] No DICOMs to export for series " .. tostring(seriesId))
+    return nil
   end
 
-  -- Final ZIP path (flat)
-  local flatZip = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
-
-  -- Zip the *contents* of the workspace so entries are top-level
-  local zOk = zip_dir_contents(work, flatZip)
-  if not zOk then
-    print("[FLAT-ZIP] ERROR: Failed to create ZIP at " .. flatZip)
-    remove_tree(work) -- still try to clean
-    return nil, totalDcMs, totalPngs
+  local zipPath = join(exportFolder, seriesUID .. "_" .. timestamp .. ".zip")
+  if not createArchive(ids, zipPath) then
+    print("[ZIP] ERROR: Failed to create ZIP at " .. zipPath)
+    return nil
   end
 
-  -- Clean up workspace
-  remove_tree(work)
-
-  print(("Created FLAT ZIP with %d DICOM(s) and %d PNG(s): %s")
-        :format(totalDcMs, totalPngs, flatZip))
-  return flatZip, totalDcMs, totalPngs, priority
+  print(("Created ZIP with %d DICOM(s): %s"):format(#ids, zipPath))
+  return zipPath, #ids, 0, isUltrasound and 1 or 0
 end
 
 
@@ -610,6 +475,11 @@ function OnStableSeries(seriesId, tags)
   local accession = shared.AccessionNumber or ""
   local studyUID  = shared.StudyInstanceUID or ""
   local seriesUID = shared.SeriesInstanceUID or ""
+
+  if not isValidUid(seriesUID) then
+    print("OnStableSeries: rejected invalid SeriesInstanceUID for series " .. tostring(seriesId))
+    return
+  end
 
   -- Determine if this series is Ultrasound
   -- Prefer Series-level Modality; fall back to per-instance check if missing.
@@ -655,13 +525,11 @@ function OnStableSeries(seriesId, tags)
         :format(seriesUID, accession, studyUID, tostring(modality), tostring(isUltrasound)))
 
   local timestamp = GetTimestamp()
-  local seriesFolder = join(exportFolder, seriesUID)
-  mkdir_p(seriesFolder)
+  local seriesFolder = exportFolder
 
-  -- Make one flat ZIP containing DICOMs always, PNGs only for US
-  -- priority: 2 = SR, 1 = US with PNGs, 0 = others
+  -- One ZIP of the series DICOMs; priority 1 for US, 0 otherwise
   local flatZipPath, dcmCount, pngCount, priority =
-    CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
+    CreateSeriesZip(seriesId, exportFolder, seriesUID, timestamp, isUltrasound)
 
   if flatZipPath == nil then
     print("No files were archived for series: " .. tostring(seriesId))
