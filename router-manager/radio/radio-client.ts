@@ -110,7 +110,7 @@ export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> 
         ptd.Pt_Sex          AS Sex,
         ptd.Pt_Age          AS Age,
         ptd.TelNo           AS Mobile,
-        ptd.email           AS Email,
+        reg.email           AS Email,            -- email lives on Pt_Reg (not tblPt_Details) in the live DB
         ptd.Accu            AS CompanyName,      -- partial / verify
 
         -- referring doctor: ONE per visit (de-duplicated)
@@ -123,13 +123,13 @@ export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> 
         pndt.USGFindings    AS HistoryText,
         pndt.RxGiven        AS PrescriptionText,
         pndt.PNDTNo         AS PNDTNo,
-        pndt.PNDTYNo        AS PNDTYNo,
+        NULL                AS PNDTYNo,          -- not in live DB (only PNDTNo); ponytail: add when schema has it
 
         -- patient master via Pt_Link -> Pt_Reg: NULL if Pt_Reg is empty
         reg.UId             AS PatientUId,
-        reg.DOB             AS DOB,
+        NULL                AS DOB,              -- not in live DB (only Age); ponytail: add when schema has it
         reg.Address         AS PatientAddress,
-        reg.Aadhar          AS Aadhaar
+        NULL                AS Aadhaar           -- not in live DB; ponytail: add when schema has it
     FROM dbo.tblPt_Details ptd
     LEFT JOIN dbo.tblPt_Invest pti ON pti.Pt_RegNo = ptd.Pt_RegNo
     LEFT JOIN dbo.Dept        d    ON d.Dept_No    = pti.Type_of_Invest
@@ -142,12 +142,12 @@ export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> 
         ORDER BY rd.Category                 -- primary referrer first
     ) ref
     OUTER APPLY (
-        SELECT TOP 1 p.Fa_Hus_Name, p.USGFindings, p.RxGiven, p.PNDTNo, p.PNDTYNo
+        SELECT TOP 1 p.Fa_Hus_Name, p.USGFindings, p.RxGiven, p.PNDTNo
         FROM dbo.PNDT_F p
         WHERE p.Pt_RegNo = ptd.Pt_RegNo
     ) pndt
     OUTER APPLY (
-        SELECT TOP 1 pr.UId, pr.DOB, pr.Address, pr.Aadhar
+        SELECT TOP 1 pr.UId, pr.Address, pr.email
         FROM dbo.Pt_Link pl
         JOIN dbo.Pt_Reg pr ON pr.PId = pl.PId
         WHERE pl.Pt_RegNo = ptd.Pt_RegNo
