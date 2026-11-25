@@ -340,8 +340,12 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
   local iid = tostring(instanceId or "<nil>")
   print("OnStoredInstance triggered for InstanceID: " .. iid)
 
-  -- Load full tags to detect SR
-  local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
+  -- Orthanc already passes the simplified tags: avoid an extra REST round-trip
+  -- (this callback blocks the C-STORE response). Fall back to REST if absent.
+  local itags = tags
+  if type(itags) ~= "table" or itags.SeriesInstanceUID == nil then
+    itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
+  end
   if not itags then return end
 
   if isStructuredReport(itags) then
@@ -463,7 +467,7 @@ end
 
 ----------------------------------------------------------------
 -- Create a single ZIP that contains DICOM (.dcm) for all series,
--- and PNGs ONLY if the series modality is Ultrasound (US).
+-- (PNG export removed).
 -- Flat archive: no subfolders inside the ZIP.
 ----------------------------------------------------------------
 local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
@@ -476,7 +480,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
     return nil
   end
 
-  -- Workspace where we place raw DICOMs and (optionally) PNGs before zipping
+  -- Workspace where we place raw DICOMs and before zipping
   local work = join(seriesFolder, "flat_" .. timestamp)
   mkdir_p(work)
 
@@ -487,7 +491,7 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
     return nil, 0, 0
   end
 
-  local totalPngs, totalDcMs = 0, 0
+  local totalPngs, totalDcMs = 0, 0  -- totalPngs is always 0 now (kept for return signature)
   local priority = 0
 
   for _, item in ipairs(instances) do
@@ -495,10 +499,9 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
     if not iid then
       print("[FLAT-ZIP] WARN: Could not resolve instance ID from element: " .. DumpJson(item, true))
     else
-      -- Read tags to get SOPInstanceUID and number of frames
+      -- Read tags to get SOPInstanceUID
       local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
       local sop   = itags.SOPInstanceUID or iid
-      local nframes = tonumber(itags.NumberOfFrames or "1") or 1
 
       local instanceIsSR = isStructuredReport(itags)
       if instanceIsSR then
@@ -514,31 +517,9 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
           totalDcMs = totalDcMs + 1
         end
 
-        -- 2) PNGs only for Ultrasound (US)
-        if isUltrasound and (not instanceIsSR) then
-          priority = 1
-          if nframes > 1 then
-            for f = 0, nframes - 1 do
-              local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
-              if png ~= nil then
-                local out = join(work, string.format("%s_frame%04d.png", sop, f))
-                local fh = assert(io.open(out, "wb"))
-                fh:write(png)
-                fh:close()
-                totalPngs = totalPngs + 1
-              end
-            end
-          else
-            local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
-            if png ~= nil then
-              local out = join(work, sop .. ".png")
-              local fh = assert(io.open(out, "wb"))
-              fh:write(png)
-              fh:close()
-              totalPngs = totalPngs + 1
-            end
-          end
-        end
+        -- PNG rendering intentionally removed (not needed; very slow for cine loops).
+        -- Keep the US priority that used to be set by the PNG branch.
+        if isUltrasound then priority = 1 end
       end
     end
   end
@@ -546,12 +527,6 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
   if totalDcMs == 0 then
     print("[FLAT-ZIP] No DICOMs exported for series " .. tostring(seriesId))
   end
-  if not isUltrasound then
-    print("[FLAT-ZIP] Skipped PNG rendering (Modality is not US).")
-  elseif totalPngs == 0 then
-    print("[FLAT-ZIP] No PNGs rendered (US modality but zero frames/images?).")
-  end
-
   -- Final ZIP path (flat)
   local flatZip = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
 
@@ -627,8 +602,8 @@ function OnStableSeries(seriesId, tags)
   local seriesFolder = join(exportFolder, seriesUID)
   mkdir_p(seriesFolder)
 
-  -- Make one flat ZIP containing DICOMs always, PNGs only for US
-  -- priority: 2 = SR, 1 = US with PNGs, 0 = others
+  -- Make one flat ZIP containing DICOMs
+  -- priority: 2 = SR, 1 = US, 0 = others
   local flatZipPath, dcmCount, pngCount, priority =
     CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
 
