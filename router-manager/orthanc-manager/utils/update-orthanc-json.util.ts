@@ -81,6 +81,10 @@ export async function updateOrthancJson(srcPath: string, destPath: string): Prom
         }
     }
 
+    if (Object.keys(parsed.DicomModalities).length === 0) {
+        loggerService.warn('No DICOM modalities configured: every C-STORE, C-ECHO and C-FIND from a modality will be refused until DICOM_MODALITIES is set.');
+    }
+
     applyOrthancSecuritySettings(parsed);
 
     await fs.writeFile(destPath, stringify(parsed, null, 2), 'utf8');
