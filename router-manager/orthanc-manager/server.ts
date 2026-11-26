@@ -20,6 +20,9 @@ const requireManagerApiKey = apiKeyAuth(() => ENVIRONMENT.MANAGER_API_KEY_HASH);
 const PORT = ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
 
 export async function startOrthancServer(): Promise<void> {
+    if (!ENVIRONMENT.MANAGER_API_KEY_HASH) {
+        loggerService.warn('MANAGER_API_KEY_HASH is not set: manager MWL requests (/orthanc-mwl) will be refused with 401 until it is configured.');
+    }
     //middleware setup
     app.use(express.json());
     app.use(express.urlencoded({ extended: true }));
