@@ -118,6 +118,16 @@ Before you begin, ensure you have met the following requirements:
 
 ## Configuration (.env)
 
+**Secrets (R-09).** Credentials are kept out of `config.json` in plain text: `SERVER_API_USERNAME`, `SERVER_API_PASSWORD`,
+`LABMAT_API_KEY`, `RADIO_DB_PASSWORD`, and the `PASSWORD` / `PASSPHRASE` / `TOKEN` / `STATIC_TOKEN` fields inside
+`CONFIGURATION_SERVICE` sources and destinations. Type the plain value in `config.json` as before; on the next start the
+router protects it and replaces the value in the file:
+- **Windows:** `dpapi:<hex>`, protected with DPAPI for the current Windows account. Works only for that account on that machine.
+- **macOS:** `keychain:<name>`, with the value stored in the login Keychain under service `spark-router`.
+
+The router keeps the plain value only in memory. To change a secret, replace the marker with the new plain value. If
+protection is not available, the value stays plain and a warning is logged, so restrict who can read the file.
+
 Update below values in ~/.spark-dicom-router/config.json for local development, sample CONFIGURATION_SERVICE is also added here
 
 ```
