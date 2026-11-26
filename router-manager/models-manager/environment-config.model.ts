@@ -14,6 +14,8 @@ export type EnvironmentConfig = {
   /** Plain shared key Labmat sends in X-API-Key; hashed into LABMAT_API_KEY_HASH at load. */
   LABMAT_API_KEY?: string;
   LABMAT_API_KEY_HASH?: string;
+  /** SHA-256 hex of the key that callers of the manager API (3500) and FHIR Patient (3000) send in X-API-Key. */
+  MANAGER_API_KEY_HASH?: string;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;
