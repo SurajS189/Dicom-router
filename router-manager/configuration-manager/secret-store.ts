@@ -84,7 +84,10 @@ export function protectionBackend(platform: string = process.platform): 'dpapi' 
 function dpapiProtect(plain: string, run: CommandRunner): string {
     const blob = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', DPAPI_PROTECT_SCRIPT], `${plain}\n`).trim();
     if (!HEX_BLOB.test(blob)) throw new Error('DPAPI returned an unexpected value');
-    return `${DPAPI_PREFIX}${blob}`;
+    const marker = `${DPAPI_PREFIX}${blob}`;
+    // Read it back before reporting success, as the Keychain path does: a mangled value must not replace the plain secret.
+    if (dpapiUnprotect(marker, run) !== plain) throw new Error('DPAPI round-trip mismatch');
+    return marker;
 }
 
 function dpapiUnprotect(stored: string, run: CommandRunner): string {
@@ -135,6 +138,10 @@ export function resolveConfigSecrets<T extends ConfigRecord>(configFile: string,
     const diskSlots = slotsOf(onDisk);
     let needsRewrite = false;
 
+    // Two entries with the same id would share one Keychain account and overwrite each other.
+    const idCount = new Map<string, number>();
+    for (const slot of resolvedSlots) idCount.set(slot.id, (idCount.get(slot.id) ?? 0) + 1);
+
     resolvedSlots.forEach((slot, i) => {
         const value = slot.holder[slot.key];
         if (typeof value !== 'string' || value === '') return;
@@ -151,6 +158,11 @@ export function resolveConfigSecrets<T extends ConfigRecord>(configFile: string,
         }
 
         if (!backend) return;
+
+        if (backend === 'keychain' && (idCount.get(slot.id) ?? 0) > 1) {
+            console.warn(`[secret-store] ${slot.id} is shared by several entries; give each a unique UNIQUE_SOURCE_ID. Left unchanged.`);
+            return;
+        }
 
         try {
             const marker = backend === 'dpapi' ? dpapiProtect(value, run) : keychainProtect(slot.id, value, run);

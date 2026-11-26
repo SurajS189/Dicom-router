@@ -81,6 +81,16 @@ function main(): void {
         assert.strictEqual(win.CONFIGURATION_SERVICE.DESTINATIONS[0].PASSWORD, 'sftp-pw');
         assert.match(JSON.parse(fs.readFileSync(file3, 'utf8')).CONFIGURATION_SERVICE.DESTINATIONS[0].PASSWORD, /^dpapi:[0-9a-f]+$/);
 
+        // 5. Two entries with the same id (no UNIQUE_SOURCE_ID) must not share one Keychain account: both stay plain.
+        const file4 = path.join(dir, 'config4.json');
+        const dup = { CONFIGURATION_SERVICE: { SOURCES: [{ TYPE: 'VENDOR_API', PASSWORD: 'a-pw' }, { TYPE: 'VENDOR_API', PASSWORD: 'b-pw' }] } };
+        fs.writeFileSync(file4, JSON.stringify(dup, null, 2));
+        const kc4 = new Map<string, string>();
+        const dupResolved = resolveConfigSecrets(file4, JSON.parse(fs.readFileSync(file4, 'utf8')), fakeRunner(kc4), 'darwin');
+        assert.strictEqual(dupResolved.CONFIGURATION_SERVICE.SOURCES[0].PASSWORD, 'a-pw');
+        assert.strictEqual(dupResolved.CONFIGURATION_SERVICE.SOURCES[1].PASSWORD, 'b-pw');
+        assert.strictEqual(kc4.size, 0, 'duplicate ids are not written to the Keychain');
+
         console.log('secret-store checks passed');
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
