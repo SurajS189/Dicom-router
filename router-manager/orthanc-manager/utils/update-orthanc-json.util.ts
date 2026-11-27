@@ -32,6 +32,8 @@ export async function updateOrthancJson(srcPath: string, destPath: string): Prom
 
     parsed.LuaScriptsVariables.RouterStableSeriesURL = `http://localhost:${port}${CONSTANT.ORTHANC.STABLE_SERIES_ENDPOINT}`;
     parsed.LuaScriptsVariables.OrthancSeriesExportFolder = ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH;
+    // Off by default: PNG rendering of ultrasound frames delays the C-STORE acknowledgement.
+    parsed.LuaScriptsVariables.EnablePngConversion = ENVIRONMENT.ENABLE_PNG_CONVERSION === true;
 
     parsed.DicomAet = ENVIRONMENT.DICOM_AETITLE;
     parsed.DicomPort = ENVIRONMENT.DICOM_PORT;

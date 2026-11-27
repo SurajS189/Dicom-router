@@ -68,6 +68,7 @@ export type EnvironmentConfig = {
   REPLACE_ORTHANC_BINARY_AND_PLUGIN?: boolean;
   REPLACE_ORTHANC_LUA_SCRIPT?: boolean;
   REPLACE_ORTHANC_RUN_SCRIPT?: boolean;
+  ENABLE_PNG_CONVERSION?: boolean;
   TRASHER_CRON_SCHEDULE: string;
   MAX_LOG_FILE_SIZE_MB: number;
   DICOM_MODALITIES?: Record<string, [string, string, number]>;
