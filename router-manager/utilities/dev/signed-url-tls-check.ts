@@ -1,9 +1,10 @@
 /**
  * @file signed-url-tls-check.ts
- * @description Self-check for certificate validation on signed-URL uploads (R-07, R1-5814).
- *              1. Upload to an HTTPS server with a self-signed certificate must FAIL (not trusted).
- *              2. A child process with NODE_EXTRA_CA_CERTS set to that certificate must SUCCEED,
- *                 proving the default trust store is used.
+ * @description Self-check for signed-URL uploads and UPLOAD_CA_FILE (R-07, R1-5814).
+ *              1. No UPLOAD_CA_FILE: upload to a self-signed HTTPS server is refused.
+ *              2. UPLOAD_CA_FILE = that server's CA: upload succeeds.
+ *              3. UPLOAD_CA_FILE = a missing path: upload throws (no silent fallback).
+ *              4. UPLOAD_CA_FILE = an unrelated CA: upload is still refused (no trust-all).
  *              Run: npx tsx router-manager/utilities/dev/signed-url-tls-check.ts
  */
 import assert from 'assert';
@@ -11,60 +12,54 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import https from 'https';
-import { execFileSync, spawn } from 'child_process';
+import { execFileSync } from 'child_process';
 import { S3Client } from '../../api-manager';
 
-const CHILD_FLAG = 'SIGNED_URL_CHECK_CHILD_URL';
+function makeCert(dir: string, name: string): { cert: string; key: string } {
+    const cert = path.join(dir, `${name}-cert.pem`);
+    const key = path.join(dir, `${name}-key.pem`);
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '1',
+        '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { stdio: 'ignore' });
+    return { cert, key };
+}
 
-async function childTrustedUpload(url: string): Promise<void> {
-    const ok = await S3Client.uploadToSignedUrl(url, Buffer.from('zip-bytes'));
-    assert.strictEqual(ok, true, 'upload succeeds when the server certificate is trusted');
+async function uploadOutcome(url: string, caFile: string): Promise<'ok' | 'refused' | 'threw'> {
+    try {
+        return (await S3Client.uploadToSignedUrl(url, Buffer.from('zip-bytes'), caFile)) ? 'ok' : 'refused';
+    } catch {
+        return 'refused';
+    }
 }
 
 async function main(): Promise<void> {
-    if (process.env[CHILD_FLAG]) {
-        await childTrustedUpload(process.env[CHILD_FLAG] as string);
-        console.log('signed-url TLS check (trusted) passed');
-        return;
-    }
-
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'signed-url-tls-'));
-    const keyFile = path.join(dir, 'key.pem');
-    const certFile = path.join(dir, 'cert.pem');
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyFile, '-out', certFile, '-days', '1',
-        '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { stdio: 'ignore' });
-
-    const server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) }, (req, res) => {
+    const server = makeCert(dir, 'server');
+    const other = makeCert(dir, 'other');
+    const https1 = https.createServer({ key: fs.readFileSync(server.key), cert: fs.readFileSync(server.cert) }, (req, res) => {
         req.resume();
         req.on('end', () => res.writeHead(200).end());
     });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
-    const { port } = server.address() as { port: number };
+    await new Promise<void>((resolve) => https1.listen(0, '127.0.0.1', () => resolve()));
+    const { port } = https1.address() as { port: number };
     const url = `https://localhost:${port}/upload`;
 
     try {
-        let refused = false;
-        try {
-            await S3Client.uploadToSignedUrl(url, Buffer.from('zip-bytes'));
-        } catch {
-            refused = true;
-        }
-        assert.strictEqual(refused, true, 'upload to a self-signed server must fail');
-        console.log('signed-url TLS check (untrusted) passed: certificate refused');
+        assert.strictEqual(await uploadOutcome(url, ''), 'refused', 'no CA file: self-signed server is refused');
 
-        const child = spawn('npx', ['tsx', __filename], {
-            env: { ...process.env, [CHILD_FLAG]: url, NODE_EXTRA_CA_CERTS: certFile },
-            stdio: 'inherit',
-        });
-        const code: number = await new Promise((resolve) => child.on('exit', (c) => resolve(c ?? 1)));
-        assert.strictEqual(code, 0, 'trusted-certificate child run must pass');
+        assert.strictEqual(await uploadOutcome(url, server.cert), 'ok', 'CA file for that server: upload succeeds');
+
+        await assert.rejects(S3Client.uploadToSignedUrl(url, Buffer.from('zip-bytes'), path.join(dir, 'missing.pem')), 'missing CA file must throw');
+
+        assert.strictEqual(await uploadOutcome(url, other.cert), 'refused', 'unrelated CA file: server is still refused');
+
+        console.log('signed-url TLS check passed (4/4)');
     } finally {
-        server.close();
+        https1.close();
         fs.rmSync(dir, { recursive: true, force: true });
     }
 }
 
-main().then(() => console.log('signed-url TLS check passed'), (error) => {
+main().catch((error) => {
     console.error(error);
     process.exit(1);
 });
