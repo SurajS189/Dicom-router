@@ -16,6 +16,8 @@ export type EnvironmentConfig = {
   LABMAT_API_KEY_HASH?: string;
   /** SHA-256 hex of the key that callers of the manager API (3500) and FHIR Patient (3000) send in X-API-Key. */
   MANAGER_API_KEY_HASH?: string;
+  /** Optional PEM file with the CA of a TLS-inspecting proxy. Added to the public roots for signed-URL uploads only. */
+  UPLOAD_CA_FILE?: string;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;

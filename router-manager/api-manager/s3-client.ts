@@ -5,11 +5,23 @@
  */
 
 import axios from 'axios';
+import fs from 'fs';
+import https from 'https';
+import tls from 'tls';
 import { ENVIRONMENT } from '../configuration-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
+
+/**
+ * Agent for signed-URL uploads. Public roots are always kept. If UPLOAD_CA_FILE is set, its CA is added
+ * for uploads only (a TLS-inspecting proxy). A missing or unreadable file throws, so it is not retried silently.
+ */
+function uploadHttpsAgent(caFile: string): https.Agent | undefined {
+    if (!caFile) return undefined;
+    return new https.Agent({ ca: [...tls.rootCertificates, fs.readFileSync(caFile, 'utf8')] });
+}
 
 export class S3Client {
     /**
@@ -54,7 +66,7 @@ export class S3Client {
      * @param fileBuffer - The file content to upload (must be a non-empty Buffer)
      * @returns `true` if the upload succeeded with a 200 OK response, otherwise `false`
      */
-    static async uploadToSignedUrl(signedUrl: string, fileBuffer: Buffer) {
+    static async uploadToSignedUrl(signedUrl: string, fileBuffer: Buffer, caFile: string = ENVIRONMENT.UPLOAD_CA_FILE ?? '') {
         if (typeof signedUrl !== 'string' || signedUrl.trim() === '') {
             throw new Error('Invalid signedUrl: must be a non-empty string.');
         }
@@ -62,6 +74,8 @@ export class S3Client {
         if (!(fileBuffer instanceof Buffer) || fileBuffer.length === 0) {
             throw new Error('Invalid fileBuffer: must be a non-empty Buffer.');
         }
+
+        const httpsAgent = uploadHttpsAgent(caFile);
 
         try {
             return await withRetry(async() => {
@@ -72,6 +86,7 @@ export class S3Client {
                     },
                     maxBodyLength: Infinity,
                     maxContentLength: Infinity,
+                    httpsAgent,
                 });
 
                 return response.status >= CONSTANT.STATUS_CODE.SUCCESS && response.status < CONSTANT.STATUS_CODE.MULTIPLE_CHOICES;
