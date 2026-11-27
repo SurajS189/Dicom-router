@@ -31,7 +31,14 @@ foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
     $service.Dispose()
     if (-not $StopOnly) {
         & sc.exe delete $svc | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not remove the existing $svc service." }
+        if ($LASTEXITCODE -notin @(0, 1072)) { throw "Could not remove the existing $svc service." }
+        # SCM defers deletion until all service handles are closed.
+        $deletion = [Diagnostics.Stopwatch]::StartNew()
+        while ($pending = Get-Service -Name $svc -ErrorAction SilentlyContinue) {
+            $pending.Dispose()
+            if ($deletion.Elapsed.TotalSeconds -ge 30) { throw "Timed out waiting for $svc to be removed." }
+            Start-Sleep -Milliseconds 250
+        }
     }
 }
 

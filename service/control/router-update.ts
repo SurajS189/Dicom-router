@@ -64,7 +64,7 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
     const policy = JSON.parse(contents) as Policy;
     if (automatic && policy.automatic !== true) return undefined;
     const current = await installedVersion(directory);
-    if (process.platform === 'win32' && (automatic || policy.windowsSignerSha256)) {
+    if (process.platform === 'win32') {
         if (!/^[a-fA-F0-9]{64}$/.test(policy.windowsSignerSha256 ?? '')) {
             throw new OperatorError('The expected SPARK Windows signing certificate has not been configured.');
         }
@@ -254,17 +254,22 @@ export async function updateAction(directory: string, action: string, healthy: (
 type ServiceControl = {
     stop: () => Promise<void>;
     healthy: () => Promise<void>;
+    startRouter: () => Promise<void>;
+    startChecker: () => Promise<void>;
 };
 
 export async function runUpdate(parent: number, version: string, previous: string, services: ServiceControl, noRollback = false): Promise<void> {
     const stage = path.dirname(process.execPath);
     const directory = path.dirname(stage);
     const lock = path.join(directory, '.router-control.lock');
-    if (!path.basename(stage).startsWith('.router-update-stage-') || !Number.isSafeInteger(parent) || parent <= 0 || !isReleaseVersion(version) || !isReleaseVersion(previous) || (noRollback && process.platform !== 'win32')) {
-        throw new OperatorError('Invalid update runner invocation.');
+    // A regular helper invocation must never clean up another install's maintenance lock.
+    if (!path.basename(stage).startsWith('.router-update-stage-')) {
+        throw new OperatorError('Invalid update runner directory.');
     }
+    let recoveryNeeded = false;
     const apply = async(name: string, expected: string) => {
         // On Windows the service processes have to release their binaries before the installer copies them.
+        recoveryNeeded = true;
         await services.stop();
         const extension = mac ? 'pkg' : 'exe';
         const payload = path.join(stage, `${name}.${extension}`);
@@ -275,9 +280,14 @@ export async function runUpdate(parent: number, version: string, previous: strin
         }
         if ((await installedVersion(directory)) !== expected) throw new Error('Installed version does not match the release.');
         await services.healthy();
+        recoveryNeeded = false;
     };
     let result = 'Update did not start.';
     try {
+        if (!Number.isSafeInteger(parent) || parent <= 0 || !isReleaseVersion(version) || !isReleaseVersion(previous) ||
+            (noRollback && process.platform !== 'win32')) {
+            throw new OperatorError('Invalid update runner invocation.');
+        }
         let exited = false;
         for (let attempt = 0; attempt < 100; attempt++) {
             try {
@@ -305,6 +315,27 @@ export async function runUpdate(parent: number, version: string, previous: strin
             result = `Update failed. SPARK Router ${previous} was restored and passed its startup check.`;
         }
     } finally {
+        if (recoveryNeeded) {
+            // The installer may have failed after stopping or replacing service registrations.
+            let routerHealthy = false;
+            let checkerStarted = false;
+            try {
+                await services.startRouter();
+                await services.healthy();
+                routerHealthy = true;
+            } catch {
+                // Still bring back the checker when possible so it can recover the router.
+            }
+            try {
+                await services.startChecker();
+                checkerStarted = true;
+            } catch {
+                // Retain the update failure and report the need for manual recovery.
+            }
+            result = routerHealthy && checkerStarted
+                ? 'The update failed. The router and health checker were restarted using the installed files.'
+                : `${result} The router or health checker could not be recovered automatically.`;
+        }
         // Release the maintenance lock even if writing the operator-facing result fails.
         try {
             await fs.writeFile(path.join(directory, 'update-result.txt'), `${result}\n`, { mode: 0o644 });

@@ -353,6 +353,11 @@ $grid.Add_CellContentClick({
                         return
                     }
                     $response = ConvertFrom-Json -InputObject $saved.Text
+                    if (-not $response.revision) {
+                        $form.Close()
+                        Show-RouterMessage $response.result.detail 'Modalities Saved'
+                        return
+                    }
                     $snapshot.revision = $response.revision
                     $original.Clear()
                     foreach ($entry in $prepared.Entries.GetEnumerator()) { $original[$entry.Key] = $entry.Value }

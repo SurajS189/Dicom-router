@@ -11,11 +11,17 @@ const installDir = path.dirname(process.execPath);
 
 async function waitForModalities(): Promise<void> {
     const deadline = Date.now() + CONSTANT.ROUTER_HEALTH_CHECK.RESTART_TIMEOUT_MS;
+    let detail = '';
     while (Date.now() < deadline) {
-        if (await editAsServiceUser('verify-modalities').then(value => value === 'ok', () => false)) return;
+        try {
+            if (await editAsServiceUser('verify-modalities') === 'ok') return;
+            detail = '';
+        } catch (error) {
+            detail = error instanceof OperatorError ? error.message : 'The Orthanc modality lookup failed.';
+        }
         await delay(1000);
     }
-    throw new OperatorError('Orthanc did not load the expected modality configuration.');
+    throw new OperatorError(`Orthanc did not load the expected modality configuration.${detail ? ` ${detail}` : ''}`);
 }
 
 async function manage(action: string, selected?: string, verifyTarget?: string): Promise<string | undefined> {
@@ -39,9 +45,12 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
             const port = await editAsServiceUser('current');
             // If the router stopped on its own, suspend the checker during this manual start too.
             await serviceAction(healthService, false);
-            await serviceAction(routerService, true);
-            await waitForHealth(port);
-            await serviceAction(healthService, true);
+            try {
+                await serviceAction(routerService, true);
+                await waitForHealth(port);
+            } finally {
+                await serviceAction(healthService, true);
+            }
             return undefined;
         }
         // Reject invalid input before downtime. The install step validates the bytes it actually writes.
@@ -59,11 +68,19 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
         // Keep the maintenance lock through verification so the test uses the configuration just installed.
         let verification: string | undefined;
         if (verifyTarget) {
-            const { revision } = JSON.parse(await editAsServiceUser('modalities'));
-            const result = await editAsServiceUser('echo-result', verifyTarget)
-                .then(value => JSON.parse(value))
-                .catch(() => ({ connected: null, detail: 'Could not run the DICOM verification.' }));
-            verification = JSON.stringify({ revision, result });
+            try {
+                const { revision } = JSON.parse(await editAsServiceUser('modalities'));
+                const result = await editAsServiceUser('echo-result', verifyTarget)
+                    .then(value => JSON.parse(value))
+                    .catch(() => ({ connected: null, detail: 'Could not run the DICOM verification.' }));
+                verification = JSON.stringify({ revision, result });
+            } catch {
+                // Optional diagnostics must never undo a configuration that passed its startup checks.
+                verification = JSON.stringify({
+                    revision: null,
+                    result: { connected: null, detail: 'The changes were saved. Reopen Manage Modalities to refresh and test.' },
+                });
+            }
         }
         if (changed) {
             // The new configuration is live and healthy. A failure to delete the backup must not roll it back;
@@ -90,7 +107,8 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
         } catch {
             throw new Error('Service recovery failed. Contact support before retrying. Any previous configuration backup has been kept.');
         }
-        throw new Error(changed ? 'The new configuration failed startup. The previous configuration was restored.' : 'Router maintenance failed. The services were started again.');
+        const result = changed ? 'The new configuration failed startup. The previous configuration was restored.' : 'Router maintenance failed. The services were started again.';
+        throw new OperatorError(error instanceof OperatorError ? `${result} ${error.message}` : result);
     } finally {
         fs.rmdirSync(lock);
     }
@@ -108,6 +126,8 @@ async function main(): Promise<void> {
         await runUpdate(Number(argument), selected, previous, {
             stop: stopRouterServices,
             healthy,
+            startRouter: () => serviceAction(routerService, true),
+            startChecker: () => serviceAction(healthService, true),
         }, recovery === 'no-rollback');
     } else if (isTrayConfigAction(action)) {
         console.log(await editAsServiceUser(action, argument));

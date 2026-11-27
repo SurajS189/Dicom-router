@@ -4,7 +4,7 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 BUILD="$HERE/../../build"
 PAYLOAD="$BUILD/macos-pkg/payload"
-VERSION=${SPARK_ROUTER_RELEASE_VERSION:-1.0.0}
+VERSION=${SPARK_ROUTER_RELEASE_VERSION:-$(node -p 'require(process.argv[1]).version' "$HERE/../../package.json")}
 APP="$PAYLOAD/Applications/Spark Router.app/Contents"
 rm -rf "$BUILD/macos-pkg"
 mkdir -p "$PAYLOAD/usr/local/ixc" "$PAYLOAD/Library/LaunchAgents" "$APP/MacOS" "$APP/Resources"

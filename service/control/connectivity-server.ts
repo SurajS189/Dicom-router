@@ -40,10 +40,11 @@ export async function startConnectivityServer(
             }
             if (target !== null && refresh) {
                 // Serialize explicit probes so repeated clicks cannot fan out DICOM or cloud requests.
-                if (refreshing || !result || lastCheck === Number.POSITIVE_INFINITY) {
+                if (refreshing) {
                     response.writeHead(429).end();
                     return;
                 }
+                if (!result) throw new Error('Connectivity check did not start.');
                 refreshing = true;
                 try {
                     const updated = await refresh(target, await result);

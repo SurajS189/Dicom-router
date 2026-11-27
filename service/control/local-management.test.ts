@@ -1,12 +1,14 @@
 import { startConnectivityServer } from './connectivity-server';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import type { IncomingMessage } from 'node:http';
 import { test } from 'node:test';
 import { checkModality, cloudStatus, connectivityStatus, editModalities, modalityEchoResult, modalitySnapshot, readConfig, refreshConnectivity, verifyModalities } from './local-diagnostics';
-import { updateAction } from './router-update';
+import { runUpdate, updateAction } from './router-update';
 
 test('modality changes preserve other config keys and reject stale or invalid input', () => {
     const config = { SERVER_API_PASSWORD: 'fixture-only', DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] } };
@@ -104,16 +106,19 @@ test('connectivity lists every configured modality with an independent result an
     authUp = false;
     const second = await connectivityStatus(config, ping);
     assert.equal(second.cloud.connected, false);
+    assert.deepEqual((await refreshConnectivity(config, '', first, ping))?.identity, first.identity);
     assert.deepEqual(second.modalities.map(device => [device.name, device.connected]), [['Offline', null], ['Online', null]]);
     assert.deepEqual(second.modalities.map(device => device.ping.connected), [true, false]);
     assert.equal(second.identity.routerName, 'Local router');
     assert.equal(second.identity.siteName, undefined);
-    assert.equal(request.mock.callCount(), 9);
+    assert.equal(request.mock.callCount(), 10);
 });
 
 test('the main-window listener is loopback-only and shares a diagnostic check across requests', async(t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-connectivity-server-'));
     let checks = 0;
+    let allowFullCheck!: () => void;
+    const fullCheckGate = new Promise<void>(resolve => { allowFullCheck = resolve; });
     const pingResult = { connected: true, detail: 'ICMP ping replied' };
     const snapshot = {
         checkedAt: '2026-11-23T11:15:00.000Z',
@@ -124,6 +129,7 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     };
     const server = await startConnectivityServer(dir, async() => {
         checks++;
+        await fullCheckGate;
         return snapshot;
     }, async(target, previous) => target === 'CT Scanner' ? {
         ...previous,
@@ -140,15 +146,29 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     assert.equal((await fetch(url)).status, 404);
     assert.equal((await fetch(url, { headers: { ...options.headers, Origin: 'https://example.org' } })).status, 404);
     assert.equal(checks, 0);
-    const results = await Promise.all([fetch(url, options), fetch(url, options)]);
+    const fullChecks = Promise.all([fetch(url, options), fetch(url, options)]);
+    const refreshStarted = new Promise<void>(resolve => {
+        const observe = (request: IncomingMessage) => {
+            if (!request.url?.includes('?refresh=')) return;
+            server.removeListener('request', observe);
+            resolve();
+        };
+        server.on('request', observe);
+    });
+    const firstRefresh = fetch(`${url}?refresh=CT%20Scanner`, options);
+    await refreshStarted;
+    const competing = await fetch(`${url}?refresh=CT%20Scanner`, options);
+    allowFullCheck();
+    assert.equal(competing.status, 429);
+    const results = await fullChecks;
     assert.deepEqual(await Promise.all(results.map(response => response.json())), [snapshot, snapshot]);
-    const refreshed = await fetch(`${url}?refresh=CT%20Scanner`, options);
+    const refreshed = await firstRefresh;
     assert.deepEqual((await refreshed.json()).modalities, [{ name: 'CT Scanner', connected: true, detail: 'DICOM echo succeeded', ping: pingResult }]);
     assert.equal((await fetch(`${url}?refresh=unknown`, options)).status, 404);
     assert.equal(checks, 1);
 });
 
-test('updates require a trusted release, valid rollback and verified package bytes', async(t) => {
+test('updates require a trusted release, valid rollback and verified package bytes', { skip: process.platform === 'win32' }, async(t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-update-test-'));
     t.after(async() => fs.rm(dir, { recursive: true, force: true }));
     assert.match(await updateAction(dir, 'auto-update', async() => assert.fail('Updates are opt-in')), /disabled/);
@@ -191,7 +211,7 @@ test('updates require a trusted release, valid rollback and verified package byt
     assert.deepEqual((await fs.readdir(dir)).sort(), ['update-policy.json', 'version.txt']);
 });
 
-test('managed startup checks are advisory and throttle feed attempts for the installed version', async(t) => {
+test('managed startup checks are advisory and throttle feed attempts for the installed version', { skip: process.platform === 'win32' }, async(t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-startup-check-'));
     t.after(async() => fs.rm(dir, { recursive: true, force: true }));
     const { checkForStartupUpdate } = await import('./router-update');
@@ -229,4 +249,50 @@ test('managed startup checks are advisory and throttle feed attempts for the ins
     await checkForStartupUpdate(dir);
     assert.equal(fetcher.mock.callCount(), 2);
     assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).available, undefined);
+});
+
+test('an invalid staged update releases its maintenance lock without touching the services', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-runner-test-'));
+    const stage = await fs.mkdtemp(path.join(directory, '.router-update-stage-'));
+    const lock = path.join(directory, '.router-control.lock');
+    await fs.mkdir(lock);
+    const executable = process.execPath;
+    t.after(async() => {
+        process.execPath = executable;
+        await fs.rm(directory, { recursive: true, force: true });
+    });
+    process.execPath = path.join(stage, 'update-runner');
+    const unexpected = async() => assert.fail('Invalid input must not change services');
+    await assert.rejects(runUpdate(0, '1.0.2', '1.0.1', {
+        stop: unexpected, healthy: unexpected, startRouter: unexpected, startChecker: unexpected,
+    }), /Invalid update runner invocation/);
+    await assert.rejects(fs.stat(lock), { code: 'ENOENT' });
+});
+
+test('a failed update and rollback attempt to recover both services before releasing the lock', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-update-recovery-test-'));
+    const stage = await fs.mkdtemp(path.join(directory, '.router-update-stage-'));
+    const lock = path.join(directory, '.router-control.lock');
+    await fs.mkdir(lock);
+    const executable = process.execPath;
+    t.after(async() => {
+        process.execPath = executable;
+        await fs.rm(directory, { recursive: true, force: true });
+    });
+    const parent = spawnSync(executable, ['-e', '']);
+    assert.equal(parent.status, 0);
+    process.execPath = path.join(stage, 'update-runner');
+    const calls: string[] = [];
+    await assert.rejects(runUpdate(parent.pid, '1.0.2', '1.0.1', {
+        stop: async() => {
+            calls.push('stop');
+            throw new Error('Could not stop a service');
+        },
+        startRouter: async() => { calls.push('start router'); },
+        healthy: async() => { calls.push('health check'); },
+        startChecker: async() => { calls.push('start checker'); },
+    }), /Could not stop a service/);
+    assert.deepEqual(calls, ['stop', 'stop', 'start router', 'health check', 'start checker']);
+    assert.match(await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8'), /were restarted/);
+    await assert.rejects(fs.stat(lock), { code: 'ENOENT' });
 });

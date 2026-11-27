@@ -22,16 +22,18 @@ test('a quick send uses the newest modified router log and selected files retain
     await fs.symlink(path.join(directory, 'config.json'), path.join(logs, '2026-11-24T00-00-00-000Z.log'));
     assert.deepEqual((await listSupportLogs(directory)).map(file => file.filename), [newest, older]);
     const sent: { filename: string; gzip: string }[][] = [];
+    let uploadStatus = 201;
     t.mock.method(globalThis, 'fetch', async(url: string, options: RequestInit) => {
         assert.equal(options.redirect, 'error');
         if (url.endsWith('/auth/token')) return Response.json({ accessToken: 'fixture-token' });
         assert(url.endsWith('/study/support-logs'));
         assert.equal((options.headers as Record<string, string>).Authorization, 'Bearer fixture-token');
         sent.push(JSON.parse(String(options.body)).logs);
-        return Response.json({ status: 'accepted' }, { status: 201 });
+        return Response.json({ status: 'accepted' }, { status: uploadStatus });
     });
     const config = { SERVER_API_URL: 'https://spark.example', SERVER_API_USERNAME: 'router', SERVER_API_PASSWORD: 'fixture' };
     await sendSupportLogs(config, directory);
+    uploadStatus = 200;
     await sendSupportLogs(config, directory, [older, newest].join(','));
     await assert.rejects(sendSupportLogs(config, directory, '../config.json'), /existing router logs/);
     assert.deepEqual(sent.map(group => group.map(file => file.filename)), [[newest], [older, newest]]);

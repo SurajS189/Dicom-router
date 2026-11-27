@@ -43,7 +43,7 @@ unload_job() {
         return 0
     fi
     echo "SPARK Router: unloading $target"
-    launchctl bootout "$target"
+    launchctl bootout "$target" || true
     # bootout can return before the process exits and launchd removes the job.
     remaining=40
     while launchctl print "$target" >/dev/null 2>&1; do

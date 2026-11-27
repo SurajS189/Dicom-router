@@ -37,8 +37,7 @@ Run these instead of guessing:
   - apply: `npm run migrate`  · rollback: `npm run rollback`
 - Package binaries: `npm run pkg:mac` / `npm run pkg:win` / `npm run pkg:all-with-health-checker`
  
-**Tests: none configured.** There is no test runner (no `test` script; `test/hl7/client.js`
-is a manual client, not a suite). Do not assume `npm test` exists.
+**Tests:** Run `npm test` for the Node test runner with the existing `tsx` TypeScript loader.
  
 **Rule:** after any non-trivial change, run **lint + typecheck** before considering the
 task done. Migrations run **automatically on boot** (`initDb()` → `knex.migrate.latest`),
@@ -101,10 +100,7 @@ each processor (HL7/FHIR/DCM) acts only on its destination TYPE. Report bytes co
   `radio/RADIO_INTEGRATION.md`) and in `docs/`.
  
 ## Testing
-No framework is configured. Before writing automated tests, a framework choice
-(Jest/Vitest) must be made and added — flag this rather than assuming one exists. Until
-then, validate changes with **lint + typecheck** and by running the relevant flow
-(`npm run dev`) against a configured `~/.spark-dicom-router/config.json`.
+Automated tests use `node:test`. Run `npm test` and smoke-test the relevant platform flow with a configured router.
  
 ## Do NOT
 - Do not edit build output: `/dist`, `/build`, `/dist-bundle`, `/dist-bundle-health-checker`.
@@ -117,7 +113,7 @@ then, validate changes with **lint + typecheck** and by running the relevant flo
 ## Git / PR workflow
 - Branch naming: `feat/<x>` / `fix/<x>` (currently on `feat/radio`).
 - Commits: conventional-style where possible (`feat: …`, `fix: …`).
-- Before a PR: run **lint + typecheck** (there is no test suite to run yet) and confirm
+- Before a PR: run **lint + typecheck + tests** and confirm
   `npm run dev` boots. PR description should say what changed **and why**.
 - `lint-staged` is configured (`eslint` on staged `*.js`) but no active husky hook is
   installed — don't rely on a pre-commit gate; run lint yourself.

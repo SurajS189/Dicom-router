@@ -7,7 +7,7 @@ final class ModalityEditor: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     }
 
     struct SaveTestResult: Decodable {
-        let revision: String
+        let revision: String?
         let result: TestResult
     }
 
@@ -297,7 +297,12 @@ final class ModalityEditor: NSObject, NSTextFieldDelegate, NSWindowDelegate {
                 self.message("Could Not Save Modalities", detail: detail)
                 return
             }
-            self.revision = response.revision
+            guard let revision = response.revision else {
+                self.finishEditing()
+                self.message("Modalities Saved", detail: response.result.detail)
+                return
+            }
+            self.revision = revision
             for index in self.rows.indices {
                 self.rows[index].fields = self.rows[index].fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 if let port = Int(self.rows[index].fields[3]) { self.rows[index].fields[3] = String(port) }

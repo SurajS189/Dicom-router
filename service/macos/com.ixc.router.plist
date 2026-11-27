@@ -12,7 +12,7 @@
     <true/>
     <!-- Always restart, including after a clean exit: the health checker recovers the router by sending
          SIGTERM, which exits cleanly. A duplicate instance also exits 0 and is retried by launchd, which
-         throttles respawns to one per 10 seconds, so it cannot run away. -->
+         throttles respawns to one per 10 seconds. An explicit Stop unloads this job. -->
     <key>KeepAlive</key>
     <true/>
     <key>UserName</key>

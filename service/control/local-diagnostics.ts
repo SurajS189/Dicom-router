@@ -212,7 +212,8 @@ export async function checkModality(config: Config, id: string): Promise<string>
 export async function refreshConnectivity(config: Config, target: string, snapshot: Awaited<ReturnType<typeof connectivityStatus>>, ping = pingModality) {
     if (!target) {
         const { identity, ...cloud } = await checkSparkAPI(config, true);
-        return { ...snapshot, cloud, identity: { ...identity, routerName: label(config.ROUTER_NAME) ?? identity?.routerName } };
+        const lastKnownIdentity = identity ?? snapshot.identity;
+        return { ...snapshot, cloud, identity: { ...lastKnownIdentity, routerName: label(config.ROUTER_NAME) ?? lastKnownIdentity.routerName } };
     }
     if (!Object.prototype.hasOwnProperty.call(modalities(config), target)) return undefined;
     const result = await checkDevice(config, target, orthancUnavailable(config), ping);
@@ -252,8 +253,14 @@ export async function connectivityStatus(config: Config, ping = pingModality) {
 
 export async function verifyModalities(config: Config): Promise<string> {
     const response = await request(orthancURL(config, '/modalities?expand'));
-    if (!response.ok) return '';
-    const active = (await response.json()) as Record<string, { AET: string; Host: string; Port: number }>;
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw new OperatorError(`Orthanc modality lookup returned HTTP ${response.status}.`);
+    }
+    const active = await response.json().catch(() => null) as Record<string, { AET: string; Host: string; Port: number }> | null;
+    if (!active || typeof active !== 'object' || Array.isArray(active)) {
+        throw new OperatorError('Orthanc returned an invalid modality table.');
+    }
     const expected = Object.entries(modalities(config));
     return Object.keys(active).length === expected.length && expected.every(([id, [ae, host, port]]) => active[id]?.AET === ae && active[id]?.Host === host && active[id]?.Port === port) ? 'ok' : '';
 }

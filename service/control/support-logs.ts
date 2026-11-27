@@ -80,10 +80,10 @@ export async function sendSupportLogs(config: Record<string, unknown>, directory
         const token = (await auth.json()).accessToken;
         if (typeof token !== 'string' || !token) throw new OperatorError('SPARK did not return a router token.');
         const response = await post('/study/support-logs', { logs }, token);
-        // Some older deployments return a generic success page for unknown routes.
-        if (response.status === 200 || response.status === 404) throw new OperatorError('The configured SPARK backend does not expose the support log endpoint.');
+        if (response.status === 404) throw new OperatorError('The configured SPARK backend does not expose the support log endpoint.');
         if (response.status === 429) throw new OperatorError('Please wait five minutes before sending logs again.');
-        if (response.status !== 201 || (await response.json()).status !== 'accepted') {
+        const result = response.ok ? await response.json().catch(() => null) : null;
+        if (result?.status !== 'accepted') {
             throw new OperatorError('The SPARK support mail endpoint did not accept the logs.');
         }
         return 'SPARK accepted the email for tech_support@innovxcare.ai.';

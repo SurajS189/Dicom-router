@@ -11,6 +11,7 @@
     ]
   },
   "scripts": {
+    "test": "node --import tsx --test \"health-checker/**/*.test.ts\" \"router-manager/**/*.test.ts\" \"service/**/*.test.ts\"",
     "start": "tsx index.ts",
     "dev": "nodemon",
     "lint": "eslint . --ext .ts",
