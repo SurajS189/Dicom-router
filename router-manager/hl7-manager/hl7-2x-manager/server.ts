@@ -10,6 +10,13 @@ import { CONSTANT, loggerService } from '../../utilities';
 import { ENVIRONMENT } from '../../configuration-manager';
 import { inspect } from 'util';
 import HL7MessageQueue from './worker/hl7-message-queue';
+import { isConfiguredHl7Sender } from './utils/hl7-sender.util';
+
+function isSenderAllowed(parsedMessage: any): boolean {
+    const sendingApp = parsedMessage.get(CONSTANT.HL7.MESSAGE_HEADER.SENDING_APP)?.toString() ?? '';
+    const sendingFacility = parsedMessage.get(CONSTANT.HL7.MESSAGE_HEADER.SENDING_FACILITY)?.toString() ?? '';
+    return isConfiguredHl7Sender(ENVIRONMENT.CONFIGURATION_SERVICE?.SOURCES ?? [], sendingApp, sendingFacility);
+}
 
 export async function startHL7Server(): Promise<void> {
     try {
@@ -28,6 +35,10 @@ export async function startHL7Server(): Promise<void> {
                 if (!hl7processor.validateMessage(parsedMessage)) {
                     loggerService.info('Basic MSH validation failed. Please check required fields.');
                     await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
+                } else if (!isSenderAllowed(parsedMessage)) {
+                    // R-06: refuse before ACK and before queueing; unknown senders never reach tb_message_queue.
+                    loggerService.warn('HL7 message from an unconfigured sender was rejected.');
+                    await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_REJECT);
                 } else {
                     await HL7MessageQueue.enqueue(parsedMessage.toString());
                     await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ACCEPT);
