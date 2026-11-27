@@ -13,7 +13,7 @@ export default defineConfig({
 
     skipNodeModulesBundle: false,
     // Force-bundle problem deps (extend list if others pop up)
-    noExternal: ['ajv', 'axios', 'p-retry', 'is-network-error'],
+    noExternal: ['ajv', 'axios', 'p-retry', 'is-network-error', 'yaml'],
 
     // (optional) be explicit that JSON imports are allowed
     esbuildOptions(o) {

@@ -12,9 +12,12 @@
     <true/>
     <key>KeepAlive</key>
     <true/>
-    <key>StandardOutPath</key>
-    <string>/tmp/ixc-router-health.out.log</string>
-    <key>StandardErrorPath</key>
-    <string>/tmp/ixc-router-health.err.log</string>
+    <key>UserName</key>
+    <string>nobody</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>IXC_ROUTER_MANAGED_SERVICE</key>
+        <string>1</string>
+    </dict>
 </dict>
 </plist>

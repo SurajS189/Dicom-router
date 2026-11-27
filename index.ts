@@ -22,6 +22,11 @@ import { reportProcessingQueue } from './router-manager/reports-manager/queues/r
 import { reportDeliveryQueue } from './router-manager/reports-manager/queues/report-delivery.queue';
 import { initDb } from './router-manager/db-manager/knex';
 import net from 'net';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { startConnectivityServer } from './service/control/connectivity-server';
+import { connectivityStatus, refreshConnectivity } from './service/control/local-diagnostics';
+import { checkForStartupUpdate } from './service/control/router-update';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
 import { AuthClient, OrthancClient } from './router-manager/api-manager';
 import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
@@ -88,12 +93,12 @@ async function checkIfRouterAlreadyRunning(): Promise<boolean> {
     return false;
 }
 
-async function startAllServers(): Promise<void> {
+async function startAllServers(): Promise<boolean> {
     // Before the servers, so a router whose startup fails still reports that to the cloud.
     startRouterHeartbeat();
 
     try {
-        await check('Spark backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
+        await check('SPARK backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
         await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => Boolean(await OrthancClient.checkOrthancStatus()));
 
         await startFHIRServer();
@@ -131,9 +136,28 @@ async function startAllServers(): Promise<void> {
         } else {
             report('skip', 'RIS polling', 'no RADIO source or DB details configured');
         }
+        return true;
     } catch (error) {
         report('fail', 'Startup', (error as Error)?.message ?? 'one or more servers failed');
         loggerService.error(`Failed to start one or more servers: ${inspect(error)}`);
+        return false;
+    }
+}
+
+async function checkUpdatesAfterStartup(): Promise<void> {
+    const port = ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
+    const url = `http://127.0.0.1:${port}${CONSTANT.ROUTER_HEALTH_CHECK.HEALTH_ENDPOINT}`;
+    for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+            const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(1000) });
+            if (response.ok && await response.text() === 'Router is healthy.') {
+                await checkForStartupUpdate(path.dirname(process.execPath));
+                return;
+            }
+        } catch {
+            // The listener may still be starting.
+        }
+        await delay(250, undefined, { ref: false });
     }
 }
 
@@ -149,8 +173,14 @@ async function bootstrap(): Promise<void> {
     }
 
     await InitializingDB();
-    await startAllServers();
+    const started = await startAllServers();
     endReport(logFile);
+    if (started && process.env.IXC_ROUTER_MANAGED_SERVICE === '1') {
+        void checkUpdatesAfterStartup();
+        void startConnectivityServer(path.join(path.dirname(process.execPath), 'update-status'), () => connectivityStatus({ ...ENVIRONMENT }),
+            (target, snapshot) => refreshConnectivity({ ...ENVIRONMENT }, target, snapshot))
+            .catch(() => loggerService.warn('The local connectivity status panel is unavailable.'));
+    }
 }
 
 bootstrap();

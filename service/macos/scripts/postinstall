@@ -1,35 +1,101 @@
 #!/bin/sh
-# Runs as root after the package is copied. Picks the site config as the logged-in user,
-# validates it, then starts the router and health checker for that user.
-set -e
+# Preserve the existing operator's config, database and Orthanc files when moving to the system domain.
+set -eu
 
-USER_NAME=$(stat -f%Su /dev/console)
+PLIST_DIR=/Library/LaunchDaemons
+ROUTER_PLIST=$PLIST_DIR/com.ixc.router.plist
+CONSOLE_USER=$(stat -f%Su /dev/console)
+# A reinstall may be run by a different administrator. Keep the installed service identity.
+# plutil can print a diagnostic to stdout even when its exit status signals failure.
+if ! USER_NAME=$(/usr/bin/plutil -extract UserName raw -expect string "$ROUTER_PLIST" 2>/dev/null) || [ -z "$USER_NAME" ]; then
+    USER_NAME=$CONSOLE_USER
+fi
+case "$USER_NAME" in root|loginwindow|_mbsetupuser|'')
+    echo "SPARK Router: log in as the router operator before installing." >&2
+    exit 1 ;;
+esac
 USER_ID=$(id -u "$USER_NAME")
-USER_HOME=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory | awk '{print $2}')
+CONSOLE_UID=$(id -u "$CONSOLE_USER")
+USER_HOME=$(/usr/bin/sudo -H -u "$USER_NAME" /usr/bin/printenv HOME)
 CONFIG_DIR="$USER_HOME/.spark-dicom-router"
 CONFIG="$CONFIG_DIR/config.json"
+as_operator() { /usr/bin/sudo -H -u "$USER_NAME" -- "$@"; }
 
-mkdir -p "$CONFIG_DIR"
-chown "$USER_NAME" "$CONFIG_DIR"
-
-if [ ! -f "$CONFIG" ]; then
-    # Show the file picker in the logged-in user's session, not as root.
-    PICKED=$(launchctl asuser "$USER_ID" sudo -u "$USER_NAME" osascript \
-        -e 'POSIX path of (choose file with prompt "Select the Spark Router configuration file (config.json)")' 2>/dev/null || true)
+as_operator /bin/mkdir -p "$CONFIG_DIR"
+if ! as_operator /bin/test -f "$CONFIG"; then
+    if [ "$USER_ID" != "$CONSOLE_UID" ]; then
+        echo "SPARK Router: log in as $USER_NAME to select a configuration." >&2
+        exit 1
+    fi
+    PICKED=$(launchctl asuser "$USER_ID" /usr/bin/sudo -u "$USER_NAME" /usr/bin/osascript \
+        -e 'POSIX path of (choose file with prompt "Select the SPARK Router configuration file (config.json)")') || PICKED=""
     if [ -z "$PICKED" ]; then
-        echo "Spark Router: no configuration file was selected. Run the installer again." >&2
+        echo "SPARK Router: no configuration file was selected. Run the installer again." >&2
         exit 1
     fi
-    if ! /usr/bin/python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$PICKED"; then
-        echo "Spark Router: the selected file is not valid JSON." >&2
-        exit 1
-    fi
-    cp "$PICKED" "$CONFIG"
-    chown "$USER_NAME" "$CONFIG"
+    as_operator /usr/local/ixc/ixc-router-control config validate "$PICKED"
+    as_operator /usr/bin/install -m 600 "$PICKED" "$CONFIG"
 fi
 
-for label in com.ixc.router com.ixc.router.health; do
-    launchctl bootout "gui/$USER_ID" "/Library/LaunchAgents/$label.plist" 2>/dev/null || true
-    launchctl bootstrap "gui/$USER_ID" "/Library/LaunchAgents/$label.plist"
+unload_job() {
+    target=$1
+    if ! launchctl print "$target" >/dev/null 2>&1; then
+        return 0
+    fi
+    echo "SPARK Router: unloading $target"
+    launchctl bootout "$target" || true
+    # bootout can return before the process exits and launchd removes the job.
+    remaining=40
+    while launchctl print "$target" >/dev/null 2>&1; do
+        if [ "$remaining" -eq 0 ]; then
+            echo "SPARK Router: timed out unloading $target" >&2
+            return 1
+        fi
+        sleep 1
+        remaining=$((remaining - 1))
+    done
+}
+
+for label in com.ixc.router.health com.ixc.router; do
+    unload_job "system/$label"
+    # Remove the legacy global agent and unload it from each active GUI session.
+    legacy="/Library/LaunchAgents/$label.plist"
+    if [ -f "$legacy" ]; then
+        for user in $(who | awk '{print $1}' | sort -u); do
+            uid=$(id -u "$user") || continue
+            unload_job "gui/$uid/$label"
+        done
+        rm -f "$legacy"
+    fi
+    plist="$PLIST_DIR/$label.plist"
+    # Keep package templates separate so an upgrade can read the previous account before rewriting the live plists.
+    staged=$(mktemp "$PLIST_DIR/$label.XXXXXX")
+    cp "/usr/local/ixc/$label.plist" "$staged"
+    /usr/bin/plutil -replace UserName -string "$USER_NAME" "$staged"
+    /usr/bin/plutil -insert EnvironmentVariables.HOME -string "$USER_HOME" "$staged"
+    chown root:wheel "$staged"
+    chmod 644 "$staged"
+    mv -f "$staged" "$plist"
 done
-exit 0
+
+# Only advisory status lives here. The signed update policy remains in the protected install directory.
+STATUS_DIR=/usr/local/ixc/update-status
+mkdir -p "$STATUS_DIR"
+chown "$USER_NAME" "$STATUS_DIR"
+chmod 755 "$STATUS_DIR"
+
+for label in com.ixc.router com.ixc.router.health; do
+    echo "SPARK Router: loading system/$label"
+    launchctl bootstrap system "$PLIST_DIR/$label.plist"
+done
+
+# macOS updates are manual. Remove the scheduled updater left by earlier installers.
+unload_job "system/com.ixc.router.update"
+rm -f "$PLIST_DIR/com.ixc.router.update.plist"
+
+# Only the tray runs in the interactive session. Future logins load it from LaunchAgents.
+if launchctl print "gui/$CONSOLE_UID" >/dev/null 2>&1; then
+    unload_job "gui/$CONSOLE_UID/com.ixc.router.tray"
+    echo "SPARK Router: loading gui/$CONSOLE_UID/com.ixc.router.tray"
+    launchctl bootstrap "gui/$CONSOLE_UID" /Library/LaunchAgents/com.ixc.router.tray.plist
+fi

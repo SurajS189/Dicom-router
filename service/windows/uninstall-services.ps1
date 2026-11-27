@@ -9,7 +9,7 @@
 param([Parameter(Mandatory = $true)][string]$InstallDir)
 
 $ErrorActionPreference = 'Stop'
-foreach ($svc in @('IXCRouter', 'IXCRouterHealth')) {
+foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
     $target = Join-Path $InstallDir "$svc.exe"
     if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
         & $target stop | Out-Null

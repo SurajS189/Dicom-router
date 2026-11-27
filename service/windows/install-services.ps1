@@ -10,22 +10,43 @@
   Folder holding the router and health-checker executables.
 #>
 param(
-    [Parameter(Mandatory = $true)][string]$WinSwPath,
-    [Parameter(Mandatory = $true)][string]$InstallDir
+    [string]$WinSwPath,
+    [string]$InstallDir,
+    [switch]$StopOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $services = @('IXCRouter', 'IXCRouterHealth')
+if (-not $StopOnly -and (-not $WinSwPath -or -not $InstallDir)) {
+    throw 'WinSwPath and InstallDir are required to install the services.'
+}
+
+# Stop the checker first so it cannot restart the router during an upgrade.
+foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
+    $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
+    if (-not $service) { continue }
+
+    Stop-Service -InputObject $service
+    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(40))
+    $service.Dispose()
+    if (-not $StopOnly) {
+        & sc.exe delete $svc | Out-Null
+        if ($LASTEXITCODE -notin @(0, 1072)) { throw "Could not remove the existing $svc service." }
+        # SCM defers deletion until all service handles are closed.
+        $deletion = [Diagnostics.Stopwatch]::StartNew()
+        while ($pending = Get-Service -Name $svc -ErrorAction SilentlyContinue) {
+            $pending.Dispose()
+            if ($deletion.Elapsed.TotalSeconds -ge 30) { throw "Timed out waiting for $svc to be removed." }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
+if ($StopOnly) { exit 0 }
 
 foreach ($svc in $services) {
     $xml = Join-Path $PSScriptRoot "$svc.xml"
     $target = Join-Path $InstallDir "$svc.exe"
-
-    # Stop and remove any existing copy first, so the wrapper file is not in use when replaced.
-    if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-        & $target stop | Out-Null
-        & $target uninstall | Out-Null
-    }
 
     # WinSW expects <id>.exe and <id>.xml side by side.
     if ([IO.Path]::GetFullPath($WinSwPath) -ne [IO.Path]::GetFullPath($target)) {
@@ -37,9 +58,11 @@ foreach ($svc in $services) {
         Copy-Item -Force $xml $xmlTarget
     }
     & $target install
+    if ($LASTEXITCODE -ne 0) { throw "Could not install $svc." }
     # Restart the service after a crash: 5s, 10s, then 30s. Reset the failure count after a day.
     & sc.exe failure $svc reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
     & $target start
+    if ($LASTEXITCODE -ne 0) { throw "Could not start $svc." }
 }
 
 # A service can sit in StartPending for a few seconds after "start" returns, so wait for Running

@@ -1,0 +1,133 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import cron from 'node-cron';
+import CONSTANT from '../../router-manager/utilities/constant';
+import { checkModality, cloudStatus, connectivityStatus, editModalities, modalityEchoResult, modalitySnapshot, OperatorError, readConfig, verifyModalities } from './local-diagnostics';
+import { daemonPlist, routerService, runServiceCommand, windowsRoot } from './service-actions';
+import { listSupportLogs, sendSupportLogs } from './support-logs';
+
+const mac = process.platform === 'darwin';
+const installDir = path.dirname(process.execPath);
+// The Windows service uses the LocalSystem profile, even when a different administrator opens the tray.
+const serviceHome = mac ? os.homedir() : path.join(windowsRoot, 'System32', 'config', 'systemprofile');
+const config = path.join(serviceHome, '.spark-dicom-router', 'config.json');
+const backup = `${config}.previous`;
+
+const trayActions = ['modalities', 'cloud', 'connectivity', 'echo', 'echo-result', 'support-list', 'support-send'] as const;
+const configOperations = ['current', 'validate', 'install', 'restore', 'finish', 'validate-modalities', 'install-modalities', 'verify-modalities', ...trayActions] as const;
+type ConfigOperation = typeof configOperations[number];
+
+export function isConfigOperation(operation: string): operation is ConfigOperation {
+    return configOperations.some(candidate => candidate === operation);
+}
+
+export function isTrayConfigAction(operation: string): operation is typeof trayActions[number] {
+    return trayActions.some(candidate => candidate === operation);
+}
+
+// Validate the incoming file before either service is stopped.
+function configPort(contents: string): number {
+    const value = JSON.parse(contents);
+    if (!value || Array.isArray(value) || typeof value !== 'object') {
+        throw new Error('Select a router configuration JSON object.');
+    }
+    for (const key of ['ORTHANC_MANAGER_PORT', 'FHIR_PORT', 'HL7_PORT', 'LABMAT_PORT']) {
+        const port = value[key];
+        if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) {
+            throw new Error(`${key} must be an integer between 1 and 65535.`);
+        }
+    }
+    if (value.HEALTH_CHECK_CRON_SCHEDULE !== undefined && (typeof value.HEALTH_CHECK_CRON_SCHEDULE !== 'string' || !cron.validate(value.HEALTH_CHECK_CRON_SCHEDULE))) {
+        throw new Error('HEALTH_CHECK_CRON_SCHEDULE must be a valid cron schedule.');
+    }
+    return value.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
+}
+
+function writeConfig(contents: string): void {
+    // Stage alongside config.json so the final rename stays on the same filesystem.
+    const temporary = fs.mkdtempSync(path.join(path.dirname(config), '.replace-'));
+    try {
+        const staged = path.join(temporary, 'config.json');
+        fs.writeFileSync(staged, contents, { mode: 0o600 });
+        fs.renameSync(staged, config);
+    } finally {
+        fs.rmSync(temporary, { recursive: true });
+    }
+}
+
+export async function editConfig(operation: ConfigOperation, selected?: string): Promise<string> {
+    if (operation === 'support-list') return JSON.stringify(await listSupportLogs(path.dirname(config)));
+    if (operation === 'support-send') return sendSupportLogs(readConfig(fs.readFileSync(config, 'utf8')), path.dirname(config), selected);
+    if (['modalities', 'cloud', 'connectivity', 'echo', 'echo-result', 'verify-modalities'].includes(operation)) {
+        const current = readConfig(fs.readFileSync(config, 'utf8'));
+        if (operation === 'modalities') return JSON.stringify(modalitySnapshot(current));
+        if (operation === 'cloud') return cloudStatus(current);
+        if (operation === 'connectivity') return JSON.stringify(await connectivityStatus(current));
+        if (operation === 'verify-modalities') return verifyModalities(current);
+        if (operation === 'echo-result') return JSON.stringify(await modalityEchoResult(current, selected ?? ''));
+        return checkModality(current, selected ?? '');
+    }
+    if (operation === 'current') {
+        const current = JSON.parse(fs.readFileSync(config, 'utf8'));
+        const port = Number(current.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('The current ORTHANC_MANAGER_PORT is invalid.');
+        return String(port);
+    }
+    if (['validate', 'install', 'validate-modalities', 'install-modalities'].includes(operation)) {
+        const contents = operation.endsWith('-modalities') ? editModalities(readConfig(fs.readFileSync(config, 'utf8')), selected!) : fs.readFileSync(selected!, 'utf8');
+        let port: number;
+        try {
+            port = configPort(contents);
+        } catch (error) {
+            if (error instanceof SyntaxError) throw new Error('The selected file is not valid JSON.');
+            throw error;
+        }
+        if (operation.startsWith('install')) {
+            // Exclusive creation preserves a backup left behind by an earlier failed recovery.
+            if (fs.existsSync(backup)) {
+                throw new OperatorError(
+                    `A configuration backup from an earlier failed replacement exists at ${backup}. Check that ${config} is the configuration you want, then delete the backup and try again.`,
+                );
+            }
+            fs.writeFileSync(backup, fs.readFileSync(config), { flag: 'wx', mode: 0o600 });
+            try {
+                writeConfig(contents);
+            } catch (error) {
+                fs.unlinkSync(backup);
+                throw error;
+            }
+        }
+        return String(port);
+    }
+    if (operation === 'restore') {
+        writeConfig(fs.readFileSync(backup, 'utf8'));
+    } else if (operation === 'finish') {
+        fs.unlinkSync(backup);
+    }
+    return '';
+}
+
+export async function editAsServiceUser(operation: ConfigOperation, selected?: string): Promise<string> {
+    if (!mac) {
+        return editConfig(operation, selected);
+    }
+    // Only launchctl needs root on macOS. Use the daemon's account for access to its home.
+    const name = runServiceCommand('/usr/bin/plutil', ['-extract', 'UserName', 'raw', daemonPlist(routerService)]);
+    if (!name || name === 'root') throw new Error('The router service account is missing.');
+    // The detached updater runs from a private staging directory. The service account can only
+    // execute the installed helper when reading its own configuration.
+    const executable = path.basename(installDir).startsWith('.router-update-stage-') ? path.join(path.dirname(installDir), 'ixc-router-control') : process.execPath;
+    const args = ['-H', '-u', name, '--', executable, 'config', operation];
+    if (selected) args.push(selected);
+    try {
+        return runServiceCommand('/usr/bin/sudo', args);
+    } catch (error) {
+        // The child prints only OperatorError messages, so relay them instead of the generic failure.
+        if (error && typeof error === 'object' && 'stderr' in error && typeof error.stderr === 'string' && error.stderr.trim()) {
+            throw new OperatorError(error.stderr.trim());
+        }
+        if (operation === 'validate') throw new OperatorError('Could not validate the selected configuration.');
+        throw error;
+    }
+}

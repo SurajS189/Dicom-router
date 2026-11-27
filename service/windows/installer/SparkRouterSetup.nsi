@@ -1,4 +1,4 @@
-; Spark Router one-click installer (NSIS). Build on macOS or Windows: see BUILD.md.
+; SPARK Router one-click installer (NSIS). Build on macOS or Windows: see BUILD.md.
 ; Installs the router and health checker as Windows services that start at boot and
 ; restart after a crash. The site user picks config.json once; it is checked as JSON and
 ; copied to the folder the LocalSystem service reads.
@@ -7,8 +7,13 @@ Unicode true
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
-!define APP_NAME "Spark Router"
+!define APP_NAME "SPARK Router"
+!ifndef APP_VERSION
 !define APP_VERSION "1.0.0"
+!endif
+!ifndef APP_NUMERIC_VERSION
+!define APP_NUMERIC_VERSION "1.0.0.0"
+!endif
 !define BUILD_DIR "..\..\..\build\windows-site"
 ; 32-bit installer: Sysnative is the 64-bit System32 folder, so the LocalSystem service config lands where the 64-bit service reads it.
 !define SERVICE_DIR_CONFIG "$WINDIR\Sysnative\config\systemprofile\.spark-dicom-router"
@@ -19,8 +24,15 @@ SetCompressor /SOLID lzma
 
 Name "${APP_NAME}"
 OutFile "..\..\..\build\installer\SparkRouterSetup.exe"
-InstallDir "C:\IXCRouter"
+; The tray launches the maintenance helper with elevation, so install it under Program Files.
+InstallDir "$PROGRAMFILES64\Spark Router"
 ShowInstDetails show
+VIProductVersion "${APP_NUMERIC_VERSION}"
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileVersion" "${APP_NUMERIC_VERSION}"
+VIAddVersionKey "LegalCopyright" "InnovXcare"
+VIAddVersionKey "FileDescription" "SPARK Router installer"
 
 Var ConfigPath
 Var ConfigDialog
@@ -35,13 +47,23 @@ Page custom ConfigPageCreate ConfigPageLeave
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
+    ; Resolve the existing install path for silent updates and rollbacks.
+    SetRegView 64
+    ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "InstallLocation"
+    ${If} $0 != ""
+        StrCpy $INSTDIR $0
+    ${EndIf}
     InitPluginsDir
     File /oname=$PLUGINSDIR\pick-config.ps1 "scripts\pick-config.ps1"
+    File /oname=$PLUGINSDIR\install-services.ps1 "..\install-services.ps1"
     File /oname=$PLUGINSDIR\check-config.ps1 "scripts\check-config.ps1"
     File /oname=$PLUGINSDIR\vc_redist.x64.exe "redist\vc_redist.x64.exe"
 FunctionEnd
 
 Function ConfigPageCreate
+    ; An upgrade keeps the active site configuration.
+    IfFileExists "${SERVICE_DIR_CONFIG}\config.json" 0 +2
+    Abort
     nsDialogs::Create 1018
     Pop $ConfigDialog
     ${If} $ConfigDialog == error
@@ -85,10 +107,28 @@ Function ConfigPageLeave
 FunctionEnd
 
 Section "Install"
+    ; Release installed binaries before overwriting them during an upgrade.
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\install-services.ps1" -StopOnly' $0
+    ${If} $0 != 0
+        SetErrorLevel 1
+        MessageBox MB_ICONSTOP "SPARK Router could not stop its existing services (code $0)." /SD IDOK
+        Abort
+    ${EndIf}
     SetOutPath "$INSTDIR"
+    CreateDirectory "$INSTDIR\update-status"
     File "${BUILD_DIR}\ixc-router-win-x64.exe"
     File "${BUILD_DIR}\ixc-router-health-checker-win-x64.exe"
     File "${BUILD_DIR}\WinSW-x64.exe"
+    File "${BUILD_DIR}\ixc-router-control-win-x64.exe"
+    File "..\RouterTray.ps1"
+    File "..\..\macos\resources\SparkOrange.png"
+    File "..\..\macos\resources\SparkOrange.ico"
+    File "..\RouterManagement.ps1"
+    File "..\RouterTheme.ps1"
+    File "..\install-update-task.ps1"
+    FileOpen $0 "$INSTDIR\version.txt" w
+    FileWrite $0 "${APP_VERSION}"
+    FileClose $0
     File "..\IXCRouter.xml"
     File "..\IXCRouterHealth.xml"
     File "..\install-services.ps1"
@@ -102,20 +142,55 @@ Section "Install"
         ; 0 = installed, 3010 = installed and a restart is needed later. Anything else failed.
         ${If} $0 != 0
         ${AndIf} $0 != 3010
-            MessageBox MB_ICONSTOP "The Visual C++ runtime could not be installed (code $0). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then run this setup again."
+            MessageBox MB_ICONSTOP "The Visual C++ runtime could not be installed (code $0). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then run this setup again." /SD IDOK
+            SetErrorLevel 1
             Abort
         ${EndIf}
     ${EndIf}
 
     ; The service runs as LocalSystem, which reads this folder, not the logged-in user's profile.
     CreateDirectory "${SERVICE_DIR_CONFIG}"
-    CopyFiles /SILENT "$ConfigPath" "${SERVICE_DIR_CONFIG}\config.json"
+    ${IfNot} ${FileExists} "${SERVICE_DIR_CONFIG}\config.json"
+        ${If} $ConfigPath == ""
+            SetErrorLevel 1
+            Abort
+        ${EndIf}
+        CopyFiles /SILENT "$ConfigPath" "${SERVICE_DIR_CONFIG}\config.json"
+    ${EndIf}
 
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-services.ps1" -WinSwPath "$INSTDIR\WinSW-x64.exe" -InstallDir "$INSTDIR"' $0
     ${If} $0 != 0
-        MessageBox MB_ICONSTOP "The Spark Router services did not start (code $0). Send this message to support."
+        SetErrorLevel 1
+        MessageBox MB_ICONSTOP "The SPARK Router services did not start (code $0). Send this message to support." /SD IDOK
         Abort
     ${EndIf}
+
+    ; A scheduled run exits without installing unless an administrator enabled automatic updates.
+!ifdef WINDOWS_AUTO_UPDATE_SIGNER_SHA256
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -SigningCertificateSha256 "${WINDOWS_AUTO_UPDATE_SIGNER_SHA256}"' $0
+!else
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR"' $0
+!endif
+    ${If} $0 != 0
+        DetailPrint "The automatic update task could not be registered."
+    ${EndIf}
+
+    ; Earlier versions installed to C:\IXCRouter. The services now run from $INSTDIR, so remove the
+    ; old program files. Logs and any other files are left, and RMDir only removes an empty folder.
+    ${If} $INSTDIR != "C:\IXCRouter"
+    ${AndIf} ${FileExists} "C:\IXCRouter\IXCRouter.exe"
+        Delete "C:\IXCRouter\*.exe"
+        Delete "C:\IXCRouter\*.xml"
+        Delete "C:\IXCRouter\*.ps1"
+        RMDir "C:\IXCRouter"
+    ${EndIf}
+
+    SetShellVarContext all
+    ; Refresh the casing of shortcuts left by older installers.
+    Delete "$SMSTARTUP\Spark Router.lnk"
+    Delete "$SMPROGRAMS\Spark Router.lnk"
+    CreateShortCut "$SMSTARTUP\SPARK Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1" -AtLogin'
+    CreateShortCut "$SMPROGRAMS\SPARK Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
 
     WriteUninstaller "$INSTDIR\uninstall.exe"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "DisplayName" "${APP_NAME}"
@@ -124,10 +199,15 @@ Section "Install"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "InstallLocation" "$INSTDIR"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
 
-    MessageBox MB_ICONINFORMATION "Spark Router is installed and running. It starts automatically when this PC starts."
+    MessageBox MB_ICONINFORMATION "SPARK Router is installed and running. It starts automatically when this PC starts." /SD IDOK
 SectionEnd
 
 Section "Uninstall"
+    nsExec::Exec 'schtasks.exe /Delete /TN "Spark Router Update" /F'
+    Pop $0
+    SetShellVarContext all
+    Delete "$SMSTARTUP\SPARK Router.lnk"
+    Delete "$SMPROGRAMS\SPARK Router.lnk"
     ; Stops and removes both services. The config folder is kept on purpose.
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\uninstall-services.ps1" -InstallDir "$INSTDIR"'
     Delete "$INSTDIR\uninstall.exe"
