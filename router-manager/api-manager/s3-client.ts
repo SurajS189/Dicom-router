@@ -5,7 +5,6 @@
  */
 
 import axios from 'axios';
-import https from 'https';
 import { ENVIRONMENT } from '../configuration-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { inspect } from 'util';
@@ -48,7 +47,7 @@ export class S3Client {
 
     /**
      * Upload a ZIP file buffer to a pre-signed S3 URL.
-     * Disables TLS certificate verification (use with caution).
+     * Certificates are verified against the system trust store (R-07, R1-5814). A certificate error fails the upload.
      * Retries the upload on failure using `withRetry`.
      *
      * @param signedUrl - The pre-signed S3 URL to upload to (must be a non-empty string)
@@ -66,9 +65,6 @@ export class S3Client {
 
         try {
             return await withRetry(async() => {
-                const httpsAgent = new https.Agent({
-                    rejectUnauthorized: false,
-                });
                 const response = await axios.put(signedUrl, fileBuffer, {
                     headers: {
                         'Content-Type': CONSTANT.S3MANAGE.CONTENT_TYPE_ZIP,
@@ -76,7 +72,6 @@ export class S3Client {
                     },
                     maxBodyLength: Infinity,
                     maxContentLength: Infinity,
-                    httpsAgent,
                 });
 
                 return response.status >= CONSTANT.STATUS_CODE.SUCCESS && response.status < CONSTANT.STATUS_CODE.MULTIPLE_CHOICES;
