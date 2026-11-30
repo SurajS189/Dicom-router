@@ -92,6 +92,11 @@ export class S3Client {
                 return response.status >= CONSTANT.STATUS_CODE.SUCCESS && response.status < CONSTANT.STATUS_CODE.MULTIPLE_CHOICES;
             }, 'uploadToSignedUrl');
         } catch (error) {
+            // TLS certificate failures: tell the operator what to do (R1-5814). Node's TLS error codes all mention CERT or ISSUER.
+            const code = String((error as { code?: string }).code ?? '');
+            if (/CERT|SELF_SIGNED|UNABLE_TO_(VERIFY|GET_ISSUER)/.test(code)) {
+                loggerService.error(`S3Client: uploadToSignedUrl, certificate of the upload host is not trusted (${code}). The network may inspect HTTPS; set UPLOAD_CA_FILE to the proxy CA.`);
+            }
             loggerService.error(`S3Client: uploadToSignedUrl, S3 signed upload failed: ${inspect(error)}`);
             throw error;
         }
