@@ -23,7 +23,7 @@ export const KEYCHAIN_PREFIX = 'keychain:';
 const KEYCHAIN_SERVICE = 'spark-router';
 
 /** Top-level config keys that hold credentials. */
-export const SECRET_CONFIG_KEYS = ['SERVER_API_USERNAME', 'SERVER_API_PASSWORD', 'LABMAT_API_KEY', 'RADIO_DB_PASSWORD'] as const;
+export const SECRET_CONFIG_KEYS = ['SERVER_API_USERNAME', 'SERVER_API_PASSWORD', 'LABMAT_API_KEY', 'RADIO_DB_PASSWORD', 'ORTHANC_API_PASSWORD'] as const;
 
 /** Credential fields inside each SOURCES / DESTINATIONS entry (RIS SFTP, vendor APIs). */
 const NESTED_SECRET_KEYS = ['PASSWORD', 'PASSPHRASE', 'TOKEN', 'STATIC_TOKEN'] as const;
