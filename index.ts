@@ -28,6 +28,7 @@ import { startConnectivityServer } from './service/control/connectivity-server';
 import { connectivityStatus, refreshConnectivity } from './service/control/local-diagnostics';
 import { checkForStartupUpdate } from './service/control/router-update';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
+import { validateStartupConfig } from './router-manager/configuration-manager/startup-validation';
 import { AuthClient, OrthancClient } from './router-manager/api-manager';
 import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
 import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
@@ -162,6 +163,14 @@ async function checkUpdatesAfterStartup(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+    // R-18 (R1-5816): stop with a clear message instead of starting half-configured.
+    const configErrors = validateStartupConfig(ENVIRONMENT);
+    if (configErrors.length) {
+        for (const message of configErrors) console.error(`Configuration error: ${message}`);
+        loggerService.error(`Router not started. Configuration errors: ${configErrors.join(' ')}`);
+        process.exit(1);
+    }
+
     const logFile = loggerService.logFilePath;
     beginReport();
     report('ok', 'Configuration', `${process.env.HOME ?? '~'}/.spark-dicom-router/config.json`);

@@ -36,7 +36,7 @@
 
   "LuaScriptsVariables": {
     "RouterStableSeriesURL": "http://localhost:3500/orthanc-handler/stableseries",
-    "OrthancSeriesExportFolder": "<TODO>:/OrthancSeriesExports"
+    "OrthancSeriesExportFolder": "OrthancSeriesExports"
   },
 
   // List of paths to the plugins that are to be loaded into this
