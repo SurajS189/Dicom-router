@@ -22,6 +22,14 @@ if (!exePath) {
     process.exit(1);
 }
 
+// The version resource and signtool only work on Windows. Packaging on a macOS agent (the PR
+// pipeline) cannot run rcedit without Wine, so it skips with a warning. Release builds on Windows,
+// or any build that sets SIGN_REQUIRED=1, must run this step for real.
+if (process.platform !== 'win32' && process.env.SIGN_REQUIRED !== '1') {
+    console.warn(`[stamp-win-exe] Skipped on ${process.platform}: version resource and signing need a Windows build host.`);
+    process.exit(0);
+}
+
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const fileVersion = `${pkg.version}.0`; // Windows version resources need four parts
 
