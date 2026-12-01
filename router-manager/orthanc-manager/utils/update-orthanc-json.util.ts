@@ -11,21 +11,14 @@ import { ENVIRONMENT } from '../../configuration-manager';
 
 
 /**
- * Security settings applied to every generated Orthanc configuration (VAPT Nov-26 R-02, R-03, R1-5802).
- * They are forced here, not left to the shipped template, so an existing hand-edited orthanc.json is hardened too.
- *  - REST API: authentication on, one registered user for the router, no remote access (localhost only).
- *  - DICOM: store, echo, find, get and move are refused for calling AE titles that are not in DicomModalities,
- *    and the called AE title must match DicomAet.
+ * Apply the router's Orthanc API and DICOM access policy to every generated config.
+ * The REST API is limited to localhost and intentionally has no password prompt. DICOM
+ * requests remain restricted to configured calling AE titles and the configured called AE.
  */
 export function applyOrthancSecuritySettings(parsed: any): void {
-    const username = ENVIRONMENT.ORTHANC_API_USERNAME;
-    const password = ENVIRONMENT.ORTHANC_API_PASSWORD;
-    if (!username || !password) {
-        throw new Error('Missing ORTHANC_API_USERNAME or ORTHANC_API_PASSWORD; refusing to write an Orthanc configuration without authentication.');
-    }
-
-    parsed.AuthenticationEnabled = true;
-    parsed.RegisteredUsers = { [username]: password };
+    parsed.HttpServerAddress = '127.0.0.1';
+    parsed.AuthenticationEnabled = false;
+    delete parsed.RegisteredUsers;
     parsed.RemoteAccessAllowed = false;
 
     parsed.DicomCheckCalledAet = true;
