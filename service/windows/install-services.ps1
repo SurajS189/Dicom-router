@@ -42,6 +42,43 @@ foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
     }
 }
 
+# Orthanc is launched detached from the router service. Stopping WinSW does not
+# necessarily stop it, and an already-running Orthanc keeps its old password in
+# memory even after the router rewrites orthanc.json during an upgrade.
+$systemFolder = if ([Environment]::Is64BitProcess) { 'System32' } else { 'Sysnative' }
+$profileFolder = Join-Path $env:WINDIR "$systemFolder\config\systemprofile\.spark-dicom-router"
+$configPath = Join-Path $profileFolder 'config.json'
+$orthancCommand = Join-Path $profileFolder 'orthanc\run-orthanc.cmd'
+if (Test-Path -LiteralPath $configPath) {
+    $siteConfig = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+    if ($siteConfig.ORTHANC_START_COMMAND_PATH) {
+        $orthancCommand = [string]$siteConfig.ORTHANC_START_COMMAND_PATH
+    }
+}
+$managedOrthancPath = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $orthancCommand) 'Orthanc.exe'))
+if (-not [Environment]::Is64BitProcess) {
+    $managedOrthancPath = $managedOrthancPath.Replace((Join-Path $env:WINDIR 'Sysnative\'), (Join-Path $env:WINDIR 'System32\'))
+}
+$orthancProcesses = @(Get-CimInstance Win32_Process -Filter "Name = 'Orthanc.exe'")
+foreach ($orthancProcess in $orthancProcesses) {
+    if (-not $orthancProcess.ExecutablePath) {
+        throw "Cannot determine the executable path of Orthanc process $($orthancProcess.ProcessId)."
+    }
+    $runningPath = [IO.Path]::GetFullPath($orthancProcess.ExecutablePath)
+    if (-not [string]::Equals($runningPath, $managedOrthancPath, [StringComparison]::OrdinalIgnoreCase)) {
+        continue
+    }
+    Write-Host "Stopping managed Orthanc process $($orthancProcess.ProcessId) before installing the router."
+    Stop-Process -Id $orthancProcess.ProcessId -Force -ErrorAction Stop
+    $orthancDeadline = (Get-Date).AddSeconds(20)
+    while (Get-Process -Id $orthancProcess.ProcessId -ErrorAction SilentlyContinue) {
+        if ((Get-Date) -ge $orthancDeadline) {
+            throw "Managed Orthanc process $($orthancProcess.ProcessId) did not stop."
+        }
+        Start-Sleep -Milliseconds 250
+    }
+}
+
 if ($StopOnly) { exit 0 }
 
 foreach ($svc in $services) {

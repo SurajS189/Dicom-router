@@ -55,11 +55,13 @@ export async function startFHIRServer(): Promise<void> {
     });
 
     const host = ENVIRONMENT.FHIR_BIND_ADDRESS;
-    const onListening = () => loggerService.info(`FHIR Router Server listening on ${host ?? 'all interfaces'}:${PORT}`);
-    if (host) {
-        app.listen(PORT, host, onListening);
-    } else {
-        app.listen(PORT, onListening);
-    }
+    await new Promise<void>((resolve, reject) => {
+        const server = host ? app.listen(PORT, host) : app.listen(PORT);
+        server.once('listening', () => {
+            loggerService.info(`FHIR Router Server listening on ${host ?? 'all interfaces'}:${PORT}`);
+            resolve();
+        });
+        server.once('error', (error) => reject(new Error(`FHIR listener cannot bind ${host ?? 'all interfaces'}:${PORT}: ${error.message}`)));
+    });
 
 }

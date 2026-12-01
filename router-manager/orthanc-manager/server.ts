@@ -44,7 +44,12 @@ export async function startOrthancServer(): Promise<void> {
 
     // R-12: only Orthanc on this host calls this API, so it listens on loopback unless configured otherwise.
     const host = ENVIRONMENT.ORTHANC_MANAGER_BIND_ADDRESS || '127.0.0.1';
-    app.listen(PORT, host, () => {
-        loggerService.info(`Orthanc Router Server listening on ${host}:${PORT}`);
+    await new Promise<void>((resolve, reject) => {
+        const server = app.listen(PORT, host);
+        server.once('listening', () => {
+            loggerService.info(`Orthanc Router Server listening on ${host}:${PORT}`);
+            resolve();
+        });
+        server.once('error', (error) => reject(new Error(`Orthanc manager cannot bind ${host}:${PORT}: ${error.message}`)));
     });
 }

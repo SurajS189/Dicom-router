@@ -21,7 +21,6 @@ import { startTrasherSystem } from './router-manager/utilities/trasher';
 import { reportProcessingQueue } from './router-manager/reports-manager/queues/retrieve-reports.queue';
 import { reportDeliveryQueue } from './router-manager/reports-manager/queues/report-delivery.queue';
 import { initDb } from './router-manager/db-manager/knex';
-import net from 'net';
 import path from 'node:path';
 import os from 'node:os';
 import { startModalitySync } from './service/control/modality-sync';
@@ -36,6 +35,7 @@ import { beginReport, check, endReport, report } from './router-manager/utilitie
 import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
 import { startRadioPolling } from './router-manager/radio/radio-polling';
 import { startRouterHeartbeat } from './router-manager/heartbeat/heartbeat-service';
+import { acquireRouterSingleton } from './router-manager/utilities/router-singleton';
 
 async function InitializingDB() {
     try {
@@ -56,44 +56,6 @@ async function InitializingDB() {
         report('fail', 'Database', (error as Error)?.message ?? 'initialisation failed');
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
     }
-}
-
-const isPortInUse = (port: number): Promise<boolean> =>
-    new Promise((resolve) => {
-        const socket = net.connect(port);
-        socket.setTimeout(CONSTANT.IS_PORT_IN_USE_TIMEOUT);
-        socket.once('connect', () => {
-            socket.destroy();
-            resolve(true);
-        });
-        socket.once('error', () => {
-            socket.destroy();
-            resolve(false);
-        });
-        socket.once('timeout', () => {
-            socket.destroy();
-            resolve(false);
-        });
-    });
-
-async function checkIfRouterAlreadyRunning(): Promise<boolean> {
-    const ports = [
-        ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT,
-        ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT,
-        ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
-    ];
-    if (isLabmatConfigured()) {
-        ports.push(ENVIRONMENT.LABMAT_PORT ?? CONSTANT.LABMAT.PORT);
-    }
-
-    if ((await Promise.all(ports.map(isPortInUse))).some(Boolean)) {
-        console.info('DICOM Router appears to be already running. Check the ports: ', ports.join(', '));
-        return true;
-    }
-
-    report('ok', 'Ports', `free — ${ports.join(', ')}`);
-
-    return false;
 }
 
 async function startAllServers(): Promise<boolean> {
@@ -169,15 +131,26 @@ async function bootstrap(): Promise<void> {
     beginReport();
     report('ok', 'Configuration', `${process.env.HOME ?? '~'}/.spark-dicom-router/config.json`);
 
-    if (await checkIfRouterAlreadyRunning()) {
+    const singleton = await acquireRouterSingleton({
+        managerPort: ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
+    });
+    if (singleton && !singleton.owned) {
+        report('ok', 'Router singleton', `already running (PID ${singleton.status.pid}, started ${singleton.status.startedAt})`);
         // Exit, don't return: modules start setInterval pollers at import time, so a returned
         // duplicate kept polling and (relaunched by the health-checker) left a window open each time.
         process.exit(0);
     }
+    if (singleton?.owned) report('ok', 'Router singleton', `acquired (PID ${singleton.status.pid})`);
 
     await InitializingDB();
     const started = await startAllServers();
     endReport(logFile);
+    if (!started) {
+        // Do not leave a partially started listener alive. WinSW must observe a
+        // failed child so it can record the clear bind error and apply its
+        // normal restart policy.
+        process.exit(1);
+    }
     if (started && process.env.IXC_ROUTER_MANAGED_SERVICE === '1') {
         void checkUpdatesAfterStartup();
         const configPath = process.platform === 'win32' ? windowsServiceConfig
