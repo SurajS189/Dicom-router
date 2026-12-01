@@ -2,6 +2,7 @@ import sql from 'mssql';
 import { inspect } from 'util';
 import { ENVIRONMENT } from '../configuration-manager';
 import { CONSTANT, loggerService } from '../utilities';
+import { buildRisQuery, schemaKey } from './radio-query';
 
 /**
  * One row of the RIS query = ONE STUDY (one tblPt_Invest row), not one visit.
@@ -85,76 +86,36 @@ export async function getPool(): Promise<sql.ConnectionPool> {
 export function dropPool(): void {
     const previous = pool;
     pool = null;
+    risQuery = null;   // re-read the schema on the next connection
     void previous?.close().catch((err) => loggerService.warn(`RADIO: error closing SQL pool: ${inspect(err)}`));
 }
 
 
+let risQuery: { sql: string; missing: string[] } | null = null;
+
+/**
+ * Reads the live schema once per connection, then builds the poll query from it.
+ * ponytail: a column change on the RIS side takes effect only after a reconnect (dropPool).
+ * Re-read on every poll if sites start changing schema while the router runs.
+ */
+async function getRisQuery(p: sql.ConnectionPool): Promise<{ sql: string; missing: string[] }> {
+    if (risQuery) return risQuery;
+    const cols = await p.request().query(`SELECT TABLE_NAME, COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo'`);
+    const schema = new Set<string>(cols.recordset.map((c) => schemaKey(c.TABLE_NAME, c.COLUMN_NAME)));
+    const built = buildRisQuery(schema);   // throws on a missing core column; nothing is cached then
+    if (built.missing.length > 0) {
+        loggerService.warn(`RADIO: optional RIS columns not found, read as NULL: ${built.missing.join(', ')}`);
+    }
+    risQuery = built;
+    return built;
+}
+
 export async function queryRisStudies(lastSeen: string): Promise<RisStudyRow[]> {
-    const pool = await getPool();
-    const result = await pool.request()
-        .input('lastSeen',sql.NVarChar,lastSeen)
-        .query(`
-    SELECT
-        -- one row per investigation (study)
-        ptd.Pt_RegNo        AS VisitId,
-        ptd.Acc_No          AS AccNo,
-        pti.Invest_No       AS StudyId,
-        pti.Type_of_Invest  AS DeptNo,
-        d.Investigation     AS ProcedureName,   -- Scan/Test; modality is derived from this in code
-        iv.InvestView_InView AS ViewName,       -- View, e.g. 'LUMBAR SPINE'
-        pti.Report_Status   AS StatStatus,
-        ptd.Pt_Rep_Date     AS StudyDate,
-
-        -- demographics (tblPt_Details is the populated table; Pt_Reg is empty here)
-        ptd.Pt_Name         AS PatientName,
-        ptd.Pt_Sex          AS Sex,
-        ptd.Pt_Age          AS Age,
-        ptd.TelNo           AS Mobile,
-        ptd.email           AS Email,
-        ptd.Accu            AS CompanyName,      -- partial / verify
-
-        -- referring doctor: ONE per visit (de-duplicated)
-        ref.FP              AS ReferringDoctor,
-        ref.CentreName      AS ReferringInstitution,
-        ref.Address         AS ReferringAddress,
-
-        -- PNDT / relative / history / prescription: ONE per visit
-        pndt.Fa_Hus_Name    AS RelativeName,
-        pndt.USGFindings    AS HistoryText,
-        pndt.RxGiven        AS PrescriptionText,
-        pndt.PNDTNo         AS PNDTNo,
-        pndt.PNDTYNo        AS PNDTYNo,
-
-        -- patient master via Pt_Link -> Pt_Reg: NULL if Pt_Reg is empty
-        reg.UId             AS PatientUId,
-        reg.DOB             AS DOB,
-        reg.Address         AS PatientAddress,
-        reg.Aadhar          AS Aadhaar
-    FROM dbo.tblPt_Details ptd
-    LEFT JOIN dbo.tblPt_Invest pti ON pti.Pt_RegNo = ptd.Pt_RegNo
-    LEFT JOIN dbo.Dept        d    ON d.Dept_No    = pti.Type_of_Invest
-    LEFT JOIN dbo.Invest_View iv   ON iv.View_No   = pti.In_View   -- View_No verified unique: can't multiply rows
-    OUTER APPLY (
-        SELECT TOP 1 adr.FP, adr.CentreName, adr.Address
-        FROM dbo.RefDr rd
-        JOIN dbo.Addresses adr ON adr.Entry_No = rd.RefDr
-        WHERE rd.Pt_RegNo = ptd.Pt_RegNo
-        ORDER BY rd.Category                 -- primary referrer first
-    ) ref
-    OUTER APPLY (
-        SELECT TOP 1 p.Fa_Hus_Name, p.USGFindings, p.RxGiven, p.PNDTNo, p.PNDTYNo
-        FROM dbo.PNDT_F p
-        WHERE p.Pt_RegNo = ptd.Pt_RegNo
-    ) pndt
-    OUTER APPLY (
-        SELECT TOP 1 pr.UId, pr.DOB, pr.Address, pr.Aadhar
-        FROM dbo.Pt_Link pl
-        JOIN dbo.Pt_Reg pr ON pr.PId = pl.PId
-        WHERE pl.Pt_RegNo = ptd.Pt_RegNo
-    ) reg
-    WHERE ptd.Pt_RegNo > @lastSeen
-    ORDER BY ptd.Pt_RegNo;
-  `);
+    const p = await getPool();
+    const { sql: query } = await getRisQuery(p);
+    const result = await p.request()
+        .input('lastSeen', sql.NVarChar, lastSeen)
+        .query(query);
     return result.recordset as RisStudyRow[];
 }
 
