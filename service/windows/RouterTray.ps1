@@ -4,15 +4,13 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 . (Join-Path $PSScriptRoot 'RouterTheme.ps1')
 
-$reopen = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, 'Local\InnovXcare.SparkRouterOpen')
 $mutex = New-Object Threading.Mutex($false, 'Local\InnovXcare.SparkRouterTray')
 if (-not $mutex.WaitOne(0)) {
-    if (-not $AtLogin) { [void]$reopen.Set() }
-    $reopen.Dispose()
     $mutex.Dispose()
     exit
 }
 
+$launcher = Join-Path $PSScriptRoot 'SparkRouterTray.exe'
 $helper = Join-Path $PSScriptRoot 'ixc-router-control-win-x64.exe'
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $status = $menu.Items.Add('Checking router status...')
@@ -24,6 +22,7 @@ $replace = $menu.Items.Add('Replace Configuration...')
 $open = $menu.Items.Add('Open SPARK Router')
 $quit = $menu.Items.Add('Quit Tray...')
 $script:window = $null
+$context = New-Object Windows.Forms.ApplicationContext
 $script:windowButtons = @()
 $script:statusLabel = $null
 $script:updateLabel = $null
@@ -80,19 +79,21 @@ function New-WindowCard([string]$Title) {
 
 function Add-WindowActions($Card, [int]$Count) {
     $actions = New-Object Windows.Forms.TableLayoutPanel
-    $actions.ColumnCount = $Count
+    $actions.ColumnCount = 3
     $actions.RowCount = 1
     $actions.Tag = $Count
     $actions.Dock = 'Top'
     $actions.Height = 34
+    $actions.Padding = New-Object Windows.Forms.Padding(4, 0, 4, 0)
     if ($Count -eq 1) {
-        $actions.ColumnCount = 3
-        $widths = @(20, 60, 20)
+        foreach ($width in @(20, 60, 20)) {
+            [void]$actions.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', $width)))
+        }
     } else {
-        $widths = @(1..$Count | ForEach-Object { 100 / $Count })
-    }
-    foreach ($width in $widths) {
-        [void]$actions.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', $width)))
+        # Keep the middle column empty so both docked buttons leave a visible gap.
+        [void]$actions.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
+        [void]$actions.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Absolute', 12)))
+        [void]$actions.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
     }
     $Card.Controls.Add($actions, 0, 1)
     return $actions
@@ -103,8 +104,8 @@ function Add-WindowButton($Actions, [string]$Title) {
     $button.Text = $Title
     $button.Dock = 'Fill'
     Set-RouterButtonTheme $button
-    $button.Margin = New-Object Windows.Forms.Padding(4, 2, 4, 2)
-    $column = if ($Actions.Tag -eq 1) { 1 } else { $Actions.Controls.Count }
+    $button.Margin = New-Object Windows.Forms.Padding(0, 2, 0, 2)
+    $column = if ($Actions.Tag -eq 1) { 1 } else { 2 * $Actions.Controls.Count }
     $Actions.Controls.Add($button, $column, 0)
     return $button
 }
@@ -114,6 +115,7 @@ function Show-Controls {
         $form = New-Object Windows.Forms.Form
         $form.Text = 'SPARK Router'
         $form.Icon = $tray.Icon
+        $form.ShowIcon = $true
         $form.StartPosition = 'CenterScreen'
         $form.FormBorderStyle = 'FixedSingle'
         $form.MaximizeBox = $false
@@ -131,10 +133,8 @@ function Show-Controls {
         $brand.Size = New-Object Drawing.Size(460, 44)
         $imagePath = Join-Path $PSScriptRoot 'SparkOrange.png'
         if (Test-Path -LiteralPath $imagePath) {
-            $mark = New-Object Windows.Forms.PictureBox
+            $mark = New-RouterLogo
             $mark.Size = New-Object Drawing.Size(36, 36)
-            $mark.SizeMode = 'Zoom'
-            $mark.ImageLocation = $imagePath
             $brand.Controls.Add($mark)
         }
         $name = New-Object Windows.Forms.Label
@@ -155,9 +155,18 @@ function Show-Controls {
         $header.Controls.Add($script:identityLabel)
         $script:identityLabel.BringToFront()
         $panel.Controls.Add($header)
+        $statusRow = New-Object Windows.Forms.FlowLayoutPanel
+        $statusRow.Size = New-Object Drawing.Size(706, 22)
+        $statusRow.WrapContents = $false
         $label = New-Object Windows.Forms.Label
         $label.AutoSize = $true
-        $panel.Controls.Add($label)
+        $statusRow.Controls.Add($label)
+        $script:maintenanceProgress = New-Object Windows.Forms.ProgressBar
+        $script:maintenanceProgress.Size = New-Object Drawing.Size(78, 12)
+        $script:maintenanceProgress.Style = 'Marquee'
+        $script:maintenanceProgress.Visible = $false
+        $statusRow.Controls.Add($script:maintenanceProgress)
+        $panel.Controls.Add($statusRow)
         $script:statusLabel = $label
         $script:updateLabel = New-Object Windows.Forms.Label
         $script:updateLabel.AutoSize = $true
@@ -200,6 +209,7 @@ function Show-Controls {
         $script:connectivityCaption.ForeColor = [Drawing.ColorTranslator]::FromHtml('#BEC3DC')
         $connections.Controls.Add($script:connectivityCaption, 0, 2)
         $grid = New-Object Windows.Forms.DataGridView
+        Set-RouterGridButtonTheme $grid
         $grid.Dock = 'Fill'
         $grid.ReadOnly = $true
         $grid.AllowUserToAddRows = $false
@@ -241,9 +251,11 @@ function Show-Controls {
 
         $update = New-WindowCard 'Updates'
         $cards.Controls.Add($update, 0, 2)
-        $updateActions = Add-WindowActions $update 1
+        $updateActions = Add-WindowActions $update 2
         $updates = Add-WindowButton $updateActions 'Check for Updates...'
         $updates.Add_Click({ Open-Management 'updates' })
+        $updateSettings = Add-WindowButton $updateActions 'Update Settings...'
+        $updateSettings.Add_Click({ Open-Management 'update-settings' })
         $update.Controls.Add($script:updateLabel, 0, 2)
 
         $support = New-WindowCard 'Contact Support'
@@ -417,6 +429,7 @@ function Update-Connectivity {
 
 function Update-Window {
     if ($script:statusLabel) {
+        $script:maintenanceProgress.Visible = [bool]$script:maintenance
         $script:statusLabel.Text = $status.Text
         $script:statusLabel.ForeColor = if ($status.Text -eq 'Router service running') { [Drawing.Color]::LightGreen } else { [Drawing.Color]::White }
     }
@@ -442,7 +455,7 @@ function Update-Window {
 function Open-Management([string]$Mode) {
     $file = Join-Path $PSScriptRoot 'RouterManagement.ps1'
     try {
-        Start-Process -FilePath "$PSHOME\powershell.exe" -Verb RunAs -ArgumentList @(
+        Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Hidden -Verb RunAs -ArgumentList @(
             '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'RemoteSigned',
             '-File', ('"' + $file + '"'), '-Mode', $Mode
         ) -ErrorAction Stop
@@ -472,6 +485,8 @@ function Update-Status {
     $stop.Enabled = $ready -and ($routerState -eq 'Running' -or $checkerState -eq 'Running')
     # Stay available while the router is stopped so a bad configuration can be replaced.
     $replace.Enabled = $ready
+    # Tray items and window buttons share the same service state after every poll.
+    Update-Window
 }
 
 function Invoke-RouterMaintenance([string]$Action, [string]$ConfigPath) {
@@ -483,37 +498,77 @@ function Invoke-RouterMaintenance([string]$Action, [string]$ConfigPath) {
     # Encode the script for the elevated PowerShell; quote the file path as a literal.
     $quotedHelper = "'" + $helper.Replace("'", "''") + "'"
     $quotedPath = "'" + $ConfigPath.Replace("'", "''") + "'"
-    $quotedTheme = "'" + (Join-Path $PSScriptRoot 'RouterTheme.ps1').Replace("'", "''") + "'"
     if ($Action -notin @('start', 'stop', 'replace', 'support-send')) { return }
     $arguments = if ($Action -eq 'replace') { "replace $quotedPath" } else { $Action }
+    $script:maintenanceAction = $Action
+    $script:maintenanceStarted = [DateTime]::UtcNow
+    $folder = Join-Path $PSScriptRoot 'update-status'
+    $script:maintenanceResult = Join-Path $folder ("maintenance-{0}.json" -f [guid]::NewGuid())
+    $quotedResult = "'" + $script:maintenanceResult.Replace("'", "''") + "'"
     $command = @"
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-. $quotedTheme
+`$resultPath = $quotedResult
+`$previous = [DateTime]::UtcNow.AddDays(-1)
+Get-ChildItem -LiteralPath (Split-Path -Parent `$resultPath) -Filter 'maintenance-*.json' -File -ErrorAction SilentlyContinue |
+    Where-Object { `$_.LastWriteTimeUtc -lt `$previous } | Remove-Item -ErrorAction SilentlyContinue
 `$output = & $quotedHelper $arguments 2>&1
-if (`$LASTEXITCODE -eq 0) {
-    if ('$Action' -eq 'support-send') {
-        [void](Show-RouterDialog (`$output -join [Environment]::NewLine) 'SPARK Router')
-    } else {
-        [void](Show-RouterDialog 'Router maintenance complete.' 'SPARK Router')
-    }
-} else {
-    [void](Show-RouterDialog (`$output -join [Environment]::NewLine) 'SPARK Router maintenance failed')
-}
+`$code = `$LASTEXITCODE
+@{ code = `$code; message = (`$output -join [Environment]::NewLine) } |
+    ConvertTo-Json -Compress | Set-Content -LiteralPath `$resultPath -Encoding UTF8
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
     try {
-        $script:maintenance = Start-Process -FilePath "$PSHOME\powershell.exe" -Verb RunAs -PassThru -ArgumentList @(
-            '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', $encoded
+        $script:maintenance = Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Hidden -Verb RunAs -PassThru -ArgumentList @(
+            '-NoProfile', '-NonInteractive', '-STA', '-WindowStyle', 'Hidden', '-EncodedCommand', $encoded
         ) -ErrorAction Stop
         $start.Enabled = $false
         $stop.Enabled = $false
         $replace.Enabled = $false
-        $status.Text = 'Router maintenance in progress...'
-        Update-Window
+        if ($script:window -and $script:window.Visible) {
+            $script:window.TopMost = $true
+            $script:window.Activate()
+        }
+        Update-MaintenanceProgress
     } catch {
         [void](Show-RouterDialog 'Router maintenance requires administrator approval.' 'SPARK Router')
     }
+}
+
+function Update-MaintenanceProgress {
+    $elapsed = [int]([DateTime]::UtcNow - $script:maintenanceStarted).TotalSeconds
+    $message = switch ($script:maintenanceAction) {
+        'start' { 'Starting router' }
+        'stop' { 'Stopping router' }
+        'replace' { 'Applying configuration and restarting router' }
+        default { 'Sending support logs' }
+    }
+    $status.Text = if ($elapsed -ge 15) { "$message... ($elapsed s elapsed)" } else { "$message..." }
+    Update-Window
+}
+
+function Complete-RouterMaintenance {
+    $script:maintenance.Dispose()
+    $script:maintenance = $null
+    if ($script:window) { $script:window.TopMost = $false }
+    Update-Status
+    try {
+        $result = Get-Content -LiteralPath $script:maintenanceResult -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if ($null -eq $result.code) { throw 'Missing maintenance status' }
+        $ok = $result.code -eq 0
+        $message = [string]$result.message
+        if ($ok -and -not $message) {
+            $message = switch ($script:maintenanceAction) {
+                'start' { 'The SPARK Router service started successfully.' }
+                'stop' { 'The SPARK Router service stopped successfully.' }
+                default { 'Router maintenance completed successfully.' }
+            }
+        }
+        if (-not $message) { $message = 'The router maintenance command failed without returning details. Check the service status before retrying.' }
+    } catch {
+        $ok = $false
+        $message = 'The maintenance process ended without returning a result. Check the service status before retrying.'
+    }
+    $title = if ($ok) { 'SPARK Router' } else { 'SPARK Router Maintenance Failed' }
+    [void](Show-RouterDialog $message $title '' $script:window)
 }
 
 $start.Add_Click({ Invoke-RouterMaintenance 'start' '' })
@@ -536,8 +591,19 @@ $replace.Add_Click({
 })
 $open.Add_Click({ Show-Controls })
 $quit.Add_Click({
-    if (Confirm-QuitTray) { [Windows.Forms.Application]::Exit() }
+    if (Confirm-QuitTray) { $context.ExitThread() }
 })
+
+$script:shownModalitySyncFailure = $null
+function Show-ModalitySyncFailure {
+    try {
+        $statusPath = Join-Path $PSScriptRoot 'update-status\modality-sync-failed.json'
+        $failure = Get-Content -LiteralPath $statusPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    } catch { return }
+    if (-not $failure.id -or $failure.id -eq $script:shownModalitySyncFailure) { return }
+    $script:shownModalitySyncFailure = $failure.id
+    [void](Show-RouterDialog 'Your modality changes are saved locally. SPARK could not sync them after three attempts and will stop retrying. Check the cloud connection or contact support.' 'Modality Sync Failed')
+}
 
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 3000
@@ -546,31 +612,35 @@ $timer.Add_Tick({
     $version = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
     if ($version -and $version -ne $initialVersion) {
         $script:relaunch = $true
-        [Windows.Forms.Application]::Exit()
+        $context.ExitThread()
         return
     }
-    if ($reopen.WaitOne(0)) { Show-Controls }
     Update-Connectivity
-    if ($script:maintenance -and -not $script:maintenance.HasExited) { return }
     if ($script:maintenance) {
-        $script:maintenance.Dispose()
-        $script:maintenance = $null
+        if ($script:maintenance.HasExited) { Complete-RouterMaintenance } else { Update-MaintenanceProgress }
+        return
     }
     Update-Status
+    Show-ModalitySyncFailure
 })
 
 $tray = New-Object Windows.Forms.NotifyIcon
 $tray.ContextMenuStrip = $menu
 $iconPath = Join-Path $PSScriptRoot 'SparkOrange.ico'
-$customIcon = if (Test-Path -LiteralPath $iconPath) { New-Object Drawing.Icon($iconPath) }
+$customIcon = try {
+    if (Test-Path -LiteralPath $iconPath) { [Drawing.Icon]::new($iconPath) }
+    elseif (Test-Path -LiteralPath $launcher) { [Drawing.Icon]::ExtractAssociatedIcon($launcher) }
+} catch {
+    if (Test-Path -LiteralPath $launcher) { [Drawing.Icon]::ExtractAssociatedIcon($launcher) }
+}
 $tray.Icon = if ($customIcon) { $customIcon } else { [Drawing.SystemIcons]::Application }
 $tray.Text = 'SPARK Router'
+$tray.Add_DoubleClick({ Show-Controls })
 $tray.Visible = $true
 Update-Status
-if (-not $AtLogin) { Show-Controls }
 $timer.Start()
 try {
-    [Windows.Forms.Application]::Run()
+    [Windows.Forms.Application]::Run($context)
 } finally {
     $timer.Dispose()
     if ($script:connectivityClient) {
@@ -578,17 +648,14 @@ try {
         $script:connectivityClient.Dispose()
     }
     $tray.Dispose()
-    if ($customIcon) { $customIcon.Dispose() }
     $menu.Dispose()
     $mutex.ReleaseMutex()
     $mutex.Dispose()
-    $reopen.Dispose()
     if ($script:window) { $script:window.Dispose() }
+    if ($customIcon) { $customIcon.Dispose() }
+    $context.Dispose()
 }
 
 if ($script:relaunch) {
-    Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList @(
-        '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'RemoteSigned',
-        '-File', ('"' + $PSCommandPath + '"'), '-AtLogin'
-    )
+    Start-Process -FilePath $launcher
 }

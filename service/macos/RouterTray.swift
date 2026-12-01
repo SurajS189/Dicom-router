@@ -19,6 +19,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private var nextConnectivityCheck = Date.distantPast
     private var controlsButtons: [NSButton] = []
     private var timer: Timer?
+    private var shownModalitySyncFailure: String?
+    private let maintenanceProgress = NSProgressIndicator()
+    private var maintenanceStarted: Date?
+    private var maintenanceMessage = ""
     private var busy = false
     private var routerLoaded = false
     private var routerRunning = false
@@ -58,8 +62,11 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         updateActions()
         item.menu = menu
         refresh()
+        checkModalitySyncFailure()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.refresh()
+            self?.updateMaintenanceProgress()
+            self?.checkModalitySyncFailure()
             if let self = self, self.controlsWindow?.isVisible == true, Date() >= self.nextConnectivityCheck {
                 self.checkConnectivity()
             }
@@ -82,10 +89,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
 
-        let startButton = NSButton(title: "Start", target: self, action: #selector(startRouter))
-        let stopButton = NSButton(title: "Stop…", target: self, action: #selector(stopRouter))
-        let changeConfig = NSButton(title: "Change Config…", target: self, action: #selector(replaceConfig))
-        let manageModalities = NSButton(title: "Manage Modalities…", target: self, action: #selector(openModalities))
+        let startButton = SparkButton(title: "Start", target: self, action: #selector(startRouter))
+        let stopButton = SparkButton(title: "Stop…", target: self, action: #selector(stopRouter))
+        let changeConfig = SparkButton(title: "Change Config…", target: self, action: #selector(replaceConfig))
+        let manageModalities = SparkButton(title: "Manage Modalities…", target: self, action: #selector(openModalities))
         controlsButtons = [startButton, stopButton, changeConfig]
         updateActions()
         controlsStatus.stringValue = status.title
@@ -99,7 +106,13 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let title = NSTextField(labelWithString: "SPARK Router")
         title.font = .systemFont(ofSize: 22, weight: .semibold)
         controlsStatus.textColor = .secondaryLabelColor
-        let heading = NSStackView(views: [title, controlsStatus])
+        maintenanceProgress.style = .spinning
+        maintenanceProgress.controlSize = .small
+        maintenanceProgress.isDisplayedWhenStopped = false
+        let statusRow = NSStackView(views: [controlsStatus, maintenanceProgress])
+        statusRow.alignment = .centerY
+        statusRow.spacing = 8
+        let heading = NSStackView(views: [title, statusRow])
         heading.orientation = .vertical
         heading.alignment = .leading
         heading.spacing = 3
@@ -124,11 +137,11 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let service = section("Service", contents: [], buttons: [startButton, stopButton])
         let config = section("Configuration", contents: [], buttons: [changeConfig, manageModalities])
         let updates = section("Updates", contents: [updateNotice], buttons: [
-            NSButton(title: "Check for Updates…", target: self, action: #selector(showUpdates))
+            SparkButton(title: "Check for Updates…", target: self, action: #selector(showUpdates))
         ])
         let support = section("Contact Support", contents: [], buttons: [
-            NSButton(title: "Send Latest Log…", target: self, action: #selector(sendLatestLog)),
-            NSButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs))
+            SparkButton(title: "Send Latest Log…", target: self, action: #selector(sendLatestLog)),
+            SparkButton(title: "Choose Logs…", target: self, action: #selector(chooseLogs))
         ])
         let serviceRow = pairedCards(service, config)
         let supportRow = pairedCards(updates, support)
@@ -168,7 +181,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         return row
     }
 
-    private func section(_ title: String, contents: [NSView], buttons: [NSButton] = []) -> NSStackView {
+    private func section(_ title: String, contents: [NSView], buttons: [SparkButton] = []) -> NSStackView {
         let label = NSTextField(labelWithString: title)
         label.font = .systemFont(ofSize: 13, weight: .semibold)
         label.textColor = RouterTheme.accent
@@ -194,12 +207,27 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 button.topAnchor.constraint(equalTo: centered.topAnchor),
                 button.bottomAnchor.constraint(equalTo: centered.bottomAnchor)
             ])
-        } else if !buttons.isEmpty {
-            let row = NSStackView(views: buttons)
-            row.distribution = .fillEqually
-            row.spacing = 12
+        } else if buttons.count == 2 {
+            let row = NSView()
+            let left = buttons[0]
+            let right = buttons[1]
+            for button in buttons {
+                button.alignsToFullFrame = true
+                button.translatesAutoresizingMaskIntoConstraints = false
+                row.addSubview(button)
+            }
             card.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: card.widthAnchor, constant: -32).isActive = true
+            NSLayoutConstraint.activate([
+                row.widthAnchor.constraint(equalTo: card.widthAnchor, constant: -32),
+                left.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+                right.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+                right.leadingAnchor.constraint(equalTo: left.trailingAnchor, constant: 12),
+                left.widthAnchor.constraint(equalTo: right.widthAnchor),
+                left.topAnchor.constraint(equalTo: row.topAnchor),
+                left.bottomAnchor.constraint(equalTo: row.bottomAnchor),
+                right.topAnchor.constraint(equalTo: row.topAnchor),
+                right.bottomAnchor.constraint(equalTo: row.bottomAnchor)
+            ])
         }
         for content in contents { card.addArrangedSubview(content) }
         return card
@@ -252,7 +280,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 360),
                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
         private var choices: [NSButton] = []
-        private let send = NSButton()
+        private let send = SparkButton()
         private var selection: [String]?
 
         init(logs: [LogEntry]) {
@@ -293,14 +321,14 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, height - scroll.contentSize.height)))
             scroll.reflectScrolledClipView(scroll.contentView)
 
-            let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelSelection))
+            let cancel = SparkButton(title: "Cancel", target: self, action: #selector(cancelSelection))
             cancel.keyEquivalent = "\u{1b}"
             cancel.frame = NSRect(x: 20, y: 15, width: 83, height: 28)
             send.title = "Send Selected Logs"
             send.target = self
             send.action = #selector(sendSelection)
             send.bezelStyle = .rounded
-            send.bezelColor = RouterTheme.accent
+            send.isPrimary = true
             send.frame = NSRect(x: 390, y: 15, width: 170, height: 28)
             send.isEnabled = false
             for view in [logo, title, hint, scroll, cancel, send] { content.addSubview(view) }
@@ -378,6 +406,15 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? "1.0.0"
         guard result["current"] as? String == current, age >= 0, age < 86400 else { return nil }
         return "Update available: SPARK Router \(available)"
+    }
+
+    private func checkModalitySyncFailure() {
+        guard !busy, controlsWindow?.attachedSheet == nil, NSApp.modalWindow == nil,
+              let data = FileManager.default.contents(atPath: "/usr/local/ixc/update-status/modality-sync-failed.json"),
+              let payload = try? JSONDecoder().decode([String: String].self, from: data),
+              let id = payload["id"], id != shownModalitySyncFailure else { return }
+        shownModalitySyncFailure = id
+        report("Modality Sync Failed", "Your modality changes are saved locally. SPARK could not sync them after three attempts and will stop retrying. Check the cloud connection or contact support.")
     }
 
     private func refresh() {
@@ -513,7 +550,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let configuredRIS: [String]?
     }
 
-    private final class ConnectionRefreshButton: NSButton {
+    private final class ConnectionRefreshButton: SparkButton {
         var targetName = ""
     }
 
@@ -584,7 +621,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         renderConnectivity(nil)
     }
 
-    private final class ConnectionHelpButton: NSButton {
+    private final class ConnectionHelpButton: SparkButton {
         var helpTitle = ""
         var helpText = ""
     }
@@ -595,8 +632,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
 
     private func connectionHelp(_ check: String, endpoint: String, detail: String, x: CGFloat, y: CGFloat) -> NSButton {
         let button = ConnectionHelpButton(frame: NSRect(x: x, y: y + 4, width: 24, height: 25))
-        button.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)
-        button.bezelStyle = .texturedRounded
+        button.image = NSImage(systemSymbolName: "questionmark", accessibilityDescription: nil)
+        button.imagePosition = .imageOnly
+        button.contentTintColor = RouterTheme.accent
         button.target = self
         button.action = #selector(showConnectionHelp(_:))
         button.helpTitle = "Troubleshoot \(check) · \(endpoint)"
@@ -621,10 +659,6 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         for (index, entry) in entries.enumerated() {
             let y = height - CGFloat(index + 1) * rowHeight
             let color = entry.connected.map { $0 ? NSColor.systemGreen : NSColor.systemRed } ?? .secondaryLabelColor
-            let light = NSTextField(labelWithString: "●")
-            light.textColor = color
-            light.setAccessibilityElement(false)
-            light.frame = NSRect(x: 0, y: y + 7, width: 19, height: 20)
             let endpoint = entry.name ?? "Cloud (SPARK API)"
             let isModality = entry.name != nil && !entry.detail.isEmpty
             let state = entry.connected.map { $0 ? "Authenticated" : "Connection failed" } ?? "Not checked"
@@ -635,31 +669,28 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             name.frame = NSRect(x: 21, y: y + 7, width: width - 350, height: 20)
             name.toolTip = "\(endpoint) · \(entry.detail)"
             name.setAccessibilityLabel("\(endpoint), \(state). \(entry.detail)")
-            let result = NSTextField(labelWithString: state)
+            let result = NSTextField(labelWithString: "● \(state)")
             result.alignment = .right
             result.textColor = color
-            result.frame = NSRect(x: width - 222, y: y + 7, width: 165, height: 20)
+            result.frame = NSRect(x: width - 197, y: y + 7, width: 139, height: 20)
             result.toolTip = entry.detail
             if isModality {
                 let ping = NSTextField(labelWithString: "● Ping: \(pingState)")
                 ping.textColor = entry.ping?.connected.map { $0 ? .systemGreen : .systemRed } ?? .secondaryLabelColor
-                ping.frame = NSRect(x: width - 316, y: y + 7, width: 115, height: 20)
+                ping.frame = NSRect(x: width - 338, y: y + 7, width: 115, height: 20)
                 ping.toolTip = entry.ping?.detail
                 result.stringValue = "● Verify: \(echoState)"
-                result.frame = NSRect(x: width - 174, y: y + 7, width: 116, height: 20)
                 name.setAccessibilityLabel(endpoint)
-                light.isHidden = true
                 document.addSubview(ping)
                 if entry.ping?.connected != true {
                     document.addSubview(connectionHelp("Ping", endpoint: endpoint, detail: entry.ping?.detail ?? "",
-                                                        x: width - 200, y: y))
+                                                        x: width - 222, y: y))
                 }
             }
             document.addSubview(name)
             if entry.detail.isEmpty {
                 name.setAccessibilityLabel(endpoint)
             } else {
-                document.addSubview(light)
                 document.addSubview(result)
                 if entry.connected != true {
                     document.addSubview(connectionHelp(isModality ? "Verify" : "Cloud", endpoint: endpoint,
@@ -667,7 +698,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 }
                 let button = ConnectionRefreshButton(frame: NSRect(x: width - 29, y: y + 4, width: 25, height: 25))
                 button.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
-                button.bezelStyle = .texturedRounded
+                button.imagePosition = .imageOnly
+                button.contentTintColor = RouterTheme.accent
                 button.target = self
                 button.action = #selector(refreshConnection(_:))
                 button.targetName = entry.name ?? ""
@@ -713,11 +745,30 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func updateMaintenanceProgress() {
+        guard let started = maintenanceStarted else { return }
+        let elapsed = Int(Date().timeIntervalSince(started))
+        let timing = elapsed >= 15 ? " (\(elapsed)s elapsed)" : ""
+        updateStatus(maintenanceMessage + "…" + timing)
+        if let window = controlsWindow, window.isVisible, !window.isMiniaturized, window.attachedSheet == nil, NSApp.modalWindow == nil {
+            // Keep the progress visible without taking keyboard focus from the administrator prompt.
+            window.orderFrontRegardless()
+        }
+    }
+
     private func invoke(_ action: String, argument: String? = nil, target: String? = nil, completion: @escaping (Int32, String) -> Void) {
         guard !busy else { return }
         busy = true
         updateActions()
-        updateStatus("Router maintenance in progress…")
+        switch action {
+        case "start": maintenanceMessage = "Starting router"
+        case "stop": maintenanceMessage = "Stopping router"
+        case "replace", "save-modalities", "save-and-test-modality": maintenanceMessage = "Applying configuration and restarting router"
+        default: maintenanceMessage = "Working"
+        }
+        maintenanceStarted = Date()
+        maintenanceProgress.startAnimation(nil)
+        updateMaintenanceProgress()
         // Ask for administrator authorization only for maintenance. Pass data as quoted arguments.
         let script = """
         on run argv
@@ -734,8 +785,18 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let (code, output) = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + [argument, target].compactMap { $0 })
             DispatchQueue.main.async {
                 self.busy = false
+                self.maintenanceStarted = nil
+                self.maintenanceProgress.stopAnimation(nil)
+                if self.controlsWindow?.isVisible == true, self.controlsWindow?.attachedSheet == nil {
+                    NSApp.activate(ignoringOtherApps: true)
+                    self.controlsWindow?.makeKeyAndOrderFront(nil)
+                }
                 self.refresh()
-                completion(code, output.trimmingCharacters(in: .whitespacesAndNewlines))
+                let details = output.trimmingCharacters(in: .whitespacesAndNewlines)
+                let message = details.contains("(-128)") ? "Administrator approval was canceled."
+                    : details.contains("(-1712)") ? "Administrator authorization or maintenance timed out. Check the service status before retrying."
+                    : details
+                completion(code, message)
             }
         }
     }

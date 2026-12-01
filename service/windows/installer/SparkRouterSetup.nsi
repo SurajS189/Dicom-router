@@ -22,6 +22,8 @@ SetCompressor /SOLID lzma
 !include "nsDialogs.nsh"
 !include "LogicLib.nsh"
 
+!makensis '"RouterTrayLauncher.nsi"' = 0
+
 Name "${APP_NAME}"
 OutFile "..\..\..\build\installer\SparkRouterSetup.exe"
 ; The tray launches the maintenance helper with elevation, so install it under Program Files.
@@ -55,6 +57,7 @@ Function .onInit
     ${EndIf}
     InitPluginsDir
     File /oname=$PLUGINSDIR\pick-config.ps1 "scripts\pick-config.ps1"
+    File /oname=$PLUGINSDIR\start-tray.ps1 "scripts\start-tray.ps1"
     File /oname=$PLUGINSDIR\install-services.ps1 "..\install-services.ps1"
     File /oname=$PLUGINSDIR\check-config.ps1 "scripts\check-config.ps1"
     File /oname=$PLUGINSDIR\vc_redist.x64.exe "redist\vc_redist.x64.exe"
@@ -120,6 +123,7 @@ Section "Install"
     File "${BUILD_DIR}\ixc-router-health-checker-win-x64.exe"
     File "${BUILD_DIR}\WinSW-x64.exe"
     File "${BUILD_DIR}\ixc-router-control-win-x64.exe"
+    File "..\..\..\build\installer\SparkRouterTray.exe"
     File "..\RouterTray.ps1"
     File "..\..\macos\resources\SparkOrange.png"
     File "..\..\macos\resources\SparkOrange.ico"
@@ -158,6 +162,14 @@ Section "Install"
         CopyFiles /SILENT "$ConfigPath" "${SERVICE_DIR_CONFIG}\config.json"
     ${EndIf}
 
+    nsExec::Exec '"$INSTDIR\ixc-router-control-win-x64.exe" initialize-update-settings'
+    Pop $0
+    ${If} $0 != 0
+        SetErrorLevel 1
+        MessageBox MB_ICONSTOP "The Windows update settings could not be initialized. Check the router configuration and try again." /SD IDOK
+        Abort
+    ${EndIf}
+
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-services.ps1" -WinSwPath "$INSTDIR\WinSW-x64.exe" -InstallDir "$INSTDIR"' $0
     ${If} $0 != 0
         SetErrorLevel 1
@@ -165,7 +177,7 @@ Section "Install"
         Abort
     ${EndIf}
 
-    ; A scheduled run exits without installing unless an administrator enabled automatic updates.
+    ; Register the daily update task using the administrator-controlled policy.
 !ifdef WINDOWS_AUTO_UPDATE_SIGNER_SHA256
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -SigningCertificateSha256 "${WINDOWS_AUTO_UPDATE_SIGNER_SHA256}"' $0
 !else
@@ -189,8 +201,8 @@ Section "Install"
     ; Refresh the casing of shortcuts left by older installers.
     Delete "$SMSTARTUP\Spark Router.lnk"
     Delete "$SMPROGRAMS\Spark Router.lnk"
-    CreateShortCut "$SMSTARTUP\SPARK Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1" -AtLogin'
-    CreateShortCut "$SMPROGRAMS\SPARK Router.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$INSTDIR\RouterTray.ps1"'
+    CreateShortCut "$SMSTARTUP\SPARK Router.lnk" "$INSTDIR\SparkRouterTray.exe" '' "$INSTDIR\SparkOrange.ico"
+    CreateShortCut "$SMPROGRAMS\SPARK Router.lnk" "$INSTDIR\SparkRouterTray.exe" '' "$INSTDIR\SparkOrange.ico"
 
     WriteUninstaller "$INSTDIR\uninstall.exe"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "DisplayName" "${APP_NAME}"
@@ -198,6 +210,14 @@ Section "Install"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "Publisher" "InnovXcare"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "InstallLocation" "$INSTDIR"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+
+    ${Unless} ${Silent}
+        nsExec::Exec 'powershell.exe -NoProfile -STA -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\start-tray.ps1" -InstallDir "$INSTDIR"'
+        Pop $0
+        ${If} $0 != 0
+            DetailPrint "The SPARK Router tray will start at the next Windows sign-in."
+        ${EndIf}
+    ${EndUnless}
 
     MessageBox MB_ICONINFORMATION "SPARK Router is installed and running. It starts automatically when this PC starts." /SD IDOK
 SectionEnd
