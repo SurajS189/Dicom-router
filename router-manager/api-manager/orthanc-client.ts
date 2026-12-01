@@ -11,8 +11,12 @@ import { inspect } from 'util';
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL ?? CONSTANT.ORTHANC.STATUS_URL;
 
-// Orthanc's REST API listens on localhost only and is intentionally unauthenticated.
-const orthancHttp = axios.create();
+// Orthanc's REST API requires authentication (R-02, R1-5802).
+const orthancHttp = axios.create({
+    auth: ENVIRONMENT.ORTHANC_API_USERNAME && ENVIRONMENT.ORTHANC_API_PASSWORD
+        ? { username: ENVIRONMENT.ORTHANC_API_USERNAME, password: ENVIRONMENT.ORTHANC_API_PASSWORD }
+        : undefined,
+});
 
 export class OrthancClient {
     /**

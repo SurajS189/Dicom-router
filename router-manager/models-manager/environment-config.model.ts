@@ -30,6 +30,8 @@ export type EnvironmentConfig = {
   DATABASE_SCHEMA?: string;
   ORTHANC_STATUS_URL?: string;
   /** Credential the router uses for Orthanc's REST API; generated on first start (R-02). */
+  ORTHANC_API_USERNAME?: string;
+  ORTHANC_API_PASSWORD?: string;
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: boolean;
   ORTHANC_START_COMMAND_PATH?: string;
   ORTHANC_EXPORT_FOLDER_PATH?: string;

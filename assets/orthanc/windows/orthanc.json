@@ -115,9 +115,14 @@
   // Path to the SSL certificate (meaningful only if SSL is enabled)
   "SslCertificate" : "certificate.pem",
 
-  // The router's REST API is bound to localhost and does not require a login.
-  "HttpServerAddress" : "127.0.0.1",
-  "AuthenticationEnabled" : false,
+  // Whether or not the password protection is enabled
+  "AuthenticationEnabled" : true,
+
+  // The list of the registered users. Because Orthanc uses HTTP
+  // Basic Authentication, the passwords are stored as plain text.
+  "RegisteredUsers" : {
+    // "alice" : "alicePassword"
+  },
 
   /**
    * Network topology
