@@ -26,6 +26,7 @@ $context = New-Object Windows.Forms.ApplicationContext
 $script:windowButtons = @()
 $script:statusLabel = $null
 $script:updateLabel = $null
+$script:updateActionButton = $null
 $versionPath = Join-Path $PSScriptRoot 'version.txt'
 $initialVersion = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
 $script:relaunch = $false
@@ -142,6 +143,17 @@ function Show-Controls {
         $name.AutoSize = $true
         $name.Font = New-Object Drawing.Font('Segoe UI', 16, [Drawing.FontStyle]::Bold)
         $brand.Controls.Add($name)
+        $installedVersion = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
+        $version = New-Object Windows.Forms.Label
+        $version.Text = if ($installedVersion -and $installedVersion.Trim() -match '^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$') {
+            "Version $($installedVersion.Trim())"
+        } else {
+            'Version unavailable'
+        }
+        $version.AutoSize = $true
+        $version.Margin = New-Object Windows.Forms.Padding(12, 12, 0, 0)
+        $version.ForeColor = $script:RouterTheme.Accent
+        $brand.Controls.Add($version)
         $header = New-Object Windows.Forms.Panel
         $header.Size = New-Object Drawing.Size(706, 52)
         $brand.Location = New-Object Drawing.Point(0, 0)
@@ -252,8 +264,9 @@ function Show-Controls {
         $update = New-WindowCard 'Updates'
         $cards.Controls.Add($update, 0, 2)
         $updateActions = Add-WindowActions $update 2
-        $updates = Add-WindowButton $updateActions 'Check for Updates...'
+        $updates = Add-WindowButton $updateActions 'Check Now'
         $updates.Add_Click({ Open-Management 'updates' })
+        $script:updateActionButton = $updates
         $updateSettings = Add-WindowButton $updateActions 'Update Settings...'
         $updateSettings.Add_Click({ Open-Management 'update-settings' })
         $update.Controls.Add($script:updateLabel, 0, 2)
@@ -427,6 +440,42 @@ function Update-Connectivity {
     }
 }
 
+function Get-UpdateCardState {
+    $current = Get-Content -LiteralPath $versionPath -Raw -ErrorAction SilentlyContinue
+    if (-not $current) { return @{ Text = 'Installed version unavailable'; Pending = $false; Available = $false } }
+    $current = $current.Trim()
+    try {
+        $policy = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'update-policy.json') -Raw -ErrorAction Stop |
+            ConvertFrom-Json -ErrorAction Stop
+        if ($policy.windowsSignerSha256 -cnotmatch '^[A-Fa-f0-9]{64}$') {
+            return @{ Text = 'Updates not configured'; Pending = $false; Available = $false }
+        }
+    } catch {
+        return @{ Text = 'Updates not configured'; Pending = $false; Available = $false }
+    }
+    $pending = Join-Path $PSScriptRoot 'pending-update.exe'
+    if (Test-Path -LiteralPath $pending) {
+        $lastResult = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'update-result.txt') -Raw -ErrorAction SilentlyContinue
+        if ($lastResult -match '^SPARK Router ([0-9]+\.[0-9]+\.[0-9]+) downloaded and verified\.' -and $Matches[1] -ne $current) {
+            return @{ Text = "Version $($Matches[1]) downloaded; ready to install"; Pending = $true; Available = $true }
+        }
+    }
+    try {
+        $check = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'update-status\startup.json') -Raw -ErrorAction Stop |
+            ConvertFrom-Json -ErrorAction Stop
+        $age = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - [double]$check.checkedAt
+        if ($check.current -eq $current -and $check.checked -eq $true -and $age -ge 0 -and $age -lt 86400000) {
+            if ($check.available -match '^[0-9]+\.[0-9]+\.[0-9]+$' -and $check.available -ne $current) {
+                return @{ Text = "New version $($check.available) available"; Pending = $false; Available = $true }
+            }
+            return @{ Text = "Version $current up to date at last check"; Pending = $false; Available = $false }
+        }
+    } catch {
+        # A missing or failed check cannot establish that the installed version is current.
+    }
+    return @{ Text = 'Update status unknown; check now'; Pending = $false; Available = $false }
+}
+
 function Update-Window {
     if ($script:statusLabel) {
         $script:maintenanceProgress.Visible = [bool]$script:maintenance
@@ -434,20 +483,10 @@ function Update-Window {
         $script:statusLabel.ForeColor = if ($status.Text -eq 'Router service running') { [Drawing.Color]::LightGreen } else { [Drawing.Color]::White }
     }
     if ($script:updateLabel) {
-        $notice = ''
-        try {
-            $statusFile = Join-Path $PSScriptRoot 'update-status\startup.json'
-            $update = Get-Content -LiteralPath $statusFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-            $current = if ($initialVersion) { $initialVersion.Trim() } else { '1.0.0' }
-            $age = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $update.checkedAt
-            if ($age -ge 0 -and $age -lt 86400000 -and $update.current -eq $current -and $update.available -match '^[0-9]+\.[0-9]+\.[0-9]+$') {
-                $notice = "Update available: SPARK Router $($update.available)"
-            }
-        } catch {
-            # No startup check result is a normal state.
-        }
-        $script:updateLabel.Text = $notice
-        $script:updateLabel.Visible = $notice -ne ''
+        $updateState = Get-UpdateCardState
+        $script:updateLabel.Text = $updateState.Text
+        $script:updateLabel.ForeColor = if ($updateState.Available) { $script:RouterTheme.Accent } else { $script:RouterTheme.Text }
+        $script:updateActionButton.Text = if ($updateState.Pending) { 'Install Now...' } else { 'Check Now' }
     }
     foreach ($button in $script:windowButtons) { $button.Enabled = $button.Tag.Enabled }
 }

@@ -189,11 +189,11 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
 
 const startupInterval = 24 * 60 * 60 * 1000;
 
-async function writeStartupStatus(directory: string, current: string, available?: string): Promise<void> {
+async function writeStartupStatus(directory: string, current: string, available?: string, checked = false): Promise<void> {
     const status = path.join(directory, 'update-status');
     const temporary = path.join(status, randomUUID());
     try {
-        await fs.writeFile(temporary, JSON.stringify({ checkedAt: Date.now(), current, available }), { flag: 'wx', mode: 0o644 });
+        await fs.writeFile(temporary, JSON.stringify({ checkedAt: Date.now(), current, available, checked }), { flag: 'wx', mode: 0o644 });
         await fs.rename(temporary, path.join(status, 'startup.json'));
     } finally {
         await fs.rm(temporary, { force: true });
@@ -208,12 +208,12 @@ export async function checkForStartupUpdate(directory: string): Promise<void> {
         const cached = await fs.readFile(path.join(directory, 'update-status', 'startup.json'), 'utf8')
             .then(value => JSON.parse(value), () => null).catch(() => null);
         const age = Date.now() - (cached?.checkedAt ?? 0);
-        if (cached?.current === current && age >= 0 && age < startupInterval) return;
+        if (cached?.current === current && typeof cached.checked === 'boolean' && age >= 0 && age < startupInterval) return;
 
         // Record the attempt before contacting the feed so crash loops and outages are also throttled.
         await writeStartupStatus(directory, current);
         const release = await findUpdate(directory, 'check', 5000);
-        await writeStartupStatus(directory, current, release?.available);
+        await writeStartupStatus(directory, current, release?.available, true);
     } catch {
         // Startup checks are advisory. The Router Updates command still permits a fresh manual check.
     }
@@ -290,7 +290,7 @@ export async function updateAction(directory: string, action: string, healthy: (
     const mode = action === 'auto-update' ? 'automatic' : action === 'check-update' ? 'check' : 'install';
     const release = await findUpdate(directory, mode);
     if (!release) return 'Automatic updates are disabled.';
-    await writeStartupStatus(directory, release.current, release.available).catch(() => undefined);
+    await writeStartupStatus(directory, release.current, release.available, true).catch(() => undefined);
     if (!release.available) return `SPARK Router ${release.current} is up to date.`;
     if (!release.update) return `SPARK Router ${release.available} is available, but installation requires a compatible rollback package.`;
     if (action === 'check-update') return `SPARK Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
