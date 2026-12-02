@@ -1,3 +1,5 @@
+const { ensureColumns } = require('../migration-helpers');
+
 /**
  * @file  [20260113042105_create_patient.sql]
  * @description Table for patient
@@ -8,7 +10,7 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-    await knex.schema.createTable('tb_patient', (table) => {
+    await knex.schema.createTableIfNotExists('tb_patient', (table) => {
         table.text('id').notNullable().primary();
 
         table.text('name');
@@ -36,6 +38,32 @@ exports.up = async function (knex) {
         table.check('length(emergency_contact) <= 15');
         table.check('uid_number IS NULL OR length(uid_number) = 12');
     });
+
+    // Older installs created this table before Knex recorded migrations. Keep
+    // those patient rows and fill in columns introduced by the current schema.
+    await ensureColumns(knex, 'tb_patient', {
+        name: (table) => table.text('name'),
+        email: (table) => table.text('email'),
+        address: (table) => table.text('address'),
+        phone: (table) => table.text('phone'),
+        gender: (table) => table.text('gender'),
+        dob: (table) => table.text('dob'),
+        emergency_contact: (table) => table.text('emergency_contact'),
+        uid_number: (table) => table.text('uid_number'),
+        innovxcare_id: (table) => table.text('innovxcare_id'),
+        external_id: (table) => table.text('external_id'),
+        is_active: (table) => table.boolean('is_active'),
+        created_at: (table) => table.timestamp('created_at'),
+        updated_at: (table) => table.timestamp('updated_at'),
+    });
+    await knex('tb_patient').whereNull('is_active').update({ is_active: true });
+
+    // Preserve the legacy Aadhaar value when upgrading databases that used its
+    // old column name. The compatibility column remains for safe rollback.
+    if (await knex.schema.hasColumn('tb_patient', 'aadhaar_no')) {
+        await knex('tb_patient').whereNull('uid_number').whereNotNull('aadhaar_no')
+            .update({ uid_number: knex.ref('aadhaar_no') });
+    }
 
     // Indexes
     await knex.raw(`
@@ -72,7 +100,6 @@ exports.up = async function (knex) {
     END
   `);
 };
-
 /**
  * @param {import('knex').Knex} knex
  */

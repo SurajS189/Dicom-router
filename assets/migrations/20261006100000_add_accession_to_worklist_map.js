@@ -9,10 +9,14 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-  await knex.schema.alterTable('tb_worklist_map', (table) => {
-    table.text('accession_number').nullable();
-    table.text('patient_id').nullable();
-  });
+  const hasAccession = await knex.schema.hasColumn('tb_worklist_map', 'accession_number');
+  const hasPatientId = await knex.schema.hasColumn('tb_worklist_map', 'patient_id');
+  if (!hasAccession || !hasPatientId) {
+    await knex.schema.alterTable('tb_worklist_map', (table) => {
+      if (!hasAccession) table.text('accession_number').nullable();
+      if (!hasPatientId) table.text('patient_id').nullable();
+    });
+  }
 
   await knex.raw(`
     CREATE INDEX IF NOT EXISTS idx_tb_worklist_map_accession_number

@@ -55,6 +55,7 @@ async function InitializingDB() {
     } catch (error) {
         report('fail', 'Database', (error as Error)?.message ?? 'initialisation failed');
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
+        throw error;
     }
 }
 
@@ -142,7 +143,14 @@ async function bootstrap(): Promise<void> {
     }
     if (singleton?.owned) report('ok', 'Router singleton', `acquired (PID ${singleton.status.pid})`);
 
-    await InitializingDB();
+    try {
+        await InitializingDB();
+    } catch {
+        endReport(logFile);
+        // Don't advertise a healthy router or accept DICOM when its local
+        // database upgrade did not complete. The service manager can retry it.
+        process.exit(1);
+    }
     const started = await startAllServers();
     endReport(logFile);
     if (!started) {

@@ -7,6 +7,7 @@
 import Knex from 'knex';
 import path from 'path';
 import fs from 'fs';
+import { randomUUID } from 'crypto';
 import { getDataDir } from './utilities/path';
 import { CONSTANT, loggerService } from '../utilities';
 import { inspect } from 'util';
@@ -19,6 +20,59 @@ const MIGRATIONS_DIR = path.join(BASE_DIR, CONSTANT.LOCAL_DB.MIGRATION_DIR_NAME)
 
 const DB_DIR = getDataDir(CONSTANT.LOCAL_DB.DEFAULT_DIR_NAME);
 const DB_PATH = path.join(DB_DIR, `${CONSTANT.LOCAL_DB.NAME}.sqlite`);
+
+/**
+ * Snapshot a populated database before applying migrations. This covers both
+ * current installs and legacy databases with no Knex migration ledger. SQLite's
+ * VACUUM INTO produces a consistent snapshot that includes any committed WAL
+ * contents, unlike copying only the main database file.
+ */
+async function snapshotBeforeMigrations(): Promise<string | undefined> {
+    const tables = await knex('sqlite_master')
+        .select('name')
+        .where({ type: 'table' });
+    const tableNames = new Set(tables.map((row: { name: string }) => row.name));
+    const applicationTables = [...tableNames].filter((name) => !name.startsWith('knex_') && name !== 'sqlite_sequence');
+    if (!applicationTables.length) return undefined;
+
+    const files = (await fs.promises.readdir(MIGRATIONS_DIR))
+        .filter((name) => /^\d+.*\.js$/.test(name))
+        .sort();
+    let applied = new Set<string>();
+    if (tableNames.has('knex_migrations')) {
+        const rows = await knex('knex_migrations').select('name');
+        applied = new Set(rows.map((row: { name: string }) => row.name));
+    }
+    const pendingMigrations = files.filter((name) => !applied.has(name));
+    if (!pendingMigrations.length) return undefined;
+
+    const backupDirectory = path.join(DB_DIR, 'backups');
+    await fs.promises.mkdir(backupDirectory, { recursive: true, mode: 0o700 });
+    const markerPath = path.join(backupDirectory, 'migration-in-progress.json');
+    try {
+        const previous = JSON.parse(await fs.promises.readFile(markerPath, 'utf8')) as {
+            pendingMigrations?: string[];
+            backupPath?: string;
+        };
+        if (JSON.stringify(previous.pendingMigrations) === JSON.stringify(pendingMigrations) &&
+            previous.backupPath && fs.existsSync(previous.backupPath)) {
+            loggerService.info(`Reusing the pre-migration SQLite backup at ${previous.backupPath}`);
+            return markerPath;
+        }
+    } catch {
+        // No valid backup marker exists; create a new snapshot below.
+    }
+
+    const backupPath = path.join(backupDirectory, `router-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}.sqlite`);
+    const quotedPath = backupPath.replace(/'/g, "''");
+    await knex.raw(`VACUUM INTO '${quotedPath}'`);
+    await fs.promises.chmod(backupPath, 0o600);
+    const markerTemporaryPath = `${markerPath}.${randomUUID()}.tmp`;
+    await fs.promises.writeFile(markerTemporaryPath, JSON.stringify({ pendingMigrations, backupPath }), { mode: 0o600 });
+    await fs.promises.rename(markerTemporaryPath, markerPath);
+    loggerService.info(`Created a pre-migration SQLite backup at ${backupPath}`);
+    return markerPath;
+}
 
 const knex = Knex({
     client: 'sqlite3',
@@ -50,9 +104,12 @@ export async function initDb(): Promise<void> {
 
         loggerService.info('Checking for pending database migrations...');
 
+        const backupMarkerPath = await snapshotBeforeMigrations();
+
         const [batchNo, log] = await knex.migrate.latest({
             directory: MIGRATIONS_DIR,
         });
+        if (backupMarkerPath) await fs.promises.rm(backupMarkerPath, { force: true });
 
         if (log.length === 0) {
             loggerService.info('Local Router SQLite Database is already up to date. No migrations to apply.');

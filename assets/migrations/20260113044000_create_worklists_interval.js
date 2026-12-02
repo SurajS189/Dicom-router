@@ -1,3 +1,5 @@
+const { ensureColumns } = require('../migration-helpers');
+
 /**
  * @file  [20260113044000_create_worklists_interval.js]
  * @description table to store last worklists fetch timestamp
@@ -8,7 +10,7 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-  await knex.schema.createTable('worklists_interval', (table) => {
+  await knex.schema.createTableIfNotExists('worklists_interval', (table) => {
     table.text('id').notNullable().primary();
     table.text('interval_name').unique();
     table.text('last_fetched_at')
@@ -17,6 +19,12 @@ exports.up = async function (knex) {
     table.text('updated_at')
       .notNullable()
       .defaultTo(knex.raw(`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`));
+  });
+
+  await ensureColumns(knex, 'worklists_interval', {
+    interval_name: (table) => table.text('interval_name'),
+    last_fetched_at: (table) => table.text('last_fetched_at'),
+    updated_at: (table) => table.text('updated_at'),
   });
 
   // Drop trigger if exists (idempotent)
