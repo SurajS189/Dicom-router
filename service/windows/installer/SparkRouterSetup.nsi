@@ -184,7 +184,14 @@ Section "Install"
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR"' $0
 !endif
     ${If} $0 != 0
-        DetailPrint "The automatic update task could not be registered."
+        StrCpy $2 "The automatic update task could not be registered (code $0)."
+        ${If} ${FileExists} "$INSTDIR\update-task-error.txt"
+            FileOpen $1 "$INSTDIR\update-task-error.txt" r
+            FileRead $1 $2
+            FileClose $1
+        ${EndIf}
+        DetailPrint "$2"
+        MessageBox MB_ICONEXCLAMATION|MB_OK "$2$\r$\nSPARK Router is installed and running, but automatic updates are not configured. Contact your administrator." /SD IDOK
     ${EndIf}
 
     ; Earlier versions installed to C:\IXCRouter. The services now run from $INSTDIR, so remove the

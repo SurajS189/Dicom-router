@@ -105,7 +105,7 @@ if ($Mode -eq 'update-settings') {
     $dialog.FormBorderStyle = 'FixedDialog'
     $dialog.MaximizeBox = $false
     $dialog.MinimizeBox = $false
-    $dialog.ClientSize = New-Object Drawing.Size(420, 282)
+    $dialog.ClientSize = New-Object Drawing.Size(420, 326)
     $dialog.Padding = New-Object Windows.Forms.Padding(16)
     Set-RouterFormTheme $dialog
 
@@ -174,13 +174,19 @@ if ($Mode -eq 'update-settings') {
     $hint.Size = New-Object Drawing.Size(388, 31)
     $hint.Text = 'Approval mode waits for Install Update in Check for Updates.'
 
+    $readiness = New-Object Windows.Forms.Label
+    $readiness.Location = New-Object Drawing.Point(16, 233)
+    $readiness.Size = New-Object Drawing.Size(388, 45)
+    $readiness.Text = $settings.readinessMessage
+    $readiness.ForeColor = if ($settings.ready -or -not $settings.automatic) { $script:RouterTheme.Text } else { [Drawing.Color]::DarkOrange }
+
     $cancel = New-Object Windows.Forms.Button
-    $cancel.Location = New-Object Drawing.Point(16, 238)
+    $cancel.Location = New-Object Drawing.Point(16, 282)
     $cancel.Text = 'Cancel'
     $cancel.DialogResult = 'Cancel'
     Set-RouterButtonTheme $cancel
     $save = New-Object Windows.Forms.Button
-    $save.Location = New-Object Drawing.Point(282, 238)
+    $save.Location = New-Object Drawing.Point(282, 282)
     $save.Width = 122
     $save.Text = 'Save Settings'
     Set-RouterButtonTheme $save
@@ -200,7 +206,7 @@ if ($Mode -eq 'update-settings') {
             Show-RouterMessage $saved.Text 'Could not save update settings'
         }
     })
-    $dialog.Controls.AddRange(@($header, $modeLabel, $updateModes, $timeLabel, $timeField, $hint, $cancel, $save))
+    $dialog.Controls.AddRange(@($header, $modeLabel, $updateModes, $timeLabel, $timeField, $hint, $readiness, $cancel, $save))
     $dialog.AcceptButton = $save
     $dialog.CancelButton = $cancel
     try {

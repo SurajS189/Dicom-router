@@ -64,7 +64,34 @@ export async function loadWindowsUpdateSettings(directory: string) {
         if (error.code === 'ENOENT') return '{}';
         throw error;
     });
-    return resolveWindowsUpdateSettings(preferences, JSON.parse(contents.replace(/^\uFEFF/, '')));
+    const policy = JSON.parse(contents.replace(/^\uFEFF/, '')) as Policy;
+    const settings = resolveWindowsUpdateSettings(preferences, policy);
+    const trustedPolicy = /^[a-fA-F0-9]{64}$/.test(policy.windowsSignerSha256 ?? '');
+    let taskRegistered = false;
+    if (process.platform === 'win32') {
+        try {
+            await execute('schtasks.exe', ['/Query', '/TN', 'Spark Router Update'], { windowsHide: true });
+            taskRegistered = true;
+        } catch {
+            // A missing or inaccessible task cannot run scheduled updates.
+        }
+    }
+    const ready = trustedPolicy && taskRegistered;
+    const missing = [
+        !trustedPolicy && 'trusted signing policy',
+        !taskRegistered && 'Windows scheduled task',
+    ].filter(Boolean);
+    return {
+        ...settings,
+        trustedPolicy,
+        taskRegistered,
+        ready,
+        readinessMessage: !settings.automatic
+            ? 'Scheduled updates are disabled.'
+            : ready
+                ? `Automatic updates are configured for ${settings.updateTime}.`
+                : `Automatic updates are not configured. Missing: ${missing.join(' and ')}.`,
+    };
 }
 
 function httpsURL(value: string): URL {

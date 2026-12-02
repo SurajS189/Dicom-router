@@ -4,6 +4,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$errorPath = Join-Path $InstallDir 'update-task-error.txt'
+try {
 # Provision only on first install. Upgrades preserve the site's auto-update setting.
 $policy = Join-Path $InstallDir 'update-policy.json'
 if ($SigningCertificateSha256 -and -not (Test-Path -LiteralPath $policy)) {
@@ -33,3 +35,17 @@ $action = New-ScheduledTaskAction -Execute $helper -Argument 'auto-update'
 $trigger = New-ScheduledTaskTrigger -Daily -At ([DateTime]::Today.Add([TimeSpan]::ParseExact($updateTime, 'hh\:mm', [Globalization.CultureInfo]::InvariantCulture)))
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName 'Spark Router Update' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+$registered = Get-ScheduledTask -TaskName 'Spark Router Update' -ErrorAction Stop
+if ($registered.State -eq 'Disabled' -or
+    $registered.Actions.Count -ne 1 -or
+    $registered.Actions[0].Execute -ne $helper -or
+    $registered.Actions[0].Arguments -ne 'auto-update') {
+    throw 'The Spark Router Update scheduled task could not be verified after registration.'
+}
+Remove-Item -LiteralPath $errorPath -Force -ErrorAction SilentlyContinue
+} catch {
+    $message = "Automatic update task setup failed: $($_.Exception.Message)"
+    Set-Content -LiteralPath $errorPath -Value $message -Encoding UTF8
+    Write-Error $message
+    exit 1
+}
