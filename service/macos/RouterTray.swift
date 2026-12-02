@@ -105,6 +105,12 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         logo.heightAnchor.constraint(equalToConstant: 40).isActive = true
         let title = NSTextField(labelWithString: "SPARK Router")
         title.font = .systemFont(ofSize: 22, weight: .semibold)
+        let version = NSTextField(labelWithString: Self.installedVersionText())
+        version.font = .systemFont(ofSize: 13, weight: .medium)
+        version.textColor = RouterTheme.accent
+        let titleRow = NSStackView(views: [title, version])
+        titleRow.alignment = .centerY
+        titleRow.spacing = 10
         controlsStatus.textColor = .secondaryLabelColor
         maintenanceProgress.style = .spinning
         maintenanceProgress.controlSize = .small
@@ -112,7 +118,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         let statusRow = NSStackView(views: [controlsStatus, maintenanceProgress])
         statusRow.alignment = .centerY
         statusRow.spacing = 8
-        let heading = NSStackView(views: [title, statusRow])
+        let heading = NSStackView(views: [titleRow, statusRow])
         heading.orientation = .vertical
         heading.alignment = .leading
         heading.spacing = 3
@@ -392,6 +398,17 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             $0.trimmingCharacters(in: .whitespaces) == "state = running"
         }
         return (code == 0, code == 0 && running)
+    }
+
+    private static func installedVersionText() -> String {
+        // The macOS installer writes the installed release to this shared file.
+        let versionPath = URL(fileURLWithPath: "/usr/local/ixc/version.txt")
+        guard let version = try? String(contentsOf: versionPath, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+              version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$"#, options: .regularExpression) != nil else {
+            return "Version unavailable"
+        }
+        return "Version \(version)"
     }
 
     private static func startupUpdateNotice() -> String? {
