@@ -7,9 +7,16 @@
 import axios from 'axios';
 import { CONSTANT, loggerService } from '../utilities';
 import { ENVIRONMENT } from '../configuration-manager';
-import { inspect } from 'util';
+import { orthancErrorSummary } from './orthanc-error-summary';
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL ?? CONSTANT.ORTHANC.STATUS_URL;
+
+// Orthanc's REST API requires authentication (R-02, R1-5802).
+const orthancHttp = axios.create({
+    auth: ENVIRONMENT.ORTHANC_API_USERNAME && ENVIRONMENT.ORTHANC_API_PASSWORD
+        ? { username: ENVIRONMENT.ORTHANC_API_USERNAME, password: ENVIRONMENT.ORTHANC_API_PASSWORD }
+        : undefined,
+});
 
 export class OrthancClient {
     /**
@@ -19,11 +26,11 @@ export class OrthancClient {
      */
     static async checkOrthancStatus() {
         try {
-            const response = await axios.get(`${orthancStatusURL}/system`);
+            const response = await orthancHttp.get(`${orthancStatusURL}/system`);
 
             return response.status === CONSTANT.STATUS_CODE.SUCCESS;
         } catch (error) {
-            loggerService.error(`OrthancClient: checkOrthancStatus, Check orthanc status error: ${inspect(error)}`);
+            loggerService.error(`OrthancClient: checkOrthancStatus: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }
@@ -37,11 +44,11 @@ export class OrthancClient {
      */
     static async fetchStudies() {
         try {
-            const { data: studyIds } = await axios.get(`${orthancStatusURL}/studies`);
+            const { data: studyIds } = await orthancHttp.get(`${orthancStatusURL}/studies`);
 
             return studyIds;
         } catch (error) {
-            loggerService.error(`OrthancClient: fetchStudies, Fetch studies error: ${inspect(error)}`);
+            loggerService.error(`OrthancClient: fetchStudies: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }
@@ -56,11 +63,11 @@ export class OrthancClient {
      */
     static async fetchStudyDetails(studyId: string) {
         try {
-            const { data: study } = await axios.get(`${orthancStatusURL}/studies/${studyId}`);
+            const { data: study } = await orthancHttp.get(`${orthancStatusURL}/studies/${studyId}`);
 
             return study;
         } catch (error) {
-            loggerService.error(`OrthancClient: fetchStudyDetails, Fetch studies error: ${inspect(error)}`);
+            loggerService.error(`OrthancClient: fetchStudyDetails: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }
@@ -75,9 +82,9 @@ export class OrthancClient {
      */
     static async deleteStudy(studyId: any) {
         try {
-            await axios.delete(`${orthancStatusURL}/studies/${studyId}`);
+            await orthancHttp.delete(`${orthancStatusURL}/studies/${studyId}`);
         } catch (error) {
-            loggerService.error(`OrthancClient: deleteStudies, Delete studies error: ${inspect(error)}`);
+            loggerService.error(`OrthancClient: deleteStudies: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }

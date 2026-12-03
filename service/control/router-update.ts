@@ -1,11 +1,12 @@
 import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { OperatorError } from './local-diagnostics';
+import { windowsServiceConfig } from './service-actions';
 import { isNewerRelease, isReleaseVersion, parseWindowsRelease, windowsFeed } from './windows-release';
 
 const execute = promisify(execFile);
@@ -16,9 +17,82 @@ const maxPackageSize = 768 * 1024 * 1024;
 
 type LegacyPackage = { version: string; url: string; sha256: string };
 type Package = LegacyPackage | ReturnType<typeof parseWindowsRelease>;
-type Update = { latest: Package; previous: Package } | { latest: Package; signerSha256: string };
-type ReleaseCheck = { current: string; available?: string; update?: Update };
-type Policy = { manifestUrl: string; publicKey: string; automatic?: boolean; windowsSignerSha256?: string };
+type Update = { latest: Package; previous: Package } | { latest: ReturnType<typeof parseWindowsRelease>; signerSha256: string };
+type ReleaseCheck = { current: string; available?: string; update?: Update; approvalRequired?: boolean };
+type Policy = { manifestUrl: string; publicKey: string; automatic?: boolean; requireApproval?: boolean; updateTime?: string; windowsSignerSha256?: string };
+
+type UpdatePreferences = { automatic?: boolean; requireApproval?: boolean; updateTime?: string };
+
+export function validateWindowsUpdatePreferences(value: unknown): UpdatePreferences {
+    if (value === undefined) return {};
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new OperatorError('WINDOWS_UPDATE must be a JSON object.');
+    }
+    const preferences = value as UpdatePreferences;
+    for (const key of ['automatic', 'requireApproval'] as const) {
+        if (preferences[key] !== undefined && typeof preferences[key] !== 'boolean') {
+            throw new OperatorError(`WINDOWS_UPDATE.${key} must be true or false.`);
+        }
+    }
+    if (preferences.updateTime !== undefined &&
+        (typeof preferences.updateTime !== 'string' || !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(preferences.updateTime))) {
+        throw new OperatorError('WINDOWS_UPDATE.updateTime must be a local time in 24-hour HH:mm format.');
+    }
+    return preferences;
+}
+
+async function readWindowsUpdatePreferences(): Promise<UpdatePreferences> {
+    const contents = await fs.readFile(windowsServiceConfig, 'utf8').catch(error => {
+        if (error.code === 'ENOENT') return '{}';
+        throw error;
+    });
+    return validateWindowsUpdatePreferences(JSON.parse(contents.replace(/^\uFEFF/, '')).WINDOWS_UPDATE);
+}
+
+export function resolveWindowsUpdateSettings(value: unknown, legacy: UpdatePreferences = {}) {
+    const preferences = validateWindowsUpdatePreferences(value);
+    return {
+        automatic: preferences.automatic ?? legacy.automatic ?? true,
+        requireApproval: preferences.requireApproval ?? legacy.requireApproval ?? false,
+        updateTime: preferences.updateTime ?? legacy.updateTime ?? '03:15',
+    };
+}
+
+export async function loadWindowsUpdateSettings(directory: string) {
+    const preferences = await readWindowsUpdatePreferences();
+    const contents = await fs.readFile(path.join(directory, 'update-policy.json'), 'utf8').catch(error => {
+        if (error.code === 'ENOENT') return '{}';
+        throw error;
+    });
+    const policy = JSON.parse(contents.replace(/^\uFEFF/, '')) as Policy;
+    const settings = resolveWindowsUpdateSettings(preferences, policy);
+    const trustedPolicy = /^[a-fA-F0-9]{64}$/.test(policy.windowsSignerSha256 ?? '');
+    let taskRegistered = false;
+    if (process.platform === 'win32') {
+        try {
+            await execute('schtasks.exe', ['/Query', '/TN', 'Spark Router Update'], { windowsHide: true });
+            taskRegistered = true;
+        } catch {
+            // A missing or inaccessible task cannot run scheduled updates.
+        }
+    }
+    const ready = trustedPolicy && taskRegistered;
+    const missing = [
+        !trustedPolicy && 'trusted signing policy',
+        !taskRegistered && 'Windows scheduled task',
+    ].filter(Boolean);
+    return {
+        ...settings,
+        trustedPolicy,
+        taskRegistered,
+        ready,
+        readinessMessage: !settings.automatic
+            ? 'Scheduled updates are disabled.'
+            : ready
+                ? `Automatic updates are configured for ${settings.updateTime}.`
+                : `Automatic updates are not configured. Missing: ${missing.join(' and ')}.`,
+    };
+}
 
 function httpsURL(value: string): URL {
     const url = new URL(value);
@@ -61,10 +135,13 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
     const contents = await fs.readFile(path.join(directory, 'update-policy.json'), 'utf8').catch(() => '');
     if (!contents && automatic) return undefined;
     if (!contents) throw new OperatorError('Update policy has not been configured by an administrator.');
-    const policy = JSON.parse(contents) as Policy;
-    if (automatic && policy.automatic !== true) return undefined;
+    const policy = JSON.parse(contents.replace(/^\uFEFF/, '')) as Policy;
+    const windows = process.platform === 'win32';
+    const preferences = windows ? await readWindowsUpdatePreferences() : {};
+    const enabled = preferences.automatic ?? policy.automatic;
+    if (automatic && (windows ? enabled === false : enabled !== true)) return undefined;
     const current = await installedVersion(directory);
-    if (process.platform === 'win32') {
+    if (windows) {
         if (!/^[a-fA-F0-9]{64}$/.test(policy.windowsSignerSha256 ?? '')) {
             throw new OperatorError('The expected SPARK Windows signing certificate has not been configured.');
         }
@@ -72,7 +149,12 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
         if (!response.ok) throw new OperatorError('The Windows update feed is unavailable.');
         const latest = parseWindowsRelease((await boundedBody(response, 64 * 1024)).toString('utf8'));
         if (!isNewerRelease(latest.version, current)) return { current };
-        return { current, available: latest.version, update: { latest, signerSha256: policy.windowsSignerSha256!.toUpperCase() } };
+        return {
+            current,
+            available: latest.version,
+            update: { latest, signerSha256: policy.windowsSignerSha256!.toUpperCase() },
+            approvalRequired: (preferences.requireApproval ?? policy.requireApproval) === true,
+        };
     }
     const response = await fetch(httpsURL(policy.manifestUrl), { redirect: 'error', signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw new OperatorError('The update feed is unavailable.');
@@ -107,11 +189,11 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
 
 const startupInterval = 24 * 60 * 60 * 1000;
 
-async function writeStartupStatus(directory: string, current: string, available?: string): Promise<void> {
+async function writeStartupStatus(directory: string, current: string, available?: string, checked = false): Promise<void> {
     const status = path.join(directory, 'update-status');
     const temporary = path.join(status, randomUUID());
     try {
-        await fs.writeFile(temporary, JSON.stringify({ checkedAt: Date.now(), current, available }), { flag: 'wx', mode: 0o644 });
+        await fs.writeFile(temporary, JSON.stringify({ checkedAt: Date.now(), current, available, checked }), { flag: 'wx', mode: 0o644 });
         await fs.rename(temporary, path.join(status, 'startup.json'));
     } finally {
         await fs.rm(temporary, { force: true });
@@ -126,12 +208,12 @@ export async function checkForStartupUpdate(directory: string): Promise<void> {
         const cached = await fs.readFile(path.join(directory, 'update-status', 'startup.json'), 'utf8')
             .then(value => JSON.parse(value), () => null).catch(() => null);
         const age = Date.now() - (cached?.checkedAt ?? 0);
-        if (cached?.current === current && age >= 0 && age < startupInterval) return;
+        if (cached?.current === current && typeof cached.checked === 'boolean' && age >= 0 && age < startupInterval) return;
 
         // Record the attempt before contacting the feed so crash loops and outages are also throttled.
         await writeStartupStatus(directory, current);
         const release = await findUpdate(directory, 'check', 5000);
-        await writeStartupStatus(directory, current, release?.available);
+        await writeStartupStatus(directory, current, release?.available, true);
     } catch {
         // Startup checks are advisory. The Router Updates command still permits a fresh manual check.
     }
@@ -188,19 +270,35 @@ async function verifyInstaller(file: string, expected?: { version: string; signe
     }
 }
 
-export async function updateAction(directory: string, action: string, healthy: () => Promise<void>): Promise<string> {
+// The cache lives beside the elevated helper and is only reused for matching feed bytes.
+async function matchesCachedRelease(file: string, sha512: string): Promise<boolean> {
+    try {
+        const hash = createHash('sha512');
+        for await (const chunk of createReadStream(file)) hash.update(chunk);
+        return hash.digest('base64') === sha512;
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+        throw error;
+    }
+}
+
+export async function updateAction(directory: string, action: string, healthy: () => Promise<void>, approvedVersion?: string): Promise<string> {
     if (action === 'update-status') {
         return (await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8').catch(() => 'No update attempts recorded.')).trim();
     }
-    if (mac && action === 'auto-update') return 'Automatic updates are disabled on macOS.';
+    if (process.platform === 'darwin' && action === 'auto-update') return 'Automatic updates are disabled on macOS.';
     const mode = action === 'auto-update' ? 'automatic' : action === 'check-update' ? 'check' : 'install';
     const release = await findUpdate(directory, mode);
     if (!release) return 'Automatic updates are disabled.';
-    await writeStartupStatus(directory, release.current, release.available).catch(() => undefined);
+    await writeStartupStatus(directory, release.current, release.available, true).catch(() => undefined);
     if (!release.available) return `SPARK Router ${release.current} is up to date.`;
     if (!release.update) return `SPARK Router ${release.available} is available, but installation requires a compatible rollback package.`;
     if (action === 'check-update') return `SPARK Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
     const { update } = release;
+    const downloadOnly = mode === 'automatic' && release.approvalRequired === true;
+    if (mode === 'install' && (release.approvalRequired || approvedVersion !== undefined) && approvedVersion !== release.available) {
+        throw new OperatorError('The available release changed or was not approved. Check for updates and approve the current release.');
+    }
     const lock = path.join(directory, '.router-control.lock');
     await fs.mkdir(lock).catch(() => {
         throw new OperatorError('Another router maintenance operation is in progress.');
@@ -211,7 +309,7 @@ export async function updateAction(directory: string, action: string, healthy: (
         if (await installedVersion(directory) !== release.current) {
             throw new OperatorError('The installed version changed during the update check. Check again before installing.');
         }
-        await healthy();
+        if (!downloadOnly) await healthy();
         for (const entry of await fs.readdir(directory)) {
             if (entry.startsWith('.router-update-stage-')) await fs.rm(path.join(directory, entry), { recursive: true, force: true });
         }
@@ -219,10 +317,24 @@ export async function updateAction(directory: string, action: string, healthy: (
         const extension = mac ? 'pkg' : 'exe';
         const upgrade = path.join(stage, `upgrade.${extension}`);
         const rollback = path.join(stage, `rollback.${extension}`);
-        await download(update.latest, upgrade);
         if ('signerSha256' in update) {
+            const pending = path.join(directory, 'pending-update.exe');
+            const cached = await matchesCachedRelease(pending, update.latest.sha512);
+            if (cached) await fs.copyFile(pending, upgrade);
+            else await download(update.latest, upgrade);
             await verifyInstaller(upgrade, { version: update.latest.version, signerSha256: update.signerSha256 });
+            if (downloadOnly) {
+                if (!cached) await fs.rename(upgrade, pending);
+                const result = `SPARK Router ${update.latest.version} downloaded and verified. Open Check for Updates to approve installation.`;
+                await fs.writeFile(path.join(directory, 'update-result.txt'), `${result}\n`, { mode: 0o644 });
+                await fs.rm(stage, { recursive: true, force: true });
+                await fs.rmdir(lock);
+                return result;
+            }
+            // The runner owns a separate verified copy before it stops the services.
+            await fs.rm(pending, { force: true });
         } else {
+            await download(update.latest, upgrade);
             await download(update.previous, rollback);
             await verifyInstaller(upgrade);
             await verifyInstaller(rollback);

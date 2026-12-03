@@ -21,7 +21,7 @@ final class ModalityEditor: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         override var isFlipped: Bool { true }
     }
 
-    private final class RowButton: NSButton {
+    private final class RowButton: SparkButton {
         var rowID: UUID?
     }
 
@@ -31,7 +31,7 @@ final class ModalityEditor: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     private let saveAndTest: (String, String, @escaping (SaveTestResult?, String) -> Void) -> Void
     private var rows: [Row]
     private let scroll = NSScrollView()
-    private let save = NSButton()
+    private let save = SparkButton()
     private var window: NSWindow?
     private var payload: String?
     private var testing: UUID?
@@ -69,14 +69,15 @@ final class ModalityEditor: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         title.font = .systemFont(ofSize: 22, weight: .semibold)
         let add = icon("plus.circle", label: "Add modality", color: RouterTheme.accent, action: #selector(addRow))
         add.isBordered = false
+        add.showsSparkBackground = false
         add.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 23, weight: .regular)
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelEditing))
+        let cancel = SparkButton(title: "Cancel", target: self, action: #selector(cancelEditing))
         cancel.keyEquivalent = "\u{1b}"
         save.title = "Save and Restart"
         save.target = self
         save.action = #selector(saveChanges)
         save.bezelStyle = .rounded
-        save.bezelColor = RouterTheme.accent
+        save.isPrimary = true
         save.isEnabled = false
         RouterTheme.apply(to: scroll)
         scroll.hasHorizontalScroller = true
@@ -124,7 +125,7 @@ final class ModalityEditor: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
         button.imagePosition = .imageOnly
         button.contentTintColor = color
-        button.bezelStyle = .texturedRounded
+        button.isBordered = false
         button.toolTip = label
         button.setAccessibilityLabel(label)
         button.target = self
@@ -159,7 +160,7 @@ final class ModalityEditor: NSObject, NSTextFieldDelegate, NSWindowDelegate {
                 return field
             })
             let testButton = icon("arrow.clockwise", label: "Test DICOM connection", color: RouterTheme.accent, action: #selector(testRow(_:)), row: row.id)
-            let help = icon("questionmark.circle", label: "Troubleshoot DICOM connection", color: RouterTheme.accent, action: #selector(helpRow(_:)), row: row.id)
+            let help = icon("questionmark", label: "Troubleshoot DICOM connection", color: RouterTheme.accent, action: #selector(helpRow(_:)), row: row.id)
             let trash = icon("trash", label: "Remove modality", color: .systemRed, action: #selector(removeRow(_:)), row: row.id)
             let status = NSTextField(labelWithString: "")
             status.frame = NSRect(x: 86, y: y + 3, width: 91, height: 20)

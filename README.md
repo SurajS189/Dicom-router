@@ -118,6 +118,29 @@ Before you begin, ensure you have met the following requirements:
 
 ## Configuration (.env)
 
+**Secrets (R-09).** Credentials include `SERVER_API_USERNAME`, `SERVER_API_PASSWORD`, `ORTHANC_API_PASSWORD`,
+`LABMAT_API_KEY`, `RADIO_DB_PASSWORD`, and the `PASSWORD` / `PASSPHRASE` / `TOKEN` / `STATIC_TOKEN` fields inside
+`CONFIGURATION_SERVICE` sources and destinations. Type the plain value in `config.json` as before; on the next start the
+router protects it and replaces the value in the file:
+- **Windows:** `dpapi:<hex>`, protected with DPAPI for the LocalSystem service account on that machine. The tray and
+  background service use the same account context to resolve it.
+- **macOS:** the managed launchd daemon runs as `nobody`, which has no login Keychain. In that mode, values stay in
+  `config.json` as plain text and a warning is logged; restrict read access to the config file. Keychain protection is
+  available only when the router runs as a user with an accessible login Keychain.
+
+When protection is available, the router keeps the plain value only in memory. To change a secret, replace its marker
+with the new plain value. If a protected required value cannot be decrypted, startup fails with instructions to
+re-enter it instead of continuing with an empty credential.
+
+**Manager API key rollout.** FHIR and `/orthanc-mwl` require `X-API-Key` when `MANAGER_API_KEY_HASH` is configured.
+If the hash is absent, enforcement remains disabled temporarily so existing clients continue to work. Provision the
+same key hash to the router and the updated clients together; once the hash is present, missing or incorrect keys are
+rejected.
+
+**DICOM access preflight.** Before upgrading a site, confirm that `DICOM_MODALITIES` contains each modality and that
+its configured AE title matches the modality's calling AE title. Orthanc now refuses to start with an empty modality
+list because strict DICOM access would reject every incoming modality connection.
+
 Update below values in ~/.spark-dicom-router/config.json for local development, sample CONFIGURATION_SERVICE is also added here
 
 ```

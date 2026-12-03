@@ -7,7 +7,8 @@ import CONSTANT from '../../router-manager/utilities/constant';
 import { OperatorError } from './local-diagnostics';
 
 const compress = promisify(gzip);
-const maxLogBytes = 20 * 1024 * 1024;
+const maxLogBytes = 3_000_000;
+const attachmentLimitMessage = 'The selected logs exceed the 3 MB total attachment limit. Select smaller or fewer logs.';
 const maxCompressedBytes = 3 * 1024 * 1024;
 
 const logName = /^\d{4}-[\dT.Z-]+\.log$/;
@@ -29,7 +30,7 @@ async function readLog(directory: string, filename: string, remaining: number): 
     try {
         const stat = await file.stat();
         if (!stat.isFile() || !stat.size) throw new OperatorError('Select a nonempty router log.');
-        if (stat.size > remaining) throw new OperatorError('The selected logs exceed the 20 MB support attachment limit.');
+        if (stat.size > remaining) throw new OperatorError(attachmentLimitMessage);
         const content = Buffer.alloc(stat.size);
         // Snapshot original bytes at the observed size, even if the logger continues appending.
         let offset = 0;
@@ -44,9 +45,12 @@ async function readLog(directory: string, filename: string, remaining: number): 
     }
 }
 
-export async function sendSupportLogs(config: Record<string, unknown>, directory: string, selected?: string): Promise<string> {
+export async function sendSupportLogs(config: Record<string, unknown>, directory: string, selected?: string | string[]): Promise<string> {
     const available = await listSupportLogs(directory);
-    const names = selected ? selected.split(',') : available.slice(0, 1).map(file => file.filename);
+    const latest = available.slice(0, 1).map(file => file.filename);
+    const names = Array.isArray(selected)
+        ? selected.length ? selected : latest
+        : selected ? selected.split(',') : latest;
     if (!names.length) throw new OperatorError('No local router logs were found.');
     if (names.length > 10 || new Set(names).size !== names.length || names.some(name => !available.some(file => file.filename === name))) {
         throw new OperatorError('Select up to ten existing router logs.');
@@ -81,6 +85,7 @@ export async function sendSupportLogs(config: Record<string, unknown>, directory
         if (typeof token !== 'string' || !token) throw new OperatorError('SPARK did not return a router token.');
         const response = await post('/study/support-logs', { logs }, token);
         if (response.status === 404) throw new OperatorError('The configured SPARK backend does not expose the support log endpoint.');
+        if (response.status === 413) throw new OperatorError(attachmentLimitMessage);
         if (response.status === 429) throw new OperatorError('Please wait five minutes before sending logs again.');
         const result = response.ok ? await response.json().catch(() => null) : null;
         if (result?.status !== 'accepted') {

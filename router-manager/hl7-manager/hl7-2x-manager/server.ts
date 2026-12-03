@@ -15,7 +15,8 @@ export async function startHL7Server(): Promise<void> {
     try {
         const PORT: number = ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT;
 
-        const server = new Server();
+        const bindAddress = ENVIRONMENT.HL7_BIND_ADDRESS;
+        const server = new Server(bindAddress ? { bindAddress } : {});
 
         const inboundListener = server.createInbound({ port: PORT }, async(req: InboundRequest, res: any) => {
             loggerService.info(`Message Recieved in HL7 server.`);
@@ -36,6 +37,11 @@ export async function startHL7Server(): Promise<void> {
                 loggerService.error(`Internal processing failed: ${String(error.message).substring(0, 100)}...`);
                 await res.sendResponse('AE');
             }
+        });
+
+        const listening = new Promise<void>((resolve, reject) => {
+            inboundListener.once('listen', () => resolve());
+            inboundListener.once('error', (error: Error) => reject(new Error(`HL7 listener cannot bind ${bindAddress ?? 'all interfaces'}:${PORT}: ${error.message}`)));
         });
 
         inboundListener.on('listen', () => {
@@ -62,7 +68,9 @@ export async function startHL7Server(): Promise<void> {
         process.on('unhandledRejection', (reason) => {
             loggerService.error(`unhandledRejection: ${inspect(reason)}`);
         });
+        await listening;
     } catch (error) {
         loggerService.error(`Fatal error: ${inspect(error)}`);
+        throw error;
     }
 }

@@ -12,6 +12,8 @@ import { StableSeriesData, UploadSeriesInfo } from '../../../models-manager';
 import { inspect } from 'util';
 import { deleteCompletedWorklists } from '../../mwl-manager/controllers/mwl.controller';
 import { WorklistUpdateModel } from '../../../models-manager/worklist.model';
+import { ENVIRONMENT } from '../../../configuration-manager';
+import { readStructuredReportArchive } from './structured-report-archive';
 
 /**
  * Extracts a timestamp from a filename based on the given seriesId.
@@ -58,57 +60,52 @@ const toNumberOrUndefined = (val: string): number | undefined => {
     return Number.isFinite(num) ? num : undefined;
 };
 
-/**
- * Handles pushing the ZIP file in a DICOM series folder to S3 Handler.
- *
- * @param {StableSeriesData} data - Object containing series information (`seriesId`, `studyId`, `seriesFolder`).
- * @returns {Promise<void>} A Promise that resolves once the upload (or retry) is handled.
- *
- */
+async function readLatestSeriesArchive(seriesFolder: string, seriesId: string): Promise<Buffer | undefined> {
+    try {
+        const st = await fsPromises.stat(seriesFolder);
+        if (!st.isDirectory()) throw new Error('Series export path is not a directory.');
+    } catch (error) {
+        loggerService.warn(`Series folder not found for seriesId = ${seriesId}: ${seriesFolder}; error: ${inspect(error)}`);
+        return undefined;
+    }
+
+    const files = await fsPromises.readdir(seriesFolder);
+    const [latestZip] = files
+        .filter(file => file.startsWith(`${seriesId}_`) && file.endsWith('.zip'))
+        .map(file => ({ name: file, timestamp: extractTimestampFromFilename(file, seriesId) }))
+        .filter(file => file.timestamp > 0)
+        .sort((a, b) => b.timestamp - a.timestamp);
+    if (!latestZip) {
+        loggerService.warn(`No ZIPs found in folder for seriesId: ${seriesId}`);
+        return undefined;
+    }
+    return fsPromises.readFile(path.join(seriesFolder, latestZip.name));
+}
+
 export async function imagePushHandler(data: StableSeriesData, worklist: any): Promise<void> {
     const { seriesId, studyId, seriesFolder } = data;
-
-    if (!seriesId || !studyId || !seriesFolder) {
-        throw new Error('Missing seriesId or studyId or seriesFolder.');
-    }
-
-    const seriesFolderPath = seriesFolder;
-
-    try {
-        const st = await fsPromises.stat(seriesFolderPath);
-        if (!st.isDirectory()) {
-            throw new Error(`seriesFolderPath is not a directory: ${seriesFolderPath}`);
-        }
-    } catch (error) {
-        loggerService.warn(`Series folder not found for seriesId = ${seriesId}: ${seriesFolderPath}; error: ${inspect(error)}`);
-        return;
+    const srOnly = ENVIRONMENT.DICOM_CLOUD_UPLOAD_MODE === 'sr-only';
+    // An SR queued while the mode was on has no local archive, even after switching back to all.
+    const verifySR = srOnly || (!seriesFolder && Boolean(data.orthancInstanceId));
+    if (!seriesId || !studyId || (!verifySR && !seriesFolder)) {
+        throw new Error('Missing seriesId, studyId, or seriesFolder.');
     }
 
     try {
+        const srArchive = verifySR
+            ? await readStructuredReportArchive(ENVIRONMENT.ORTHANC_STATUS_URL ?? CONSTANT.ORTHANC.STATUS_URL, data)
+            : undefined;
+        const fileBuffer = verifySR ? srArchive?.bytes : await readLatestSeriesArchive(seriesFolder!, seriesId);
 
-        const files = await fsPromises.readdir(seriesFolderPath);
-        const matchingZips = files
-            .filter(file => file.startsWith(`${seriesId}_`) && file.endsWith('.zip'))
-            .map(file => ({
-                name: file,
-                timestamp: extractTimestampFromFilename(file, seriesId),
-            }))
-            .filter(file => file.timestamp > 0)
-            .sort((a, b) => b.timestamp - a.timestamp);
-
-        if (matchingZips.length === 0) {
-            loggerService.warn(`No ZIPs found in folder for seriesId: ${seriesId}`);
+        if (!fileBuffer) {
+            if (verifySR) loggerService.info(`Cloud upload skipped for series ${seriesId}. No verified SR instance.`);
             return;
         }
 
-        const latestZip = matchingZips[0];
-        const latestZipPath = path.join(seriesFolderPath, latestZip.name);
+        const objectId = srArchive?.objectId ?? seriesId;
+        const uploadInfo = await S3Client.getUploadUrls(studyId, [objectId]);
 
-        const fileBuffer = await fsPromises.readFile(latestZipPath);
-
-        const uploadInfo = await S3Client.getUploadUrls(studyId, [seriesId]);
-
-        const seriesEntry = uploadInfo.series.find((s: UploadSeriesInfo) => s.seriesId === seriesId);
+        const seriesEntry = uploadInfo.series.find((s: UploadSeriesInfo) => s.seriesId === objectId);
         if (!seriesEntry || !seriesEntry.uploadUrl) {
             throw new Error(`Upload URL not found for seriesId: ${seriesId}`);
         }
@@ -125,11 +122,12 @@ export async function imagePushHandler(data: StableSeriesData, worklist: any): P
         await deleteCompletedWorklists(studyId);
 
         // Delete entire folder including all ZIPs
+        if (verifySR || !seriesFolder) return;
         try {
-            await fsPromises.rm(seriesFolderPath, { recursive: true, force: true });
-            loggerService.info(`Deleted folder: ${seriesFolderPath}`);
+            await fsPromises.rm(seriesFolder, { recursive: true, force: true });
+            loggerService.info(`Deleted folder: ${seriesFolder}`);
         } catch (rmErr) {
-            loggerService.warn(`Failed to delete folder: ${seriesFolderPath}: ${inspect((rmErr as Error))}`);
+            loggerService.warn(`Failed to delete folder: ${seriesFolder}: ${inspect((rmErr as Error))}`);
         }
 
     } catch (error) {

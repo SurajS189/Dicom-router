@@ -14,6 +14,7 @@ import { OrthancClient } from '../../api-manager';
 import { CONSTANT, loggerService } from '../../utilities';
 import { initOrthanc } from '../init-orthanc';
 import { inspect } from 'util';
+import { orthancErrorSummary } from '../../api-manager/orthanc-error-summary';
 import { OrthancStableSeriesQueue } from '../s3-manager/workers/stable-series.queue';
 
 const defaultOrthancPath = getDefaultOrthancStartCommandPath();
@@ -67,7 +68,7 @@ async function checkSystemStatus() {
                 loggerService.warn(`Axios error: ${error.message}`);
             }
         } else {
-            loggerService.warn(`Error: ${inspect(error)}`);
+            loggerService.warn(`Orthanc status error: ${orthancErrorSummary(error)}`);
         }
     } finally {
         loggerService.info(`Ending checkSystemStatus()`);
@@ -229,8 +230,8 @@ if (ENVIRONMENT.ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN) {
 }
 
 process.on('uncaughtException', (error) => {
-    loggerService.error(`uncaughtException: ${inspect(error)}`);
+    loggerService.error(`uncaughtException: ${orthancErrorSummary(error)}`);
 });
 process.on('unhandledRejection', (error) => {
-    loggerService.error(`unhandledRejection: ${inspect(error)}`);
+    loggerService.error(`unhandledRejection: ${orthancErrorSummary(error)}`);
 });

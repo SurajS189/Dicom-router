@@ -30,7 +30,7 @@ export type WorklistModel = {
     source?: string,
     transferStatus?: string,
     externalId?: string,
-    // Hints the backend uses to normalize the modality (SR / OT objects); not stored.
+    // Hints used by the backend to normalize SR / OT objects; not stored as worklist fields.
     seriesDescription?: string,
     sopClassUids?: string | string[],
     srTitleCode?: string,

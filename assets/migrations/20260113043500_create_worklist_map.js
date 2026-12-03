@@ -1,3 +1,5 @@
+const { ensureColumns } = require('../migration-helpers');
+
 /**
  * @file  [20260113043500_create_worklist_map.js]
  * @description table to map worklist to study instance (1:1 via study_instance_id)
@@ -7,7 +9,7 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-  await knex.schema.createTable('tb_worklist_map', (table) => {
+  await knex.schema.createTableIfNotExists('tb_worklist_map', (table) => {
     table.text('id').notNullable().primary();
 
     table.text('worklist_id')
@@ -19,6 +21,12 @@ exports.up = async function (knex) {
     table.text('updated_at')
       .notNullable()
       .defaultTo(knex.raw(`(datetime('now'))`));
+  });
+
+  await ensureColumns(knex, 'tb_worklist_map', {
+    worklist_id: (table) => table.text('worklist_id'),
+    study_instance_id: (table) => table.text('study_instance_id'),
+    updated_at: (table) => table.text('updated_at'),
   });
 
   // Unique index to enforce 1:1 (study_instance_id → worklist_id)

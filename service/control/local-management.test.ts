@@ -8,6 +8,8 @@ import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
 import { test } from 'node:test';
 import { checkModality, cloudStatus, connectivityStatus, editModalities, modalityEchoResult, modalitySnapshot, readConfig, refreshConnectivity, verifyModalities } from './local-diagnostics';
+import { withWindowsUpdateDefaults } from './service-configuration';
+import { windowsServiceConfig } from './service-actions';
 import { runUpdate, updateAction } from './router-update';
 
 test('modality changes preserve other config keys and reject stale or invalid input', () => {
@@ -209,6 +211,55 @@ test('updates require a trusted release, valid rollback and verified package byt
     installedVersionChanged = true;
     await assert.rejects(updateAction(dir, 'install-update', healthy), /installed version changed/);
     assert.deepEqual((await fs.readdir(dir)).sort(), ['update-policy.json', 'version.txt']);
+});
+
+test('Windows update defaults are persisted without overwriting site or legacy choices', () => {
+    const original = { DICOM_MODALITIES: {}, WINDOWS_UPDATE: { automatic: false } };
+    const updated = withWindowsUpdateDefaults(JSON.stringify(original), { automatic: true, requireApproval: true });
+    assert.deepEqual(JSON.parse(updated), {
+        ...original,
+        WINDOWS_UPDATE: { automatic: false, requireApproval: true, updateTime: '03:15' },
+    });
+    assert.equal(withWindowsUpdateDefaults(updated, {}), updated);
+    assert.deepEqual(JSON.parse(withWindowsUpdateDefaults('{}', {})).WINDOWS_UPDATE, {
+        automatic: true, requireApproval: false, updateTime: '03:15',
+    });
+});
+
+test('Windows approval mode downloads without touching services and rejects a changed release', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-approval-test-'));
+    t.after(async() => fs.rm(directory, { recursive: true, force: true }));
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...originalPlatform, value: 'win32' });
+    t.after(() => { Object.defineProperty(process, 'platform', originalPlatform); });
+    await fs.writeFile(path.join(directory, 'update-policy.json'), JSON.stringify({
+        requireApproval: true,
+        windowsSignerSha256: 'a'.repeat(64),
+    }));
+    let sitePreferences: object | undefined;
+    const readFile = fs.readFile;
+    t.mock.method(fs, 'readFile', (file: string, encoding: BufferEncoding) =>
+        file === windowsServiceConfig ? Promise.resolve(JSON.stringify({ WINDOWS_UPDATE: sitePreferences })) : readFile(file, encoding));
+    const sha512 = createHash('sha512').update('expected installer').digest('base64');
+    const fetcher = t.mock.method(globalThis, 'fetch', async(url: string | URL) => {
+        if (String(url).endsWith('.yml')) {
+            return new Response(`version: 1.0.2\npath: router.exe\nsha512: ${sha512}\n`);
+        }
+        return new Response('tampered installer');
+    });
+    const healthy = async() => assert.fail('Approval mode must not touch the services before approval');
+    await assert.rejects(updateAction(directory, 'auto-update', healthy), /checksum verification/);
+    assert.equal(fetcher.mock.callCount(), 2);
+    assert.deepEqual(await fs.readdir(directory), ['update-policy.json']);
+    await assert.rejects(updateAction(directory, 'install-update', healthy, '1.0.1'), /check for updates and approve/i);
+    await assert.rejects(updateAction(directory, 'install-update', healthy), /check for updates and approve/i);
+    assert.equal(fetcher.mock.callCount(), 4);
+    sitePreferences = { automatic: false };
+    assert.match(await updateAction(directory, 'auto-update', healthy), /disabled/);
+    assert.equal(fetcher.mock.callCount(), 4);
+    sitePreferences = { updateTime: '25:00' };
+    await assert.rejects(updateAction(directory, 'auto-update', healthy), /HH:mm/);
+    assert.equal(fetcher.mock.callCount(), 4);
 });
 
 test('managed startup checks are advisory and throttle feed attempts for the installed version', { skip: process.platform === 'win32' }, async(t) => {

@@ -9,16 +9,30 @@ import { CONFIGURATION_SERVICE } from './configuration-service.model';
 export type EnvironmentConfig = {
     ROUTER_NAME?: string;
   HL7_PORT?: number;
+  /**
+   * Optional bind addresses (R-12). Orthanc manager defaults to 127.0.0.1 because only Orthanc on this host calls it.
+   * HL7, FHIR and Labmat are left on all interfaces unless set, because hospital systems reach them from the network.
+   */
+  ORTHANC_MANAGER_BIND_ADDRESS?: string;
+  HL7_BIND_ADDRESS?: string;
+  FHIR_BIND_ADDRESS?: string;
+  LABMAT_BIND_ADDRESS?: string;
   FHIR_PORT?: number;
   ORTHANC_MANAGER_PORT?: number;
   LABMAT_PORT?: number;
   /** Plain shared key Labmat sends in X-API-Key; hashed into LABMAT_API_KEY_HASH at load. */
   LABMAT_API_KEY?: string;
   LABMAT_API_KEY_HASH?: string;
+  /** SHA-256 hex of the key that callers of the manager API (3500) and FHIR Patient (3000) send in X-API-Key. */
+  MANAGER_API_KEY_HASH?: string;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;
   ORTHANC_STATUS_URL?: string;
+  DICOM_CLOUD_UPLOAD_MODE?: 'all' | 'sr-only';
+  /** Credential the router uses for Orthanc's REST API; generated on first start (R-02). */
+  ORTHANC_API_USERNAME?: string;
+  ORTHANC_API_PASSWORD?: string;
   ORTHANC_STOP_WHEN_ROUTER_SHUTDOWN: boolean;
   ORTHANC_START_COMMAND_PATH?: string;
   ORTHANC_EXPORT_FOLDER_PATH?: string;
@@ -69,6 +83,7 @@ export type EnvironmentConfig = {
   REPLACE_ORTHANC_BINARY_AND_PLUGIN?: boolean;
   REPLACE_ORTHANC_LUA_SCRIPT?: boolean;
   REPLACE_ORTHANC_RUN_SCRIPT?: boolean;
+  ENABLE_PNG_CONVERSION?: boolean;
   TRASHER_CRON_SCHEDULE: string;
   MAX_LOG_FILE_SIZE_MB: number;
   DICOM_MODALITIES?: Record<string, [string, string, number]>;
