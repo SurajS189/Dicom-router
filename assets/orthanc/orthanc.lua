@@ -482,6 +482,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
       studyDate = itags.StudyDate or "",
       studyNumber = itags.StudyID or "",
       studyDescription = itags.StudyDescription or "",
+      seriesDescription = itags.SeriesDescription or "",
       modality = modality,
       anatomy = "",
       referringPhysician = itags.ReferringPhysicianName or "",
