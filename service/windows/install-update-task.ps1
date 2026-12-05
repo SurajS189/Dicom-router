@@ -1,16 +1,33 @@
 param(
     [Parameter(Mandatory = $true)][string]$InstallDir,
-    [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$SigningCertificateSha256
+    [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$SigningCertificateSha256,
+    [string]$InstallerPath
 )
 
 $ErrorActionPreference = 'Stop'
 $errorPath = Join-Path $InstallDir 'update-task-error.txt'
 try {
-# Provision only on first install. Upgrades preserve the site's auto-update setting.
 $policy = Join-Path $InstallDir 'update-policy.json'
-if ($SigningCertificateSha256 -and -not (Test-Path -LiteralPath $policy)) {
-    @{ windowsSignerSha256 = $SigningCertificateSha256 } |
-        ConvertTo-Json -Compress | Set-Content -LiteralPath $policy -Encoding ASCII
+$signer = $SigningCertificateSha256
+if (-not $signer -and $InstallerPath) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $InstallerPath
+    if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate) {
+        $hash = [Security.Cryptography.SHA256]::Create()
+        try {
+            $signer = [BitConverter]::ToString($hash.ComputeHash($signature.SignerCertificate.RawData)).Replace('-', '')
+        } finally {
+            $hash.Dispose()
+        }
+    }
+}
+if ($signer) {
+    $values = @{}
+    if (Test-Path -LiteralPath $policy) {
+        $existing = Get-Content -LiteralPath $policy -Raw | ConvertFrom-Json
+        foreach ($property in $existing.PSObject.Properties) { $values[$property.Name] = $property.Value }
+    }
+    $values.windowsSignerSha256 = $signer.ToUpperInvariant()
+    $values | ConvertTo-Json -Compress | Set-Content -LiteralPath $policy -Encoding ASCII
 }
 $updateTime = '03:15'
 if (Test-Path -LiteralPath $policy) {

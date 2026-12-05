@@ -22,7 +22,7 @@ makensis -DAPP_VERSION=1.0.1-alpha.4 -DAPP_NUMERIC_VERSION=1.0.1.4 SparkRouterSe
 ```
 Output: `build/installer/SparkRouterSetup.exe`. Set `APP_VERSION` to the exact version published in the YAML. The updater verifies this version from the signed EXE metadata. Set `APP_NUMERIC_VERSION` to the corresponding four-part Windows file version.
 
-To provision Windows auto-update on first install, add `-DWINDOWS_AUTO_UPDATE_SIGNER_SHA256=<fingerprint>` using the SHA-256 fingerprint of the SPARK signing certificate. Sign the final installer through the Windows release pipeline before publishing its SHA-512.
+Sign the final installer through the Windows release pipeline before publishing its SHA-512. A valid installer signature automatically provisions its signer's SHA-256 certificate fingerprint for Windows auto-update. If update packages use a different signing certificate, add `-DWINDOWS_AUTO_UPDATE_SIGNER_SHA256=<fingerprint>` at build time to pin that certificate instead. Unsigned test installers do not configure update trust.
 
 ## Test on a clean Windows PC
 1. Double-click `SparkRouterSetup.exe`. Click **Yes** on the Windows prompt.

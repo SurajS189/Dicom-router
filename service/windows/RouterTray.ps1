@@ -546,10 +546,10 @@ function Get-UpdateCardState {
         $policy = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'update-policy.json') -Raw -ErrorAction Stop |
             ConvertFrom-Json -ErrorAction Stop
         if ($policy.windowsSignerSha256 -cnotmatch '^[A-Fa-f0-9]{64}$') {
-            return @{ Text = 'Updates not configured'; Pending = $false; Available = $false }
+            return @{ Text = 'Update signing certificate not configured'; Pending = $false; Available = $false }
         }
     } catch {
-        return @{ Text = 'Updates not configured'; Pending = $false; Available = $false }
+        return @{ Text = 'Update signing certificate not configured'; Pending = $false; Available = $false }
     }
     $pending = Join-Path $PSScriptRoot 'pending-update.exe'
     if (Test-Path -LiteralPath $pending) {

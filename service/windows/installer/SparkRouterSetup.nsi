@@ -58,6 +58,7 @@ Function .onInit
     InitPluginsDir
     File /oname=$PLUGINSDIR\pick-config.ps1 "scripts\pick-config.ps1"
     File /oname=$PLUGINSDIR\start-tray.ps1 "scripts\start-tray.ps1"
+    File /oname=$PLUGINSDIR\prepare-upgrade.ps1 "scripts\prepare-upgrade.ps1"
     File /oname=$PLUGINSDIR\install-services.ps1 "..\install-services.ps1"
     File /oname=$PLUGINSDIR\check-config.ps1 "scripts\check-config.ps1"
     File /oname=$PLUGINSDIR\vc_redist.x64.exe "redist\vc_redist.x64.exe"
@@ -110,6 +111,13 @@ Function ConfigPageLeave
 FunctionEnd
 
 Section "Install"
+    ; Older tray windows hold the logo file open. Release them before stopping services.
+    ExecWait 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\prepare-upgrade.ps1" -InstallDir "$INSTDIR"' $0
+    ${If} $0 != 0
+        SetErrorLevel 1
+        MessageBox MB_ICONSTOP "SPARK Router could not release its existing tray files (code $0). Close the SPARK Router windows and retry." /SD IDOK
+        Abort
+    ${EndIf}
     ; Release installed binaries before overwriting them during an upgrade.
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\install-services.ps1" -StopOnly' $0
     ${If} $0 != 0
@@ -179,9 +187,9 @@ Section "Install"
 
     ; Register the daily update task using the administrator-controlled policy.
 !ifdef WINDOWS_AUTO_UPDATE_SIGNER_SHA256
-    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -SigningCertificateSha256 "${WINDOWS_AUTO_UPDATE_SIGNER_SHA256}"' $0
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -InstallerPath "$EXEPATH" -SigningCertificateSha256 "${WINDOWS_AUTO_UPDATE_SIGNER_SHA256}"' $0
 !else
-    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR"' $0
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -InstallerPath "$EXEPATH"' $0
 !endif
     ${If} $0 != 0
         StrCpy $2 "The automatic update task could not be registered (code $0)."
@@ -193,6 +201,10 @@ Section "Install"
         DetailPrint "$2"
         MessageBox MB_ICONEXCLAMATION|MB_OK "$2$\r$\nSPARK Router is installed and running, but automatic updates are not configured. Contact your administrator." /SD IDOK
     ${EndIf}
+    ${Unless} ${FileExists} "$INSTDIR\update-policy.json"
+        DetailPrint "Automatic updates require a signed SPARK Router installer. This test installer has no trusted signing certificate."
+        MessageBox MB_ICONEXCLAMATION|MB_OK "SPARK Router is installed, but automatic updates are unavailable because this installer has no trusted signing certificate. Use a signed release build to enable updates." /SD IDOK
+    ${EndUnless}
 
     ; Earlier versions installed to C:\IXCRouter. The services now run from $INSTDIR, so remove the
     ; old program files. Logs and any other files are left, and RMDir only removes an empty folder.

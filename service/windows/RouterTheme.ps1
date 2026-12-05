@@ -142,8 +142,18 @@ function New-RouterLogo {
     $logo = New-Object Windows.Forms.Panel
     if (-not (Test-Path -LiteralPath $script:RouterThemeLogo)) { return $logo }
 
-    # Resample the original transparent PNG for the control's display size.
-    $logo.Tag = [Drawing.Image]::FromFile($script:RouterThemeLogo)
+    # Keep an in-memory copy so the image file can be replaced during an update.
+    $stream = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($script:RouterThemeLogo))
+    try {
+        $image = [Drawing.Image]::FromStream($stream)
+        try {
+            $logo.Tag = [Drawing.Bitmap]::new($image)
+        } finally {
+            $image.Dispose()
+        }
+    } finally {
+        $stream.Dispose()
+    }
     $logo.Add_Paint({
         param($sender, $eventArgs)
         $size = [Math]::Min($sender.ClientSize.Width, $sender.ClientSize.Height)
