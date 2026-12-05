@@ -455,7 +455,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
               let id = payload["id"], id != shownModalitySyncFailure else { return }
         shownModalitySyncFailure = id
         let reason = payload["reason"] ?? "The SPARK API could not synchronize the modality change."
-        report("Modality Sync Failed", "Your modality changes are saved locally. SPARK could not sync them after three attempts and will stop retrying.\n\nLast error: \(reason)\n\nCheck the cloud connection or contact support.")
+        report("Modality Sync Failed", "Your modalities are saved locally. SPARK has not synced them after three attempts and will retry every 30 minutes.\n\nLast error: \(reason)\n\nCheck the cloud connection or contact support.")
     }
 
     private func refresh() {

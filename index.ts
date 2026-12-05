@@ -170,7 +170,7 @@ async function bootstrap(): Promise<void> {
             : path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME, 'config.json');
         startModalitySync(configPath, path.join(path.dirname(process.execPath), 'update-status'),
             () => loggerService.warn('Could not process the local modality sync queue.'),
-            (attempt, limit, reason) => loggerService.warn(`Modality sync attempt ${attempt}/${limit} failed: ${reason}`));
+            (attempt, _warningAttempt, reason) => loggerService.warn(`Modality sync attempt ${attempt} failed: ${reason}`));
         void startConnectivityServer(path.join(path.dirname(process.execPath), 'update-status'), () => connectivityStatus({ ...ENVIRONMENT }),
             (target, snapshot) => refreshConnectivity({ ...ENVIRONMENT }, target, snapshot),
             (files) => sendSupportLogs(

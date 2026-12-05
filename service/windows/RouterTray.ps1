@@ -742,7 +742,7 @@ function Show-ModalitySyncFailure {
     if (-not $failure.id -or $failure.id -eq $script:shownModalitySyncFailure) { return }
     $script:shownModalitySyncFailure = $failure.id
     $reason = if ($failure.reason) { "`n`nLast error: $($failure.reason)" } else { '' }
-    $message = "Your modality changes are saved locally. SPARK could not sync them after three attempts and will stop retrying.$reason`n`nCheck the cloud connection or contact support."
+    $message = "Your modalities are saved locally. SPARK has not synced them after three attempts and will retry every 30 minutes.$reason`n`nCheck the cloud connection or contact support."
     [void](Show-RouterDialog $message 'Modality Sync Failed')
 }
 
