@@ -83,3 +83,29 @@ test('managed startup reconciles backend-only modalities and does not queue dupl
     await processModalitySync(config, directory);
     assert.equal(sent.length, 1);
 });
+
+test('missing or incompatible modality config never deletes backend devices', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-invalid-sync-'));
+    t.after(async() => fs.rm(directory, { recursive: true, force: true }));
+    const config = path.join(directory, 'config.json');
+    const base = { SERVER_API_URL: 'https://spark.example', SERVER_API_USERNAME: 'router', SERVER_API_PASSWORD: 'fixture-only' };
+    await fs.writeFile(config, JSON.stringify(base));
+    await queueModalityReconciliation(config);
+    let posts = 0;
+    t.mock.method(globalThis, 'fetch', async(url: string, options: RequestInit) => {
+        if (url.endsWith('/auth/token')) return Response.json({ accessToken: 'fixture' });
+        if (options.method === 'GET') return Response.json({ devices: [{ name: 'Existing', aeTitle: 'EXIST', host: '192.0.2.1', port: 104 }] });
+        posts++;
+        return Response.json({ status: 'synced' });
+    });
+    const failures: string[] = [];
+    await processModalitySync(config, directory, 0, (_attempt, _limit, reason) => failures.push(reason));
+    assert.equal(posts, 0);
+    assert.match(failures[0], /missing DICOM_MODALITIES/);
+
+    await fs.writeFile(config, JSON.stringify({ ...base, DICOM_MODALITIES: { Scanner: ['SCAN', `${'a'.repeat(96)}.example`, 104] } }));
+    await processModalitySync(config, directory, 30 * 60 * 1000, (_attempt, _limit, reason) => failures.push(reason));
+    assert.equal(posts, 0);
+    assert.match(failures[1], /100 characters/);
+    assert.equal((await fs.readdir(path.join(directory, 'modality-sync'))).length, 1);
+});

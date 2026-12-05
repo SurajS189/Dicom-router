@@ -1,5 +1,5 @@
 # Shared by the normal tray process and the elevated management process.
-$script:RouterThemeLogo = Join-Path $PSScriptRoot 'SparkOrange.png'
+$script:RouterThemeLogo = Join-Path $PSScriptRoot 'SparkOrange-ui.png'
 $script:RouterTheme = @{
     Background = [Drawing.ColorTranslator]::FromHtml('#191A36')
     Surface = [Drawing.ColorTranslator]::FromHtml('#232748')

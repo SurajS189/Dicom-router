@@ -94,9 +94,15 @@ async function send(config: Config) {
         typeof device.aeTitle !== 'string' || typeof device.host !== 'string' || !Number.isInteger(device.port))) {
         throw new Error('SPARK returned an invalid modality list.');
     }
-    const desired = (config.DICOM_MODALITIES ?? {}) as Entries;
+    if (!Object.prototype.hasOwnProperty.call(config, 'DICOM_MODALITIES')) {
+        throw new Error('Router config is missing DICOM_MODALITIES; backend modalities were left unchanged.');
+    }
+    const desired = config.DICOM_MODALITIES as Entries;
     if (!desired || typeof desired !== 'object' || Array.isArray(desired)) throw new Error('Router config has an invalid modality list.');
     if (Object.keys(desired).length > 50) throw new Error('Router config exceeds the SPARK limit of 50 modalities.');
+    if (Object.values(desired).some(fields => !Array.isArray(fields) || typeof fields[1] !== 'string' || fields[1].length > 100)) {
+        throw new Error('Router config contains a modality host that exceeds the SPARK limit of 100 characters.');
+    }
     const active = new Map<string, Modality>(devices.map(device => [device.name, [device.aeTitle, device.host, device.port]]));
     const changes: Change[] = [];
     for (const name of new Set([...active.keys(), ...Object.keys(desired)])) {
@@ -116,7 +122,7 @@ function safeFailureReason(error: unknown): string {
     if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'DNS lookup failed for the configured SPARK API host.';
     if (code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT' || failure?.name === 'AbortError') return 'The SPARK API request timed out.';
     if (code === 'ECONNREFUSED' || code === 'ECONNRESET') return 'The connection to the SPARK API was refused or reset.';
-    if (/^(The configured SPARK API URL is invalid for modality sync\.|SPARK API credentials are missing for modality sync\.|SPARK returned an invalid modality list\.|Router config has an invalid modality list\.|Router config exceeds the SPARK limit of 50 modalities\.)$/.test(failure?.message ?? '')) return failure.message;
+    if (/^(The configured SPARK API URL is invalid for modality sync\.|SPARK API credentials are missing for modality sync\.|SPARK returned an invalid modality list\.|Router config is missing DICOM_MODALITIES; backend modalities were left unchanged\.|Router config has an invalid modality list\.|Router config exceeds the SPARK limit of 50 modalities\.|Router config contains a modality host that exceeds the SPARK limit of 100 characters\.)$/.test(failure?.message ?? '')) return failure.message;
     if (/^(Router authentication failed|Missing router access token|SPARK modality list endpoint returned HTTP \d+|SPARK modality sync endpoint returned HTTP \d+|SPARK did not confirm the modality sync\.)/.test(failure?.message ?? '')) return failure.message;
     return 'The SPARK API could not synchronize the modality change.';
 }

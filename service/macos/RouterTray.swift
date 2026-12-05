@@ -21,9 +21,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private var nextConnectivityCheck = Date.distantPast
     private var nextEndpointRefresh = Date.distantPast
     private var lastConnectivityPort: UInt16?
+    private var lastRouterInstanceId: String?
     private var lastEndpointIPAddresses: [String]?
     private var identityRefreshGeneration: UInt64 = 0
-    private var lastRenderedIdentityGeneration: UInt64 = 0
     private var connectivityRequestIdentityGeneration: UInt64 = 0
     private var controlsButtons: [NSButton] = []
     private var timer: Timer?
@@ -78,10 +78,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             self?.refresh()
             self?.updateMaintenanceProgress()
             self?.checkModalitySyncFailure()
-            if let self = self, self.controlsWindow?.isVisible == true, Date() >= self.nextConnectivityCheck {
+            if let self = self, self.routerRunning, self.controlsWindow?.isVisible == true, Date() >= self.nextConnectivityCheck {
                 self.checkConnectivity()
             }
-            if let self = self, self.controlsWindow?.isVisible == true, Date() >= self.nextEndpointRefresh {
+            if let self = self, self.routerRunning, self.controlsWindow?.isVisible == true, Date() >= self.nextEndpointRefresh {
                 self.checkRouterEndpoint()
             }
         }
@@ -197,8 +197,12 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         if controlsWindow == nil { controlsWindow = makeControlsWindow() }
         NSApp.activate(ignoringOtherApps: true)
         controlsWindow?.makeKeyAndOrderFront(nil)
-        requestIdentityRefresh()
-        checkRouterEndpoint()
+        if routerRunning {
+            requestIdentityRefresh()
+            checkRouterEndpoint()
+        } else {
+            showRouterStopped()
+        }
     }
 
     private func pairedCards(_ first: NSView, _ second: NSView) -> NSStackView {
@@ -472,6 +476,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 guard !self.busy else { return }
                 self.servicesInstalled = installed
                 self.routerLoaded = routerState.loaded
+                let wasRunning = self.routerRunning
                 self.routerRunning = routerState.running
                 self.checkerLoaded = checkerState.loaded
                 self.checkerRunning = checkerState.running
@@ -480,6 +485,12 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 self.updateNotice.stringValue = notice ?? ""
                 self.updateNotice.isHidden = notice == nil
                 self.updateActions()
+                if !routerState.running, wasRunning {
+                    self.showRouterStopped()
+                } else if routerState.running, !wasRunning, self.controlsWindow?.isVisible == true {
+                    self.requestIdentityRefresh()
+                    self.checkRouterEndpoint()
+                }
             }
         }
     }
@@ -592,6 +603,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let ipAddresses: [String]
             let aeTitle: String
             let port: Int
+            let instanceId: String?
         }
         let endpoint: Endpoint?
         let configuredRIS: [String]?
@@ -638,6 +650,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 : nil
             DispatchQueue.main.async {
                 self.connectivityPending = false
+                guard self.routerRunning else {
+                    self.showRouterStopped()
+                    return
+                }
                 guard let snapshot else {
                     if let label { self.connectivityCaption.stringValue = "Could not refresh \(label). Try again." }
                     else { self.connectivityUnavailable() }
@@ -658,15 +674,13 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 } ?? snapshot.checkedAt
                 self.connectivityCaption.stringValue = label.map { "Refreshed \($0)" } ?? "Checked \(time) · \(snapshot.modalities.count) configured modalities"
                 if target == nil,
-                   self.connectivityRequestIdentityGeneration == self.identityRefreshGeneration,
-                   self.connectivityRequestIdentityGeneration > self.lastRenderedIdentityGeneration {
+                   self.connectivityRequestIdentityGeneration == self.identityRefreshGeneration {
                     self.identityLabel.stringValue = [
                         "Router · \(snapshot.identity?.routerName ?? "Unavailable")",
                         "Site · \(snapshot.identity?.siteName ?? "Unavailable")",
                         "Organization · \(snapshot.identity?.orgName ?? "Unavailable")"
                     ].joined(separator: "\n")
                     self.identityLabel.toolTip = self.identityLabel.stringValue
-                    self.lastRenderedIdentityGeneration = self.connectivityRequestIdentityGeneration
                 }
                 if let endpoint = snapshot.endpoint {
                     self.renderEndpoint(endpoint)
@@ -681,6 +695,15 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private func connectivityUnavailable() {
         nextConnectivityCheck = Date().addingTimeInterval(10)
         connectivityCaption.stringValue = "Connectivity monitor unavailable"
+        renderConnectivity(nil)
+    }
+
+    private func showRouterStopped() {
+        guard controlsWindow != nil else { return }
+        connectivityCaption.stringValue = "Router stopped; connections unavailable"
+        identityLabel.stringValue = "Router · Unavailable\nSite · Unavailable\nOrganization · Unavailable"
+        endpointLabel.stringValue = "Router IP · Unavailable     AE Title · Unavailable     DICOM port · Unavailable"
+        endpointLabel.toolTip = "Router endpoint unavailable while the service is stopped."
         renderConnectivity(nil)
     }
 
@@ -700,6 +723,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         if let lastConnectivityPort, lastConnectivityPort != port, controlsWindow?.isVisible == true {
             // The local listener gets a fresh ephemeral port on every router start.
             // A changed port invalidates the prior backend identity snapshot.
+            lastRouterInstanceId = nil
             requestIdentityRefresh()
         }
         lastConnectivityPort = port
@@ -712,11 +736,19 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 : nil
             DispatchQueue.main.async {
                 self.endpointRefreshPending = false
+                guard self.routerRunning else {
+                    self.showRouterStopped()
+                    return
+                }
                 if let endpoint {
+                    let instanceChanged = self.lastRouterInstanceId.map { previous in
+                        endpoint.instanceId.map { $0 != previous } ?? false
+                    } ?? false
+                    if let instanceId = endpoint.instanceId { self.lastRouterInstanceId = instanceId }
                     let addressChanged = self.lastEndpointIPAddresses.map { $0 != endpoint.ipAddresses } ?? false
                     self.lastEndpointIPAddresses = endpoint.ipAddresses
                     self.renderEndpoint(endpoint)
-                    if addressChanged && self.controlsWindow?.isVisible == true {
+                    if (instanceChanged || addressChanged) && self.controlsWindow?.isVisible == true {
                         self.requestIdentityRefresh()
                     }
                 }
@@ -754,8 +786,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     }
 
     private func renderConnectivity(_ snapshot: ConnectivitySnapshot?) {
-        let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: "Waiting for the router")
-        let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: "Waiting for the router") }
+        let unavailable = snapshot == nil && !routerRunning
+        let detail = unavailable ? "Router service unavailable" : "Waiting for the router"
+        let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: detail)
+        let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: detail) }
         var entries = [cloud] + (snapshot?.modalities ?? unknown)
         if !configuredRIS.isEmpty {
             entries.append(ConnectivitySnapshot.Result(name: "3P RIS · " + configuredRIS.joined(separator: ", "), connected: nil, detail: ""))
@@ -770,9 +804,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let color = entry.connected.map { $0 ? NSColor.systemGreen : NSColor.systemRed } ?? .secondaryLabelColor
             let endpoint = entry.name ?? "Cloud (SPARK API)"
             let isModality = entry.name != nil && !entry.detail.isEmpty
-            let state = entry.connected.map { $0 ? "Authenticated" : "Connection failed" } ?? "Not checked"
-            let pingState = entry.ping?.connected.map { $0 ? "reply" : "no reply" } ?? "not checked"
-            let echoState = entry.connected.map { $0 ? "reply" : "failed" } ?? "not checked"
+            let state = entry.connected.map { $0 ? "Authenticated" : "Connection failed" } ?? (unavailable ? "Unavailable" : "Not checked")
+            let pingState = entry.ping?.connected.map { $0 ? "reply" : "no reply" } ?? (unavailable ? "unavailable" : "not checked")
+            let echoState = entry.connected.map { $0 ? "reply" : "failed" } ?? (unavailable ? "unavailable" : "not checked")
             let name = NSTextField(labelWithString: endpoint)
             name.lineBreakMode = .byTruncatingTail
             name.frame = NSRect(x: 21, y: y + 7, width: width - 350, height: 20)
@@ -791,7 +825,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 result.stringValue = "● Verify: \(echoState)"
                 name.setAccessibilityLabel(endpoint)
                 document.addSubview(ping)
-                if entry.ping?.connected != true {
+                if !unavailable && entry.ping?.connected != true {
                     document.addSubview(connectionHelp("Ping", endpoint: endpoint, detail: entry.ping?.detail ?? "",
                                                         x: width - 222, y: y))
                 }
@@ -801,20 +835,22 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 name.setAccessibilityLabel(endpoint)
             } else {
                 document.addSubview(result)
-                if entry.connected != true {
+                if !unavailable && entry.connected != true {
                     document.addSubview(connectionHelp(isModality ? "Verify" : "Cloud", endpoint: endpoint,
                                                         detail: entry.detail, x: width - 55, y: y))
                 }
-                let button = ConnectionRefreshButton(frame: NSRect(x: width - 29, y: y + 4, width: 25, height: 25))
-                button.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
-                button.imagePosition = .imageOnly
-                button.contentTintColor = RouterTheme.accent
-                button.target = self
-                button.action = #selector(refreshConnection(_:))
-                button.targetName = entry.name ?? ""
-                button.toolTip = "Refresh \(endpoint)"
-                button.setAccessibilityLabel("Refresh \(endpoint)")
-                document.addSubview(button)
+                if !unavailable {
+                    let button = ConnectionRefreshButton(frame: NSRect(x: width - 29, y: y + 4, width: 25, height: 25))
+                    button.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+                    button.imagePosition = .imageOnly
+                    button.contentTintColor = RouterTheme.accent
+                    button.target = self
+                    button.action = #selector(refreshConnection(_:))
+                    button.targetName = entry.name ?? ""
+                    button.toolTip = "Refresh \(endpoint)"
+                    button.setAccessibilityLabel("Refresh \(endpoint)")
+                    document.addSubview(button)
+                }
             }
             if index + 1 < entries.count {
                 let separator = NSBox(frame: NSRect(x: 0, y: y, width: width, height: 1))

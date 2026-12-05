@@ -58,7 +58,6 @@ Function .onInit
     InitPluginsDir
     File /oname=$PLUGINSDIR\pick-config.ps1 "scripts\pick-config.ps1"
     File /oname=$PLUGINSDIR\start-tray.ps1 "scripts\start-tray.ps1"
-    File /oname=$PLUGINSDIR\prepare-upgrade.ps1 "scripts\prepare-upgrade.ps1"
     File /oname=$PLUGINSDIR\install-services.ps1 "..\install-services.ps1"
     File /oname=$PLUGINSDIR\check-config.ps1 "scripts\check-config.ps1"
     File /oname=$PLUGINSDIR\vc_redist.x64.exe "redist\vc_redist.x64.exe"
@@ -111,13 +110,6 @@ Function ConfigPageLeave
 FunctionEnd
 
 Section "Install"
-    ; Older tray windows hold the logo file open. Release them before stopping services.
-    ExecWait 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\prepare-upgrade.ps1" -InstallDir "$INSTDIR"' $0
-    ${If} $0 != 0
-        SetErrorLevel 1
-        MessageBox MB_ICONSTOP "SPARK Router could not release its existing tray files (code $0). Close the SPARK Router windows and retry." /SD IDOK
-        Abort
-    ${EndIf}
     ; Release installed binaries before overwriting them during an upgrade.
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\install-services.ps1" -StopOnly' $0
     ${If} $0 != 0
@@ -133,7 +125,9 @@ Section "Install"
     File "${BUILD_DIR}\ixc-router-control-win-x64.exe"
     File "..\..\..\build\installer\SparkRouterTray.exe"
     File "..\RouterTray.ps1"
-    File "..\..\macos\resources\SparkOrange.png"
+    ; Older tray windows may still hold SparkOrange.png open. Use a new asset name
+    ; so a silent upgrade can replace the app without terminating the signed-in tray.
+    File /oname=SparkOrange-ui.png "..\..\macos\resources\SparkOrange.png"
     File "..\..\macos\resources\SparkOrange.ico"
     File "..\RouterManagement.ps1"
     File "..\RouterTheme.ps1"

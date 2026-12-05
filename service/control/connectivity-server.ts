@@ -16,6 +16,7 @@ export async function startConnectivityServer(
     sendSupportLogs?: (_files: string[]) => Promise<string>,
     endpoint?: () => Promise<RouterEndpointInfo>,
 ) {
+    const instanceId = randomUUID();
     let lastCheck = 0;
     let result: ReturnType<typeof connectivityStatus> | undefined;
     let refreshing = false;
@@ -68,7 +69,7 @@ export async function startConnectivityServer(
         if (request.method === 'GET' && pathname === '/endpoint' && query === undefined && endpoint) {
             try {
                 response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-                response.end(JSON.stringify(await endpoint()));
+                response.end(JSON.stringify({ ...await endpoint(), instanceId }));
             } catch {
                 response.writeHead(503).end();
             }

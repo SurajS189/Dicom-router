@@ -24,6 +24,7 @@ test('modality changes preserve other config keys and reject stale or invalid in
     assert.throws(() => editModalities(config, payload({}, 'stale')), /list changed/);
     assert.throws(() => editModalities(config, payload({ Scanner: ['SCANNER', '192.0.2.5', 65536] })), /1 to 65535/);
     assert.throws(() => editModalities(config, payload({ Scanner: ['BAD\\TITLE', '192.0.2.5', 104] })), /AE title/);
+    assert.throws(() => editModalities(config, payload({ Scanner: ['SCANNER', `${'a'.repeat(96)}.example`, 104] })), /at most 100 characters/);
     assert.doesNotMatch(JSON.stringify(snapshot), /fixture-only/);
 });
 
@@ -161,7 +162,7 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     }, async(target, previous) => target === 'CT Scanner' ? {
         ...previous,
         modalities: [{ name: target, connected: true, detail: 'DICOM echo succeeded', ping: pingResult }],
-    } : undefined);
+    } : undefined, undefined, async() => snapshot.endpoint);
     t.after(async() => {
         server.close();
         await fs.rm(dir, { recursive: true, force: true });
@@ -172,6 +173,10 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     const options = { headers: { 'X-Spark-Router-UI': '1' } };
     assert.equal((await fetch(url)).status, 404);
     assert.equal((await fetch(url, { headers: { ...options.headers, Origin: 'https://example.org' } })).status, 404);
+    const endpoint = await (await fetch(`http://127.0.0.1:${port}/endpoint`, options)).json();
+    assert.deepEqual({ ipAddresses: endpoint.ipAddresses, aeTitle: endpoint.aeTitle, port: endpoint.port }, snapshot.endpoint);
+    assert.match(endpoint.instanceId, /^[\da-f-]{36}$/);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/endpoint`, options)).json()).instanceId, endpoint.instanceId);
     assert.equal(checks, 0);
     const fullChecks = Promise.all([fetch(url, options), fetch(url, options)]);
     const refreshStarted = new Promise<void>(resolve => {
