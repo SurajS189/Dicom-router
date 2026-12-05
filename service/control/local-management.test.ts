@@ -1,4 +1,5 @@
 import { startConnectivityServer } from './connectivity-server';
+import { readOrthancServiceConfig } from './config-reader';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
@@ -24,6 +25,27 @@ test('modality changes preserve other config keys and reject stale or invalid in
     assert.throws(() => editModalities(config, payload({ Scanner: ['SCANNER', '192.0.2.5', 65536] })), /1 to 65535/);
     assert.throws(() => editModalities(config, payload({ Scanner: ['BAD\\TITLE', '192.0.2.5', 104] })), /AE title/);
     assert.doesNotMatch(JSON.stringify(snapshot), /fixture-only/);
+});
+
+test('Windows modality verification reads the active Orthanc credential without decrypting a LocalSystem DPAPI marker', { skip: process.platform !== 'win32' }, async(t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-orthanc-config-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    await fs.mkdir(path.join(dir, 'Orthanc'));
+    const configPath = path.join(dir, 'config.json');
+    const original = JSON.stringify({
+        ORTHANC_API_USERNAME: 'router',
+        ORTHANC_API_PASSWORD: 'dpapi:ABCD',
+        SERVER_API_PASSWORD: 'dpapi:EF01',
+        DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] },
+    });
+    await fs.writeFile(configPath, original);
+    await fs.writeFile(path.join(dir, 'Orthanc', 'orthanc.json'), '// Orthanc permits comments.\n{ "RegisteredUsers": { "router": "fixture-password" } }');
+    const resolved = readOrthancServiceConfig(configPath);
+    assert.equal(resolved.ORTHANC_API_PASSWORD, 'fixture-password');
+    assert.equal(resolved.SERVER_API_PASSWORD, 'dpapi:EF01');
+    assert.equal(await fs.readFile(configPath, 'utf8'), original);
+    await fs.writeFile(path.join(dir, 'Orthanc', 'orthanc.json'), JSON.stringify({ RegisteredUsers: { someoneElse: 'fixture-password' } }));
+    assert.throws(() => readOrthancServiceConfig(configPath), /active Orthanc REST credential could not be read/);
 });
 
 test('modality tests use the saved Orthanc entry and verify the live configuration', async(t) => {

@@ -8,7 +8,7 @@ import { daemonPlist, routerService, runServiceCommand, windowsServiceConfig } f
 import { resolveWindowsUpdateSettings, validateWindowsUpdatePreferences } from './router-update';
 import { queueModalitySync } from './modality-sync';
 import { listSupportLogs, sendSupportLogs } from './support-logs';
-import { readServiceConfig } from './config-reader';
+import { readOrthancServiceConfig, readServiceConfig } from './config-reader';
 
 const mac = process.platform === 'darwin';
 const installDir = path.dirname(process.execPath);
@@ -116,9 +116,12 @@ export async function editConfig(operation: ConfigOperation, selected?: string):
     }
     if (operation === 'support-list') return JSON.stringify(await listSupportLogs(path.dirname(config)));
     if (operation === 'support-send') return sendSupportLogs(readServiceConfig(config), path.dirname(config), selected);
-    if (['modalities', 'cloud', 'connectivity', 'echo', 'echo-result', 'verify-modalities'].includes(operation)) {
-        const current = readServiceConfig(config);
-        if (operation === 'modalities') return JSON.stringify(modalitySnapshot(current));
+    if (operation === 'modalities') {
+        return JSON.stringify(modalitySnapshot(readConfig(fs.readFileSync(config, 'utf8').replace(/^\uFEFF/, ''))));
+    }
+    if (['cloud', 'connectivity', 'echo', 'echo-result', 'verify-modalities'].includes(operation)) {
+        const current = ['echo', 'echo-result', 'verify-modalities'].includes(operation)
+            ? readOrthancServiceConfig(config) : readServiceConfig(config);
         if (operation === 'cloud') return cloudStatus(current);
         if (operation === 'connectivity') return JSON.stringify(await connectivityStatus(current));
         if (operation === 'verify-modalities') return verifyModalities(current);
