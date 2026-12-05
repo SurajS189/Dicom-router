@@ -1,5 +1,19 @@
 param([switch]$AtLogin)
 
+# The tray UI runs inside powershell.exe; give its windows their own taskbar identity.
+Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+
+public static class SparkTaskbarIdentity {
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+}
+'@
+$taskbarResult = [SparkTaskbarIdentity]::SetCurrentProcessExplicitAppUserModelID('InnovXcare.SparkRouter')
+if ($taskbarResult -ne 0) {
+    [Runtime.InteropServices.Marshal]::ThrowExceptionForHR($taskbarResult)
+}
+
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 . (Join-Path $PSScriptRoot 'RouterTheme.ps1')
