@@ -197,13 +197,14 @@ function Show-Controls {
         $panel.Controls.Add($script:endpointLabel)
         $script:updateLabel = New-Object Windows.Forms.Label
         $script:updateLabel.AutoSize = $true
+        $script:updateLabel.Margin = New-Object Windows.Forms.Padding(0, 8, 0, 0)
         $cards = New-Object Windows.Forms.TableLayoutPanel
-        $cards.Size = New-Object Drawing.Size(706, 398)
+        $cards.Size = New-Object Drawing.Size(706, 408)
         $cards.ColumnCount = 2
         $cards.RowCount = 3
         [void]$cards.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
         [void]$cards.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
-        foreach ($height in @(94, 194, 110)) {
+        foreach ($height in @(94, 194, 120)) {
             [void]$cards.RowStyles.Add((New-Object Windows.Forms.RowStyle('Absolute', $height)))
         }
         $panel.Controls.Add($cards)
