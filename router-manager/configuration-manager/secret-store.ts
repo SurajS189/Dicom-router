@@ -120,6 +120,24 @@ export function unprotectSecret(stored: string, run: CommandRunner = defaultRunn
     throw new Error('value is not a protected secret');
 }
 
+/** Resolve existing protected values without changing the config file or protecting plain values. */
+export function resolveConfigSecretsReadOnly<T extends ConfigRecord>(config: T, run: CommandRunner = defaultRunner): T {
+    const resolved: ConfigRecord = structuredClone(config);
+    for (const slot of slotsOf(resolved)) {
+        const value = slot.holder[slot.key];
+        if (typeof value !== 'string' || !isProtected(value)) continue;
+        try {
+            slot.holder[slot.key] = unprotectSecret(value, run);
+        } catch (error) {
+            const detail = `[secret-store] ${slot.id} cannot be decrypted on this machine (${(error as Error).message}). Enter the value again in config.json.`;
+            if (REQUIRED_SECRET_CONFIG_KEYS.has(slot.id)) throw new Error(detail);
+            console.error(detail);
+            slot.holder[slot.key] = '';
+        }
+    }
+    return resolved as T;
+}
+
 /** Write through a temp file so a crash cannot leave a half-written config.json. */
 function writeConfigAtomically(configFile: string, config: ConfigRecord): void {
     const tmp = `${configFile}.tmp`;

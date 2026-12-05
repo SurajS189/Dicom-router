@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createSocket } from 'node:dgram';
 import { isIP } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import CONSTANT from '../../router-manager/utilities/constant';
@@ -61,6 +63,55 @@ async function request(url: URL, options: RequestInit = {}) {
 type ConnectivityResult = { connected: boolean | null; detail: string };
 
 type RouterIdentity = { routerName?: string; siteName?: string; orgName?: string };
+export type RouterEndpointInfo = { ipAddresses: string[]; aeTitle: string; port: number };
+type ConnectivitySnapshot = {
+    checkedAt: string;
+    cloud: ConnectivityResult;
+    modalities: Array<{ name: string; ping: ConnectivityResult } & ConnectivityResult>;
+    identity: RouterIdentity;
+    endpoint: RouterEndpointInfo;
+    configuredRIS: string[];
+};
+
+/** Return local IPv4 addresses with the default-route address first when it can be discovered. */
+async function routerIPv4Addresses(): Promise<string[]> {
+    const addresses = Object.values(networkInterfaces()).flatMap(entries => entries ?? [])
+        .filter(entry => entry.family === 'IPv4' && !entry.internal && !entry.address.startsWith('169.254.'))
+        .map(entry => entry.address);
+    const unique = [...new Set(addresses)];
+    if (unique.length < 2) return unique;
+
+    // A UDP connect selects the OS route and local interface without sending a packet.
+    // This avoids platform-specific route parsing while keeping this display-only lookup offline-safe.
+    const primary = await new Promise<string | undefined>(resolve => {
+        const socket = createSocket('udp4');
+        let settled = false;
+        const finish = (address?: string) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            try { socket.close(); } catch { /* The socket can already be closed after a route lookup error. */ }
+            resolve(address);
+        };
+        const timeout = setTimeout(() => finish(), 1000);
+        socket.once('error', () => finish());
+        try {
+            socket.connect(53, '1.1.1.1', () => finish(socket.address().address));
+        } catch {
+            finish();
+        }
+    });
+    return primary && unique.includes(primary) ? [primary, ...unique.filter(address => address !== primary)] : unique;
+}
+
+export async function routerEndpointInfo(config: Config): Promise<RouterEndpointInfo> {
+    const dicomPort = Number(config.DICOM_PORT ?? CONSTANT.ORTHANC.DICOM_PORT);
+    return {
+        ipAddresses: await routerIPv4Addresses(),
+        aeTitle: label(config.DICOM_AETITLE) ?? CONSTANT.ORTHANC.DICOM_AETITLE,
+        port: Number.isInteger(dicomPort) && dicomPort > 0 && dicomPort <= 65535 ? dicomPort : CONSTANT.ORTHANC.DICOM_PORT,
+    };
+}
 
 function label(value: unknown): string | undefined {
     return typeof value === 'string' ? value.trim().slice(0, 160) || undefined : undefined;
@@ -136,19 +187,36 @@ function orthancURL(config: Config, suffix: string): URL {
     return new URL(base.href.replace(/\/$/, '') + suffix);
 }
 
+function orthancAuthorization(config: Config): string {
+    const username = config.ORTHANC_API_USERNAME;
+    const password = config.ORTHANC_API_PASSWORD;
+    if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
+        throw new OperatorError('Orthanc REST API credentials are missing from the router configuration.');
+    }
+    return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
+}
+
+/** Keep Orthanc's protected REST credentials on loopback requests only. */
+function requestOrthanc(config: Config, url: URL, options: RequestInit = {}) {
+    const headers = new Headers(options.headers);
+    headers.set('Authorization', orthancAuthorization(config));
+    return request(url, { ...options, headers });
+}
+
 async function orthancUnavailable(config: Config, signal?: AbortSignal): Promise<string | undefined> {
     try {
-        const response = await request(orthancURL(config, '/system'), { signal });
+        const response = await requestOrthanc(config, orthancURL(config, '/system'), { signal });
         await response.body?.cancel();
         return response.ok ? undefined : `Orthanc unavailable (HTTP ${response.status})`;
-    } catch {
+    } catch (error) {
+        if (error instanceof OperatorError) return error.message;
         return 'Orthanc connection failed or timed out';
     }
 }
 
 async function echoModality(config: Config, id: string, signal?: AbortSignal): Promise<ConnectivityResult> {
     try {
-        const response = await request(orthancURL(config, `/modalities/${encodeURIComponent(id)}/echo`), {
+        const response = await requestOrthanc(config, orthancURL(config, `/modalities/${encodeURIComponent(id)}/echo`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ Timeout: 5 }),
@@ -210,20 +278,22 @@ export async function checkModality(config: Config, id: string): Promise<string>
 }
 
 export async function refreshConnectivity(config: Config, target: string, snapshot: Awaited<ReturnType<typeof connectivityStatus>>, ping = pingModality) {
+    const endpoint = await routerEndpointInfo(config);
     if (!target) {
         const { identity, ...cloud } = await checkSparkAPI(config, true);
         const lastKnownIdentity = identity ?? snapshot.identity;
-        return { ...snapshot, cloud, identity: { ...lastKnownIdentity, routerName: label(config.ROUTER_NAME) ?? lastKnownIdentity.routerName } };
+        return { ...snapshot, cloud, endpoint, identity: { ...lastKnownIdentity, routerName: label(config.ROUTER_NAME) ?? lastKnownIdentity.routerName } };
     }
     if (!Object.prototype.hasOwnProperty.call(modalities(config), target)) return undefined;
     const result = await checkDevice(config, target, orthancUnavailable(config), ping);
     return {
         ...snapshot,
+        endpoint,
         modalities: snapshot.modalities.map(entry => entry.name === target ? result : entry),
     };
 }
 
-export async function connectivityStatus(config: Config, ping = pingModality) {
+export async function connectivityStatus(config: Config, ping = pingModality): Promise<ConnectivitySnapshot> {
     const ids = Object.keys(modalities(config)).sort((a, b) => a.localeCompare(b));
     const deadline = AbortSignal.timeout(35_000);
     const cloudCheck = checkSparkAPI(config, true);
@@ -247,12 +317,13 @@ export async function connectivityStatus(config: Config, ping = pingModality) {
         cloud,
         modalities: devices,
         identity: { ...identity, routerName },
+        endpoint: await routerEndpointInfo(config),
         configuredRIS: configuredRIS(config),
     };
 }
 
 export async function verifyModalities(config: Config): Promise<string> {
-    const response = await request(orthancURL(config, '/modalities?expand'));
+    const response = await requestOrthanc(config, orthancURL(config, '/modalities?expand'));
     if (!response.ok) {
         await response.body?.cancel();
         throw new OperatorError(`Orthanc modality lookup returned HTTP ${response.status}.`);

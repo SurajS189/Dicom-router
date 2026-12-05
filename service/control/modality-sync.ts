@@ -8,7 +8,7 @@ import { readServiceConfig } from './config-reader';
 type Modality = [string, string, number];
 type Entries = Record<string, Modality>;
 type Change = { name: string; before?: Modality; after?: Modality };
-type Job = { id: string; api: string; attempts: number; nextAttempt: number; changes: Change[] };
+type Job = { id: string; api: string; attempts: number; nextAttempt: number; changes: Change[]; lastError?: string };
 type Config = Record<string, unknown>;
 
 const retryInterval = 30 * 60 * 1000;
@@ -52,24 +52,43 @@ async function send(job: Job, config: Config) {
     const { api } = connection(config);
     const username = String(config.SERVER_API_USERNAME ?? '');
     const url = new URL(api);
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
-        api !== job.api || !username || !config.SERVER_API_PASSWORD) {
-        throw new Error('The router configuration does not match the queued change.');
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+        throw new Error('The configured SPARK API URL is invalid for modality sync.');
     }
+    if (api !== job.api) throw new Error('The SPARK API environment changed after this modality change was queued.');
+    if (!username || !config.SERVER_API_PASSWORD) throw new Error('SPARK API credentials are missing for modality sync.');
     const post = (route: string, body: unknown, token?: string) => fetch(`${api}${route}`, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20_000),
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(body),
     });
     const auth = await post('/auth/token', { username, password: config.SERVER_API_PASSWORD });
-    if (!auth.ok) throw new Error('Router authentication failed.');
+    if (!auth.ok) throw new Error(`Router authentication failed (HTTP ${auth.status}).`);
     const { accessToken } = await auth.json();
     if (typeof accessToken !== 'string' || !accessToken) throw new Error('Missing router access token.');
     const response = await post('/study/router-modalities/sync', { changes: job.changes }, accessToken);
-    if (!response.ok || (await response.json()).status !== 'synced') throw new Error('Cloud modality sync failed.');
+    if (!response.ok) throw new Error(`SPARK modality sync endpoint returned HTTP ${response.status}.`);
+    if ((await response.json().catch(() => null))?.status !== 'synced') throw new Error('SPARK did not confirm the modality sync.');
 }
 
-export async function processModalitySync(configPath: string, statusDirectory: string, now = Date.now()) {
+function safeFailureReason(error: unknown): string {
+    const failure = error as Error & { code?: string; cause?: { code?: string } };
+    const code = failure?.cause?.code ?? failure?.code;
+    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'DNS lookup failed for the configured SPARK API host.';
+    if (code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT' || failure?.name === 'AbortError') return 'The SPARK API request timed out.';
+    if (code === 'ECONNREFUSED' || code === 'ECONNRESET') return 'The connection to the SPARK API was refused or reset.';
+    if (/^(The SPARK API environment changed after this modality change was queued\.|The configured SPARK API URL is invalid for modality sync\.|SPARK API credentials are missing for modality sync\.)$/.test(failure?.message ?? '')) return failure.message;
+    if (/^(Router authentication failed|Missing router access token|SPARK modality sync endpoint returned HTTP \d+|SPARK did not confirm the modality sync\.)/.test(failure?.message ?? '')) return failure.message;
+    return 'The SPARK API could not synchronize the modality change.';
+}
+
+export async function processModalitySync(
+    configPath: string,
+    statusDirectory: string,
+    now = Date.now(),
+    // eslint-disable-next-line no-unused-vars -- The base rule treats function type parameters as unused values.
+    onAttemptFailure: (_attempt: number, _limit: number, _reason: string) => void = () => undefined,
+) {
     const directory = path.join(path.dirname(configPath), queueName);
     const files = await fs.readdir(directory).catch(error => {
         if (error.code === 'ENOENT') return [];
@@ -89,22 +108,31 @@ export async function processModalitySync(configPath: string, statusDirectory: s
             await send(job, config);
             await fs.unlink(jobPath);
             return;
-        } catch {
+        } catch (error) {
+            job.lastError = safeFailureReason(error);
+            onAttemptFailure(job.attempts, attemptLimit, job.lastError);
+            await writeJSON(jobPath, job);
             if (job.attempts < attemptLimit) return;
         }
     }
     // The tray reads only the opaque failure ID. Keep the failed job on disk for recovery.
-    await writeJSON(path.join(statusDirectory, 'modality-sync-failed.json'), { id: job.id });
+    await writeJSON(path.join(statusDirectory, 'modality-sync-failed.json'), { id: job.id, reason: job.lastError ?? 'The SPARK API could not synchronize the modality change.' });
     await fs.rename(jobPath, path.join(directory, `${job.id}.failed`));
 }
 
-export function startModalitySync(configPath: string, statusDirectory: string, onError: () => void) {
+export function startModalitySync(
+    configPath: string,
+    statusDirectory: string,
+    onError: () => void,
+    // eslint-disable-next-line no-unused-vars -- The base rule treats function type parameters as unused values.
+    onAttemptFailure: (_attempt: number, _limit: number, _reason: string) => void = () => undefined,
+) {
     let running = false;
     const tick = async() => {
         if (running) return;
         running = true;
         try {
-            await processModalitySync(configPath, statusDirectory);
+            await processModalitySync(configPath, statusDirectory, Date.now(), onAttemptFailure);
         } catch {
             onError();
         } finally {

@@ -27,7 +27,7 @@ test('modality changes preserve other config keys and reject stale or invalid in
 });
 
 test('modality tests use the saved Orthanc entry and verify the live configuration', async(t) => {
-    const config = { ORTHANC_STATUS_URL: 'http://127.0.0.1:8042', DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] } };
+    const config = { ORTHANC_STATUS_URL: 'http://127.0.0.1:8042', ORTHANC_API_USERNAME: 'fixture-user', ORTHANC_API_PASSWORD: 'fixture-password', DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] } };
     let echoStatus = 200;
     const mock = t.mock.method(globalThis, 'fetch', async(url: URL, options: RequestInit) => {
         assert.equal(options.redirect, 'error');
@@ -76,6 +76,8 @@ test('connectivity lists every configured modality with an independent result an
         SERVER_API_USERNAME: 'router',
         SERVER_API_PASSWORD: 'fixture-password',
         ORTHANC_STATUS_URL: 'http://127.0.0.1:8042',
+        ORTHANC_API_USERNAME: 'fixture-user',
+        ORTHANC_API_PASSWORD: 'fixture-password',
         ROUTER_NAME: 'Local router',
         CONFIGURATION_SERVICE: { SOURCES: [{ TYPE: 'RADIO' }, { TYPE: 'VENDOR_API', VENDOR: 'ITDOSE' }, { TYPE: 'LABMAT' }] },
         DICOM_MODALITIES: { Offline: ['OFFLINE', '192.0.2.6', 104], Online: ['ONLINE', '192.0.2.5', 104] },
@@ -127,6 +129,7 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
         cloud: { connected: true, detail: 'authenticated' },
         modalities: [{ name: 'CT Scanner', connected: false, detail: 'DICOM echo failed', ping: pingResult }],
         identity: { routerName: 'Test router' },
+        endpoint: { ipAddresses: ['192.0.2.10'], aeTitle: 'SPARK_ROUTER', port: 4242 },
         configuredRIS: [],
     };
     const server = await startConnectivityServer(dir, async() => {

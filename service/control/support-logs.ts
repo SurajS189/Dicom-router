@@ -87,9 +87,17 @@ export async function sendSupportLogs(config: Record<string, unknown>, directory
         if (response.status === 404) throw new OperatorError('The configured SPARK backend does not expose the support log endpoint.');
         if (response.status === 413) throw new OperatorError(attachmentLimitMessage);
         if (response.status === 429) throw new OperatorError('Please wait five minutes before sending logs again.');
-        const result = response.ok ? await response.json().catch(() => null) : null;
+        const result = response.ok || response.status === 503
+            ? await response.json().catch(() => null)
+            : null;
+        if (response.status === 503 && result?.message === 'Support email is not configured.') {
+            throw new OperatorError('SPARK support email is not configured for this environment. Contact your SPARK administrator.');
+        }
+        if (response.status === 503 && result?.message === 'The support mail service could not accept the request.') {
+            throw new OperatorError('SPARK could not accept the support log request. Email delivery or its rate-limit service may be unavailable; contact your SPARK administrator.');
+        }
         if (result?.status !== 'accepted') {
-            throw new OperatorError('The SPARK support mail endpoint did not accept the logs.');
+            throw new OperatorError(`SPARK returned HTTP ${response.status} without confirming that the support email was accepted.`);
         }
         return 'SPARK accepted the email for tech_support@innovxcare.ai.';
     } catch (error) {

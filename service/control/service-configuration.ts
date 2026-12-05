@@ -133,9 +133,16 @@ export async function editConfig(operation: ConfigOperation, selected?: string):
     }
     if (['validate', 'install', 'validate-modalities', 'install-modalities'].includes(operation)) {
         if (fs.existsSync(backup)) {
-            throw new OperatorError(
-                `A configuration backup from an earlier failed replacement exists at ${backup}. Check that ${config} is the configuration you want, then delete the backup and try again.`,
-            );
+            // A failed recovery can restore the old config but leave its byte-identical backup
+            // behind if post-restart verification also fails. That duplicate is safe to clear.
+            const current = fs.readFileSync(config);
+            const previous = fs.readFileSync(backup);
+            if (current.equals(previous)) fs.unlinkSync(backup);
+            else {
+                throw new OperatorError(
+                    `A configuration backup from an earlier failed replacement exists at ${backup}. Check that ${config} is the configuration you want, then delete the backup and try again.`,
+                );
+            }
         }
         const contents = operation.endsWith('-modalities') ? editModalities(readConfig(fs.readFileSync(config, 'utf8')), selected!) : fs.readFileSync(selected!, 'utf8');
         let port: number;
