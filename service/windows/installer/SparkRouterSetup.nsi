@@ -132,7 +132,8 @@ Section "Install"
     File "..\IXCRouter.xml"
     File "..\IXCRouterHealth.xml"
     File "..\install-services.ps1"
-    File "..\uninstall-services.ps1"
+    File "..\\uninstall-services.ps1"
+    File "..\\configure-firewall.ps1"
 
     ; Visual C++ runtime, only when it is not already installed. Read the 64-bit registry view.
     SetRegView 64
@@ -157,6 +158,9 @@ Section "Install"
         ${EndIf}
         CopyFiles /SILENT "$ConfigPath" "${SERVICE_DIR_CONFIG}\config.json"
     ${EndIf}
+
+    ; Configure firewall rules from the active LocalSystem config on fresh install and upgrades.
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\\configure-firewall.ps1" -ConfigPath "${SERVICE_DIR_CONFIG}\\config.json"' $0
 
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-services.ps1" -WinSwPath "$INSTDIR\WinSW-x64.exe" -InstallDir "$INSTDIR"' $0
     ${If} $0 != 0
@@ -210,6 +214,8 @@ Section "Uninstall"
     Delete "$SMPROGRAMS\SPARK Router.lnk"
     ; Stops and removes both services. The config folder is kept on purpose.
     ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\uninstall-services.ps1" -InstallDir "$INSTDIR"'
+    ; Remove only the firewall rules created by this installer.
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\\configure-firewall.ps1" -RemoveRules'
     Delete "$INSTDIR\uninstall.exe"
     RMDir /r "$INSTDIR"
     DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SparkRouter"
