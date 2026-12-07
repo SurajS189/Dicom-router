@@ -13,6 +13,9 @@ import { WorklistService } from '../../../db-manager/services';
 import { normalizePatientAge } from '../../../utilities/normalize-age';
 import { worklistMapRepository } from '../../../db-manager/repository';
 import { ENVIRONMENT } from '../../../configuration-manager';
+import { maskPhi } from '../../../utilities/phi-mask';
+import knex from '../../../db-manager/knex';
+import { clearWorklistPatientName, scrubStableSeriesName } from '../../../db-manager/utilities/payload-scrub';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel
@@ -67,6 +70,16 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
     }
 
     /**
+     * Once the item has succeeded, clears the name from the local worklist row and from the stored payload.
+     * The cloud worklist and the .wl file already hold it, and nothing else reads it back from the local DB.
+     * Not run when the item runs out of attempts, so a later retry still has the name.
+     */
+    protected async scrubAfterDone(payload: OrthancPayload): Promise<OrthancPayload> {
+        await clearWorklistPatientName(knex, payload?.worklist?.studyUUID);
+        return scrubStableSeriesName(payload);
+    }
+
+    /**
      * This method is executed automatically by the queue’s asynchronous worker system.
      *
      * @param payload - The combined payload containing: `stableSeries`,`worklist`
@@ -76,7 +89,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
     async handle(payload: OrthancPayload) {
         const { stableSeries, worklist } = payload;
 
-        loggerService.info(`Processing seriesId: ${stableSeries?.seriesId} for patient: ${worklist?.patientName} with studyInstanceUID: ${worklist?.studyUUID} and acsensionNumber: ${worklist?.ascensionNumber}`);
+        loggerService.info(`Processing seriesId: ${stableSeries?.seriesId} for patient: ${maskPhi(worklist?.patientID)} with studyInstanceUID: ${worklist?.studyUUID} and acsensionNumber: ${worklist?.ascensionNumber}`);
 
         try {
             // Normalize worklist
@@ -98,9 +111,9 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
 
             if (innovxcareId) {
                 stableSeries.studyId = innovxcareId;
-                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
+                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${maskPhi(worklist?.patientID)}`);
             } else {
-                loggerService.info(`Creating worklist entry via WorklistClient.create() for seriesId=${stableSeries?.seriesId} and patient=${worklist?.patientName}`);
+                loggerService.info(`Creating worklist entry via WorklistClient.create() for seriesId=${stableSeries?.seriesId} and patient=${maskPhi(worklist?.patientID)}`);
                 const response = await WorklistService.createAndStoreServiceRequest(worklistData);
                 const { study } = response?.data || {};
                 innovxcareId = study?.id;
@@ -108,7 +121,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
                 if (innovxcareId && stableSeries) {
                     worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
                     stableSeries.studyId = innovxcareId;
-                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
+                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${maskPhi(worklist?.patientID)}`);
                 } else {
                     loggerService.warn('WorklistClient.create() returned no id. stableSeries.studyId not set.');
                 }
@@ -118,12 +131,12 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             if (stableSeries?.imagePush !== false) {
                 await imagePushHandler(stableSeries, worklist);
             } else {
-                loggerService.info(`Image push skipped for seriesId ${stableSeries?.seriesId} for patient: ${worklist?.patientName} as imagePush is set to false.`);
+                loggerService.info(`Image push skipped for seriesId ${stableSeries?.seriesId} for patient: ${maskPhi(worklist?.patientID)} as imagePush is set to false.`);
             }
 
-            loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully for patient ${worklist?.patientName}.`);
+            loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully for patient ${maskPhi(worklist?.patientID)}.`);
         } catch (error) {
-            loggerService.error(`Failed processing seriesId ${payload?.stableSeries?.seriesId} for patient ${payload?.worklist?.patientName}: ${inspect(error)}`);
+            loggerService.error(`Failed processing seriesId ${payload?.stableSeries?.seriesId} for patient ${maskPhi(payload?.worklist?.patientID)}: ${inspect(error)}`);
             throw error; // VERY IMPORTANT — lets parent increment retry
         }
     }
