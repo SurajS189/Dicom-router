@@ -125,7 +125,9 @@ Section "Install"
     File "${BUILD_DIR}\ixc-router-control-win-x64.exe"
     File "..\..\..\build\installer\SparkRouterTray.exe"
     File "..\RouterTray.ps1"
-    File "..\..\macos\resources\SparkOrange.png"
+    ; Older tray windows may still hold SparkOrange.png open. Use a new asset name
+    ; so a silent upgrade can replace the app without terminating the signed-in tray.
+    File /oname=SparkOrange-ui.png "..\..\macos\resources\SparkOrange.png"
     File "..\..\macos\resources\SparkOrange.ico"
     File "..\RouterManagement.ps1"
     File "..\RouterTheme.ps1"
@@ -179,9 +181,9 @@ Section "Install"
 
     ; Register the daily update task using the administrator-controlled policy.
 !ifdef WINDOWS_AUTO_UPDATE_SIGNER_SHA256
-    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -SigningCertificateSha256 "${WINDOWS_AUTO_UPDATE_SIGNER_SHA256}"' $0
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -InstallerPath "$EXEPATH" -SigningCertificateSha256 "${WINDOWS_AUTO_UPDATE_SIGNER_SHA256}"' $0
 !else
-    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR"' $0
+    ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install-update-task.ps1" -InstallDir "$INSTDIR" -InstallerPath "$EXEPATH"' $0
 !endif
     ${If} $0 != 0
         StrCpy $2 "The automatic update task could not be registered (code $0)."
@@ -193,6 +195,10 @@ Section "Install"
         DetailPrint "$2"
         MessageBox MB_ICONEXCLAMATION|MB_OK "$2$\r$\nSPARK Router is installed and running, but automatic updates are not configured. Contact your administrator." /SD IDOK
     ${EndIf}
+    ${Unless} ${FileExists} "$INSTDIR\update-policy.json"
+        DetailPrint "Automatic updates require a signed SPARK Router installer. This test installer has no trusted signing certificate."
+        MessageBox MB_ICONEXCLAMATION|MB_OK "SPARK Router is installed, but automatic updates are unavailable because this installer has no trusted signing certificate. Use a signed release build to enable updates." /SD IDOK
+    ${EndUnless}
 
     ; Earlier versions installed to C:\IXCRouter. The services now run from $INSTDIR, so remove the
     ; old program files. Logs and any other files are left, and RMDir only removes an empty folder.

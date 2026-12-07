@@ -1,5 +1,19 @@
 param([switch]$AtLogin)
 
+# The tray UI runs inside powershell.exe; give its windows their own taskbar identity.
+Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+
+public static class SparkTaskbarIdentity {
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+}
+'@
+$taskbarResult = [SparkTaskbarIdentity]::SetCurrentProcessExplicitAppUserModelID('InnovXcare.SparkRouter')
+if ($taskbarResult -ne 0) {
+    [Runtime.InteropServices.Marshal]::ThrowExceptionForHR($taskbarResult)
+}
+
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 . (Join-Path $PSScriptRoot 'RouterTheme.ps1')
@@ -34,8 +48,16 @@ $script:connectivityClient = $null
 $script:refreshClock = [Diagnostics.Stopwatch]::StartNew()
 $script:lastManualRefresh = [hashtable]::new([StringComparer]::Ordinal)
 $script:nextConnectivityCheck = [DateTime]::MinValue
+$script:lastConnectivityPort = $null
+$script:lastRouterInstanceId = $null
+$script:routerRunning = $null
+$script:lastEndpointIPAddresses = $null
+$script:identityRefreshGeneration = 0
+$script:connectivityRequestIdentityGeneration = 0
 $script:lastModalities = @()
 $script:configuredRIS = @()
+$script:endpointClient = $null
+$script:nextEndpointCheck = [DateTime]::MinValue
 
 function New-WindowCard([string]$Title) {
     $card = New-Object Windows.Forms.TableLayoutPanel
@@ -120,7 +142,7 @@ function Show-Controls {
         $form.StartPosition = 'CenterScreen'
         $form.FormBorderStyle = 'FixedSingle'
         $form.MaximizeBox = $false
-        $form.ClientSize = New-Object Drawing.Size(748, 520)
+        $form.ClientSize = New-Object Drawing.Size(748, 560)
         $panel = New-Object Windows.Forms.FlowLayoutPanel
         Set-RouterFormTheme $form
         $panel.BackColor = $form.BackColor
@@ -132,7 +154,7 @@ function Show-Controls {
         $panel.Padding = New-Object Windows.Forms.Padding(18)
         $brand = New-Object Windows.Forms.FlowLayoutPanel
         $brand.Size = New-Object Drawing.Size(460, 44)
-        $imagePath = Join-Path $PSScriptRoot 'SparkOrange.png'
+        $imagePath = Join-Path $PSScriptRoot 'SparkOrange-ui.png'
         if (Test-Path -LiteralPath $imagePath) {
             $mark = New-RouterLogo
             $mark.Size = New-Object Drawing.Size(36, 36)
@@ -180,15 +202,24 @@ function Show-Controls {
         $statusRow.Controls.Add($script:maintenanceProgress)
         $panel.Controls.Add($statusRow)
         $script:statusLabel = $label
+        $script:endpointLabel = New-Object Windows.Forms.Label
+        $script:endpointLabel.Size = New-Object Drawing.Size(706, 34)
+        $script:endpointLabel.Text = 'Router IP: Waiting for configuration...'
+        $script:endpointLabel.ForeColor = [Drawing.ColorTranslator]::FromHtml('#BEC3DC')
+        $script:endpointLabel.AutoEllipsis = $true
+        $script:endpointLabel.TextAlign = 'MiddleLeft'
+        $script:endpointLabel.Margin = New-Object Windows.Forms.Padding(3, 0, 3, 2)
+        $panel.Controls.Add($script:endpointLabel)
         $script:updateLabel = New-Object Windows.Forms.Label
         $script:updateLabel.AutoSize = $true
+        $script:updateLabel.Margin = New-Object Windows.Forms.Padding(0, 8, 0, 0)
         $cards = New-Object Windows.Forms.TableLayoutPanel
-        $cards.Size = New-Object Drawing.Size(706, 398)
+        $cards.Size = New-Object Drawing.Size(706, 408)
         $cards.ColumnCount = 2
         $cards.RowCount = 3
         [void]$cards.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
         [void]$cards.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 50)))
-        foreach ($height in @(94, 194, 110)) {
+        foreach ($height in @(94, 194, 120)) {
             [void]$cards.RowStyles.Add((New-Object Windows.Forms.RowStyle('Absolute', $height)))
         }
         $panel.Controls.Add($cards)
@@ -234,11 +265,10 @@ function Show-Controls {
         $grid.DefaultCellStyle.BackColor = $connections.BackColor
         $grid.DefaultCellStyle.ForeColor = [Drawing.Color]::White
         $grid.DefaultCellStyle.SelectionBackColor = $connections.BackColor
-        foreach ($column in @('Light', 'Endpoint', 'Ping', 'PingHelp', 'Status', 'StatusHelp', 'Refresh')) {
+        foreach ($column in @('Endpoint', 'Ping', 'PingHelp', 'Status', 'StatusHelp', 'Refresh')) {
             [void]$grid.Columns.Add($column, '')
             $grid.Columns[$column].SortMode = 'NotSortable'
         }
-        $grid.Columns['Light'].Width = 28
         $grid.Columns['Endpoint'].AutoSizeMode = 'Fill'
         $grid.Columns['Ping'].Width = 115
         $grid.Columns['PingHelp'].Width = 30
@@ -294,11 +324,17 @@ function Show-Controls {
     Update-Window
     $script:window.Show()
     $script:window.Activate()
-    Start-ConnectivityCheck
+    if ($script:routerRunning) {
+        Request-IdentityRefresh
+        Start-EndpointCheck
+    } else {
+        Set-RouterStoppedDisplay
+    }
 }
 
-function Show-ConnectivityRows($Snapshot) {
+function Show-ConnectivityRows($Snapshot, [switch]$RefreshIdentity) {
     $grid = $script:connectivityGrid
+    $offline = -not $Snapshot -and -not $script:routerRunning
     $scroll = $grid.FirstDisplayedScrollingRowIndex
     $grid.Rows.Clear()
     if ($Snapshot) {
@@ -306,17 +342,27 @@ function Show-ConnectivityRows($Snapshot) {
         $routerName = if ($identity.routerName) { $identity.routerName } else { 'Unavailable' }
         $siteName = if ($identity.siteName) { $identity.siteName } else { 'Unavailable' }
         $orgName = if ($identity.orgName) { $identity.orgName } else { 'Unavailable' }
-        $script:identityLabel.Text = "Router: $routerName`r`nSite: $siteName`r`nOrganization: $orgName"
+        if ($RefreshIdentity) {
+            $script:identityLabel.Text = "Router: $routerName`r`nSite: $siteName`r`nOrganization: $orgName"
+        }
+        $endpoint = $Snapshot.endpoint
+        if ($endpoint) {
+            $addresses = @($endpoint.ipAddresses | Where-Object { $_ })
+            $addressText = if ($addresses.Count) { $addresses -join ', ' } else { 'Unavailable' }
+            $script:endpointLabel.Text = "Router IP: $addressText    AE Title: $($endpoint.aeTitle)    DICOM port: $($endpoint.port)"
+            $script:endpointLabel.AccessibleDescription = "Router IP addresses (default route first): $addressText. AE Title: $($endpoint.aeTitle). DICOM port: $($endpoint.port)."
+        }
         $script:configuredRIS = @($Snapshot.configuredRIS | Where-Object { $_ })
         $script:lastModalities = @($Snapshot.modalities)
         $rows = @($Snapshot.cloud) + $script:lastModalities
     } else {
-        $rows = @(@{ name = $null; detail = 'Waiting for the router' })
-        $rows += @($script:lastModalities | ForEach-Object { @{ name = $_.name; detail = 'Waiting for the router' } })
+        $detail = if ($offline) { 'Router service unavailable' } else { 'Waiting for the router' }
+        $rows = @(@{ name = $null; detail = $detail })
+        $rows += @($script:lastModalities | ForEach-Object { @{ name = $_.name; detail = $detail } })
     }
     foreach ($entry in $rows) {
         $name = if ($entry.name) { $entry.name } else { 'Cloud (SPARK API)' }
-        $state = 'Not checked'
+        $state = if ($offline) { 'Unavailable' } else { 'Not checked' }
         $color = [Drawing.Color]::LightGray
         if ($entry.connected -eq $true) {
             $state = 'Connected'
@@ -326,12 +372,10 @@ function Show-ConnectivityRows($Snapshot) {
             $color = [Drawing.Color]::LightSalmon
         }
         if ($entry.connected -eq $true -and -not $entry.name) { $state = 'Authenticated' }
-        $dot = [string][char]0x25CF
         $pingText = ''
         $pingColor = [Drawing.Color]::LightGray
         if ($entry.name) {
-            $dot = ''
-            $pingText = "$([char]0x25CF) Ping: not checked"
+            $pingText = if ($offline) { "$([char]0x25CF) Ping: unavailable" } else { "$([char]0x25CF) Ping: not checked" }
             if ($entry.ping.connected -eq $true) {
                 $pingText = "$([char]0x25CF) Ping: reply"
                 $pingColor = [Drawing.Color]::LightGreen
@@ -339,30 +383,33 @@ function Show-ConnectivityRows($Snapshot) {
                 $pingText = "$([char]0x25CF) Ping: no reply"
                 $pingColor = [Drawing.Color]::LightSalmon
             }
-            $echo = if ($entry.connected -eq $true) { 'reply' } elseif ($entry.connected -eq $false) { 'failed' } else { 'not checked' }
+            $echo = if ($entry.connected -eq $true) { 'reply' } elseif ($entry.connected -eq $false) { 'failed' } elseif ($offline) { 'unavailable' } else { 'not checked' }
             $state = "$([char]0x25CF) Verify: $echo"
+        } else {
+            $state = "$([char]0x25CF) $state"
         }
-        $index = $grid.Rows.Add($dot, $name, $pingText, '', $state)
-        $grid.Rows[$index].Cells[0].Style.ForeColor = $color
-        $grid.Rows[$index].Cells[2].Style.ForeColor = $pingColor
+        $index = $grid.Rows.Add($name, $pingText, '', $state)
+        $grid.Rows[$index].Cells['Ping'].Style.ForeColor = $pingColor
         $grid.Rows[$index].Cells['Status'].Style.ForeColor = $color
         foreach ($cell in $grid.Rows[$index].Cells) { $cell.ToolTipText = $entry.detail }
-        $grid.Rows[$index].Cells[2].ToolTipText = [string]$entry.ping.detail
-        if ($entry.name -and $entry.ping.connected -ne $true) {
+        $grid.Rows[$index].Cells['Ping'].ToolTipText = [string]$entry.ping.detail
+        if (-not $offline -and $entry.name -and $entry.ping.connected -ne $true) {
             $grid.Rows[$index].Cells['PingHelp'] = New-ConnectionHelpCell 'Ping' $name $entry.ping.detail
         }
-        if ($entry.connected -ne $true) {
+        if (-not $offline -and $entry.connected -ne $true) {
             $check = if ($entry.name) { 'Verify' } else { 'Cloud' }
             $grid.Rows[$index].Cells['StatusHelp'] = New-ConnectionHelpCell $check $name $entry.detail
         }
-        $refresh = New-Object Windows.Forms.DataGridViewButtonCell
-        $refresh.Value = [string][char]0x21BB
-        $refresh.Tag = [string]$entry.name
-        $refresh.ToolTipText = "Refresh $name"
-        $grid.Rows[$index].Cells['Refresh'] = $refresh
+        if (-not $offline) {
+            $refresh = New-Object Windows.Forms.DataGridViewButtonCell
+            $refresh.Value = [string][char]0x21BB
+            $refresh.Tag = [string]$entry.name
+            $refresh.ToolTipText = "Refresh $name"
+            $grid.Rows[$index].Cells['Refresh'] = $refresh
+        }
     }
     if ($script:configuredRIS.Count) {
-        [void]$grid.Rows.Add('', ('3P RIS - ' + ($script:configuredRIS -join ', ')), '')
+        [void]$grid.Rows.Add(('3P RIS - ' + ($script:configuredRIS -join ', ')))
     }
     $grid.ClearSelection()
     if ($scroll -ge 0 -and $scroll -lt $grid.Rows.Count) { $grid.FirstDisplayedScrollingRowIndex = $scroll }
@@ -372,6 +419,76 @@ function Set-ConnectivityUnavailable {
     $script:nextConnectivityCheck = [DateTime]::UtcNow.AddSeconds(10)
     $script:connectivityCaption.Text = 'Connectivity monitor unavailable'
     Show-ConnectivityRows $null
+}
+
+function Set-RouterStoppedDisplay {
+    if (-not $script:window) { return }
+    $script:connectivityCaption.Text = 'Router stopped; connections unavailable'
+    $script:identityLabel.Text = "Router: Unavailable`r`nSite: Unavailable`r`nOrganization: Unavailable"
+    $script:endpointLabel.Text = 'Router IP: Unavailable    AE Title: Unavailable    DICOM port: Unavailable'
+    $script:endpointLabel.AccessibleDescription = 'Router endpoint unavailable while the service is stopped.'
+    Show-ConnectivityRows $null
+}
+
+function Start-EndpointCheck {
+    if ($script:endpointClient) { return }
+    $script:nextEndpointCheck = [DateTime]::UtcNow.AddSeconds(10)
+    $marker = Join-Path $PSScriptRoot 'update-status\connectivity-port.txt'
+    $port = 0
+    try {
+        $savedPort = (Get-Content -LiteralPath $marker -Raw -ErrorAction Stop).Trim()
+        if (-not [int]::TryParse($savedPort, [ref]$port) -or $port -lt 1 -or $port -gt 65535) { return }
+        if ($null -ne $script:lastConnectivityPort -and $script:lastConnectivityPort -ne $port -and
+            $script:window -and $script:window.Visible) {
+            # The service writes a fresh ephemeral port on each start. Refresh cloud
+            # identity now rather than waiting for the next connection-status poll.
+            $script:lastRouterInstanceId = $null
+            Request-IdentityRefresh
+        }
+        $script:lastConnectivityPort = $port
+        $script:endpointClient = New-Object System.Net.WebClient
+        $script:endpointClient.Proxy = $null
+        $script:endpointClient.Encoding = [Text.Encoding]::UTF8
+        $script:endpointClient.Headers['X-Spark-Router-UI'] = '1'
+        $script:endpointTask = $script:endpointClient.DownloadStringTaskAsync("http://127.0.0.1:${port}/endpoint")
+        $script:endpointDeadline = [DateTime]::UtcNow.AddSeconds(5)
+    } catch {
+        if ($script:endpointClient) { $script:endpointClient.Dispose() }
+        $script:endpointClient = $null
+    }
+}
+
+function Update-Endpoint {
+    if ($script:endpointClient) {
+        if (-not $script:endpointTask.IsCompleted -and [DateTime]::UtcNow -lt $script:endpointDeadline) { return }
+        try {
+            if (-not $script:routerRunning) { throw 'Router stopped' }
+            if ($script:endpointTask.Status -ne 'RanToCompletion') { throw 'Endpoint request failed' }
+            $endpoint = ConvertFrom-Json -InputObject $script:endpointTask.Result -ErrorAction Stop
+            $instanceChanged = $script:lastRouterInstanceId -and $endpoint.instanceId -and
+                $script:lastRouterInstanceId -ne $endpoint.instanceId
+            if ($endpoint.instanceId) { $script:lastRouterInstanceId = $endpoint.instanceId }
+            $addresses = @($endpoint.ipAddresses | Where-Object { $_ })
+            $addressChanged = $null -ne $script:lastEndpointIPAddresses -and
+                (($script:lastEndpointIPAddresses -join "`n") -ne ($addresses -join "`n"))
+            $script:lastEndpointIPAddresses = $addresses
+            $addressText = if ($addresses.Count) { $addresses -join ', ' } else { 'Unavailable' }
+            $script:endpointLabel.Text = "Router IP: $addressText    AE Title: $($endpoint.aeTitle)    DICOM port: $($endpoint.port)"
+            $script:endpointLabel.AccessibleDescription = "Router IP addresses (default route first): $addressText. AE Title: $($endpoint.aeTitle). DICOM port: $($endpoint.port)."
+            if (($instanceChanged -or $addressChanged) -and $script:window -and $script:window.Visible) {
+                # A service restart or IP change needs fresh cloud identity and connection lights.
+                Request-IdentityRefresh
+            }
+        } catch {
+            # Leave the last known endpoint visible while the service restarts or its IPC listener comes up.
+        } finally {
+            $script:endpointClient.CancelAsync()
+            $script:endpointClient.Dispose()
+            $script:endpointClient = $null
+        }
+    } elseif ($script:routerRunning -and $script:window -and $script:window.Visible -and [DateTime]::UtcNow -ge $script:nextEndpointCheck) {
+        Start-EndpointCheck
+    }
 }
 
 function Start-ConnectivityCheck([string]$TargetName, [switch]$Single) {
@@ -392,6 +509,7 @@ function Start-ConnectivityCheck([string]$TargetName, [switch]$Single) {
             Set-ConnectivityUnavailable
             return
         }
+        if (-not $Single) { $script:connectivityRequestIdentityGeneration = $script:identityRefreshGeneration }
         $script:refreshLabel = $null
         $url = "http://127.0.0.1:${port}/connectivity"
         if ($Single) {
@@ -413,29 +531,44 @@ function Start-ConnectivityCheck([string]$TargetName, [switch]$Single) {
     }
 }
 
+function Request-IdentityRefresh {
+    $script:identityRefreshGeneration++
+    $script:nextConnectivityCheck = [DateTime]::MinValue
+    Start-ConnectivityCheck
+}
+
 function Update-Connectivity {
     if ($script:connectivityClient) {
         if (-not $script:connectivityTask.IsCompleted -and [DateTime]::UtcNow -lt $script:connectivityDeadline) { return }
         try {
+            if (-not $script:routerRunning) { throw 'Router stopped' }
             if ($script:connectivityTask.Status -ne 'RanToCompletion') { throw 'Connectivity request failed' }
             $snapshot = ConvertFrom-Json -InputObject $script:connectivityTask.Result -ErrorAction Stop
-            Show-ConnectivityRows $snapshot
+            $refreshIdentity = -not $script:refreshLabel -and
+                $script:connectivityRequestIdentityGeneration -eq $script:identityRefreshGeneration
+            Show-ConnectivityRows $snapshot -RefreshIdentity:$refreshIdentity
             $time = [DateTimeOffset]::Parse($snapshot.checkedAt).ToLocalTime().ToString('T')
             if ($script:refreshLabel) {
                 $script:connectivityCaption.Text = "Refreshed $script:refreshLabel"
             } else {
                 $script:connectivityCaption.Text = "Checked $time | $(@($snapshot.modalities).Count) configured modalities"
-                $script:nextConnectivityCheck = [DateTime]::UtcNow.AddSeconds(60)
+                if ($script:connectivityRequestIdentityGeneration -lt $script:identityRefreshGeneration) {
+                    $script:nextConnectivityCheck = [DateTime]::MinValue
+                } else {
+                    # Connection lights can tolerate a slower refresh; identity refresh is event-driven.
+                    $script:nextConnectivityCheck = [DateTime]::UtcNow.AddSeconds(300)
+                }
             }
         } catch {
-            if ($script:refreshLabel) { $script:connectivityCaption.Text = "Could not refresh $script:refreshLabel. Try again." }
+            if (-not $script:routerRunning) { Set-RouterStoppedDisplay }
+            elseif ($script:refreshLabel) { $script:connectivityCaption.Text = "Could not refresh $script:refreshLabel. Try again." }
             else { Set-ConnectivityUnavailable }
         } finally {
             $script:connectivityClient.CancelAsync()
             $script:connectivityClient.Dispose()
             $script:connectivityClient = $null
         }
-    } elseif ($script:window -and $script:window.Visible -and [DateTime]::UtcNow -ge $script:nextConnectivityCheck) {
+    } elseif ($script:routerRunning -and $script:window -and $script:window.Visible -and [DateTime]::UtcNow -ge $script:nextConnectivityCheck) {
         Start-ConnectivityCheck
     }
 }
@@ -448,10 +581,10 @@ function Get-UpdateCardState {
         $policy = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'update-policy.json') -Raw -ErrorAction Stop |
             ConvertFrom-Json -ErrorAction Stop
         if ($policy.windowsSignerSha256 -cnotmatch '^[A-Fa-f0-9]{64}$') {
-            return @{ Text = 'Updates not configured'; Pending = $false; Available = $false }
+            return @{ Text = 'Update signing certificate not configured'; Pending = $false; Available = $false }
         }
     } catch {
-        return @{ Text = 'Updates not configured'; Pending = $false; Available = $false }
+        return @{ Text = 'Update signing certificate not configured'; Pending = $false; Available = $false }
     }
     $pending = Join-Path $PSScriptRoot 'pending-update.exe'
     if (Test-Path -LiteralPath $pending) {
@@ -518,12 +651,20 @@ function Update-Status {
     $checker = Get-Service -Name IXCRouterHealth -ErrorAction SilentlyContinue
     $routerState = $service.Status
     $checkerState = $checker.Status
+    $wasRunning = $script:routerRunning
+    $script:routerRunning = $routerState -eq 'Running'
     $status.Text = if ($service) { "Router service $routerState" } else { 'Router service unavailable' }
-    $ready = $routerState -in @('Running', 'Stopped') -and $checkerState -in @('Running', 'Stopped')
+    $ready = -not $script:maintenance -and $routerState -in @('Running', 'Stopped') -and $checkerState -in @('Running', 'Stopped')
     $start.Enabled = $ready -and ($routerState -eq 'Stopped' -or $checkerState -eq 'Stopped')
     $stop.Enabled = $ready -and ($routerState -eq 'Running' -or $checkerState -eq 'Running')
     # Stay available while the router is stopped so a bad configuration can be replaced.
     $replace.Enabled = $ready
+    if (-not $script:routerRunning -and $wasRunning -ne $false) {
+        Set-RouterStoppedDisplay
+    } elseif ($script:routerRunning -and $wasRunning -eq $false -and $script:window -and $script:window.Visible) {
+        Request-IdentityRefresh
+        Start-EndpointCheck
+    }
     # Tray items and window buttons share the same service state after every poll.
     Update-Window
 }
@@ -606,6 +747,10 @@ function Complete-RouterMaintenance {
         $ok = $false
         $message = 'The maintenance process ended without returning a result. Check the service status before retrying.'
     }
+    if ($script:window -and $script:window.Visible -and $script:maintenanceAction -eq 'replace') {
+        Request-IdentityRefresh
+        Start-EndpointCheck
+    }
     $title = if ($ok) { 'SPARK Router' } else { 'SPARK Router Maintenance Failed' }
     [void](Show-RouterDialog $message $title '' $script:window)
 }
@@ -641,7 +786,9 @@ function Show-ModalitySyncFailure {
     } catch { return }
     if (-not $failure.id -or $failure.id -eq $script:shownModalitySyncFailure) { return }
     $script:shownModalitySyncFailure = $failure.id
-    [void](Show-RouterDialog 'Your modality changes are saved locally. SPARK could not sync them after three attempts and will stop retrying. Check the cloud connection or contact support.' 'Modality Sync Failed')
+    $reason = if ($failure.reason) { "`n`nLast error: $($failure.reason)" } else { '' }
+    $message = "Your modalities are saved locally. SPARK has not synced them after three attempts and will retry every 30 minutes.$reason`n`nCheck the cloud connection or contact support."
+    [void](Show-RouterDialog $message 'Modality Sync Failed')
 }
 
 $timer = New-Object Windows.Forms.Timer
@@ -654,12 +801,13 @@ $timer.Add_Tick({
         $context.ExitThread()
         return
     }
+    Update-Status
     Update-Connectivity
+    Update-Endpoint
     if ($script:maintenance) {
         if ($script:maintenance.HasExited) { Complete-RouterMaintenance } else { Update-MaintenanceProgress }
         return
     }
-    Update-Status
     Show-ModalitySyncFailure
 })
 
@@ -667,7 +815,13 @@ $tray = New-Object Windows.Forms.NotifyIcon
 $tray.ContextMenuStrip = $menu
 $iconPath = Join-Path $PSScriptRoot 'SparkOrange.ico'
 $customIcon = try {
-    if (Test-Path -LiteralPath $iconPath) { [Drawing.Icon]::new($iconPath) }
+    if (Test-Path -LiteralPath $iconPath) {
+        $iconStream = [IO.MemoryStream]::new([IO.File]::ReadAllBytes($iconPath))
+        try {
+            $sourceIcon = [Drawing.Icon]::new($iconStream)
+            try { $sourceIcon.Clone() } finally { $sourceIcon.Dispose() }
+        } finally { $iconStream.Dispose() }
+    }
     elseif (Test-Path -LiteralPath $launcher) { [Drawing.Icon]::ExtractAssociatedIcon($launcher) }
 } catch {
     if (Test-Path -LiteralPath $launcher) { [Drawing.Icon]::ExtractAssociatedIcon($launcher) }

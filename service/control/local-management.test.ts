@@ -152,6 +152,7 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
         cloud: { connected: true, detail: 'authenticated' },
         modalities: [{ name: 'CT Scanner', connected: false, detail: 'DICOM echo failed', ping: pingResult }],
         identity: { routerName: 'Test router' },
+        endpoint: { ipAddresses: ['192.0.2.10'], aeTitle: 'SPARK_ROUTER', port: 4242 },
         configuredRIS: [],
     };
     const server = await startConnectivityServer(dir, async() => {
@@ -161,7 +162,7 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     }, async(target, previous) => target === 'CT Scanner' ? {
         ...previous,
         modalities: [{ name: target, connected: true, detail: 'DICOM echo succeeded', ping: pingResult }],
-    } : undefined);
+    } : undefined, undefined, async() => snapshot.endpoint);
     t.after(async() => {
         server.close();
         await fs.rm(dir, { recursive: true, force: true });
@@ -172,6 +173,10 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     const options = { headers: { 'X-Spark-Router-UI': '1' } };
     assert.equal((await fetch(url)).status, 404);
     assert.equal((await fetch(url, { headers: { ...options.headers, Origin: 'https://example.org' } })).status, 404);
+    const endpoint = await (await fetch(`http://127.0.0.1:${port}/endpoint`, options)).json();
+    assert.deepEqual({ ipAddresses: endpoint.ipAddresses, aeTitle: endpoint.aeTitle, port: endpoint.port }, snapshot.endpoint);
+    assert.match(endpoint.instanceId, /^[\da-f-]{36}$/);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/endpoint`, options)).json()).instanceId, endpoint.instanceId);
     assert.equal(checks, 0);
     const fullChecks = Promise.all([fetch(url, options), fetch(url, options)]);
     const refreshStarted = new Promise<void>(resolve => {

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
-import { connectivityStatus, OperatorError, refreshConnectivity } from './local-diagnostics';
+import { connectivityStatus, OperatorError, refreshConnectivity, type RouterEndpointInfo } from './local-diagnostics';
 
 const minInterval = 30_000;
 
@@ -12,8 +12,11 @@ export async function startConnectivityServer(
     check: () => ReturnType<typeof connectivityStatus>,
     // eslint-disable-next-line no-unused-vars -- The base rule treats function type parameters as unused values.
     refresh?: (_target: string, _snapshot: Awaited<ReturnType<typeof connectivityStatus>>) => ReturnType<typeof refreshConnectivity>,
+    // eslint-disable-next-line no-unused-vars -- The base rule treats function type parameters as unused values.
     sendSupportLogs?: (_files: string[]) => Promise<string>,
+    endpoint?: () => Promise<RouterEndpointInfo>,
 ) {
+    const instanceId = randomUUID();
     let lastCheck = 0;
     let result: ReturnType<typeof connectivityStatus> | undefined;
     let refreshing = false;
@@ -63,6 +66,15 @@ export async function startConnectivityServer(
             return;
         }
         const [pathname, query] = request.url.split('?', 2);
+        if (request.method === 'GET' && pathname === '/endpoint' && query === undefined && endpoint) {
+            try {
+                response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+                response.end(JSON.stringify({ ...await endpoint(), instanceId }));
+            } catch {
+                response.writeHead(503).end();
+            }
+            return;
+        }
         if (request.method === 'POST' && pathname === '/support-logs' && sendSupportLogs && supportToken) {
             if (query !== undefined || request.headers['content-type'] !== 'application/json' ||
                 typeof request.headers['x-spark-router-token'] !== 'string') {

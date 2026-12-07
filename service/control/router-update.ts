@@ -132,11 +132,13 @@ async function boundedBody(response: Response, limit: number): Promise<Buffer> {
 
 async function findUpdate(directory: string, mode: 'check' | 'install' | 'automatic', timeout = 15_000): Promise<ReleaseCheck | undefined> {
     const automatic = mode === 'automatic';
+    const windows = process.platform === 'win32';
     const contents = await fs.readFile(path.join(directory, 'update-policy.json'), 'utf8').catch(() => '');
     if (!contents && automatic) return undefined;
-    if (!contents) throw new OperatorError('Update policy has not been configured by an administrator.');
+    if (!contents) throw new OperatorError(windows
+        ? 'The update signing certificate was not provisioned by this installer. Ask your release administrator for a signed SPARK Router build.'
+        : 'Update policy has not been configured by an administrator.');
     const policy = JSON.parse(contents.replace(/^\uFEFF/, '')) as Policy;
-    const windows = process.platform === 'win32';
     const preferences = windows ? await readWindowsUpdatePreferences() : {};
     const enabled = preferences.automatic ?? policy.automatic;
     if (automatic && (windows ? enabled === false : enabled !== true)) return undefined;

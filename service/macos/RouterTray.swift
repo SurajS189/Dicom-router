@@ -2,12 +2,15 @@ import AppKit
 
 final class RouterTray: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    private var statusMenu: NSMenu?
+    private var pendingStatusMenu: DispatchWorkItem?
     private let status = NSMenuItem(title: "Checking router status…", action: nil, keyEquivalent: "")
     private let start = NSMenuItem(title: "Start Router", action: #selector(startRouter), keyEquivalent: "")
     private let stop = NSMenuItem(title: "Stop Router…", action: #selector(stopRouter), keyEquivalent: "")
     private let replace = NSMenuItem(title: "Replace Configuration…", action: #selector(replaceConfig), keyEquivalent: "")
     private var controlsWindow: NSWindow?
     private let identityLabel = NSTextField(wrappingLabelWithString: "Router · Unavailable\nSite · Unavailable\nOrganization · Unavailable")
+    private let endpointLabel = NSTextField(wrappingLabelWithString: "Router endpoint · Waiting for configuration…")
     private var configuredRIS: [String] = []
     private let controlsStatus = NSTextField(labelWithString: "Checking router status…")
     private let updateNotice = NSTextField(labelWithString: "")
@@ -15,8 +18,15 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     private let connectivityScroll = NSScrollView()
     private var lastModalities: [ConnectivitySnapshot.Result] = []
     private var connectivityPending = false
+    private var endpointRefreshPending = false
     private var lastManualRefresh: [String: TimeInterval] = [:]
     private var nextConnectivityCheck = Date.distantPast
+    private var nextEndpointRefresh = Date.distantPast
+    private var lastConnectivityPort: UInt16?
+    private var lastRouterInstanceId: String?
+    private var lastEndpointIPAddresses: [String]?
+    private var identityRefreshGeneration: UInt64 = 0
+    private var connectivityRequestIdentityGeneration: UInt64 = 0
     private var controlsButtons: [NSButton] = []
     private var timer: Timer?
     private var shownModalitySyncFailure: String?
@@ -47,6 +57,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         }
         item.button?.toolTip = "SPARK Router"
         item.button?.setAccessibilityLabel("SPARK Router")
+        // Leave NSStatusItem.menu unset so AppKit delivers both single- and double-click actions.
+        item.target = self
+        item.action = #selector(statusItemClicked)
         let menu = NSMenu()
         menu.autoenablesItems = false
         let controls = NSMenuItem(title: "Open SPARK Router…", action: #selector(showControls), keyEquivalent: "")
@@ -60,15 +73,18 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             command.target = self
         }
         updateActions()
-        item.menu = menu
+        statusMenu = menu
         refresh()
         checkModalitySyncFailure()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.refresh()
             self?.updateMaintenanceProgress()
             self?.checkModalitySyncFailure()
-            if let self = self, self.controlsWindow?.isVisible == true, Date() >= self.nextConnectivityCheck {
+            if let self = self, self.routerRunning, self.controlsWindow?.isVisible == true, Date() >= self.nextConnectivityCheck {
                 self.checkConnectivity()
+            }
+            if let self = self, self.routerRunning, self.controlsWindow?.isVisible == true, Date() >= self.nextEndpointRefresh {
+                self.checkRouterEndpoint()
             }
         }
         if !CommandLine.arguments.contains("--login") {
@@ -82,7 +98,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     }
 
     private func makeControlsWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 730, height: 500),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 730, height: 540),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "SPARK Router"
         RouterTheme.apply(to: window)
@@ -131,6 +147,14 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         header.alignment = .centerY
         header.spacing = 12
 
+        endpointLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        endpointLabel.textColor = .secondaryLabelColor
+        endpointLabel.maximumNumberOfLines = 2
+        endpointLabel.lineBreakMode = .byTruncatingTail
+        endpointLabel.toolTip = "The first address is the one selected by the default network route."
+        let endpointRow = NSStackView(views: [endpointLabel])
+        endpointRow.alignment = .leading
+
         updateNotice.isHidden = updateNotice.stringValue.isEmpty
         updateNotice.textColor = NSColor(srgbRed: 0.282, green: 0.753, blue: 0.941, alpha: 1)
         connectivityCaption.textColor = .secondaryLabelColor
@@ -151,8 +175,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         ])
         let serviceRow = pairedCards(service, config)
         let supportRow = pairedCards(updates, support)
-        let stack = NSStackView(views: [header, serviceRow, diagnostics, supportRow])
-        for row in [header, serviceRow, diagnostics, supportRow] {
+        let stack = NSStackView(views: [header, endpointRow, serviceRow, diagnostics, supportRow])
+        for row in [header, endpointRow, serviceRow, diagnostics, supportRow] {
             row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         stack.orientation = .vertical
@@ -171,11 +195,36 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         return window
     }
 
+    @objc private func statusItemClicked() {
+        guard let item = statusItem, let menu = statusMenu else { return }
+        let clickCount = NSApp.currentEvent?.clickCount ?? 1
+        pendingStatusMenu?.cancel()
+        pendingStatusMenu = nil
+
+        if clickCount > 1 {
+            showControls()
+            return
+        }
+
+        let presentation = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            item.popUpMenu(menu)
+            self.pendingStatusMenu = nil
+        }
+        pendingStatusMenu = presentation
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: presentation)
+    }
+
     @objc private func showControls() {
         if controlsWindow == nil { controlsWindow = makeControlsWindow() }
         NSApp.activate(ignoringOtherApps: true)
         controlsWindow?.makeKeyAndOrderFront(nil)
-        checkConnectivity()
+        if routerRunning {
+            requestIdentityRefresh()
+            checkRouterEndpoint()
+        } else {
+            showRouterStopped()
+        }
     }
 
     private func pairedCards(_ first: NSView, _ second: NSView) -> NSStackView {
@@ -431,7 +480,8 @@ final class RouterTray: NSObject, NSApplicationDelegate {
               let payload = try? JSONDecoder().decode([String: String].self, from: data),
               let id = payload["id"], id != shownModalitySyncFailure else { return }
         shownModalitySyncFailure = id
-        report("Modality Sync Failed", "Your modality changes are saved locally. SPARK could not sync them after three attempts and will stop retrying. Check the cloud connection or contact support.")
+        let reason = payload["reason"] ?? "The SPARK API could not synchronize the modality change."
+        report("Modality Sync Failed", "Your modalities are saved locally. SPARK has not synced them after three attempts and will retry every 30 minutes.\n\nLast error: \(reason)\n\nCheck the cloud connection or contact support.")
     }
 
     private func refresh() {
@@ -448,6 +498,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 guard !self.busy else { return }
                 self.servicesInstalled = installed
                 self.routerLoaded = routerState.loaded
+                let wasRunning = self.routerRunning
                 self.routerRunning = routerState.running
                 self.checkerLoaded = checkerState.loaded
                 self.checkerRunning = checkerState.running
@@ -456,6 +507,12 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 self.updateNotice.stringValue = notice ?? ""
                 self.updateNotice.isHidden = notice == nil
                 self.updateActions()
+                if !routerState.running, wasRunning {
+                    self.showRouterStopped()
+                } else if routerState.running, !wasRunning, self.controlsWindow?.isVisible == true {
+                    self.requestIdentityRefresh()
+                    self.checkRouterEndpoint()
+                }
             }
         }
     }
@@ -564,6 +621,13 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let orgName: String?
         }
         let identity: Identity?
+        struct Endpoint: Decodable {
+            let ipAddresses: [String]
+            let aeTitle: String
+            let port: Int
+            let instanceId: String?
+        }
+        let endpoint: Endpoint?
         let configuredRIS: [String]?
     }
 
@@ -591,6 +655,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             connectivityUnavailable()
             return
         }
+        if target == nil { connectivityRequestIdentityGeneration = identityRefreshGeneration }
         if let target {
             url.queryItems = [URLQueryItem(name: "refresh", value: target)]
             url.percentEncodedQuery = url.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
@@ -607,24 +672,41 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 : nil
             DispatchQueue.main.async {
                 self.connectivityPending = false
+                guard self.routerRunning else {
+                    self.showRouterStopped()
+                    return
+                }
                 guard let snapshot else {
                     if let label { self.connectivityCaption.stringValue = "Could not refresh \(label). Try again." }
                     else { self.connectivityUnavailable() }
                     return
                 }
-                if target == nil { self.nextConnectivityCheck = Date().addingTimeInterval(60) }
+                if target == nil {
+                    if self.connectivityRequestIdentityGeneration < self.identityRefreshGeneration {
+                        self.nextConnectivityCheck = .distantPast
+                    } else {
+                        // Connection lights can tolerate a slower refresh; identity refresh is event-driven.
+                        self.nextConnectivityCheck = Date().addingTimeInterval(300)
+                    }
+                }
                 let date = ISO8601DateFormatter()
                 date.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
                 let time = date.date(from: snapshot.checkedAt).map {
                     DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .medium)
                 } ?? snapshot.checkedAt
                 self.connectivityCaption.stringValue = label.map { "Refreshed \($0)" } ?? "Checked \(time) · \(snapshot.modalities.count) configured modalities"
-                self.identityLabel.stringValue = [
-                    "Router · \(snapshot.identity?.routerName ?? "Unavailable")",
-                    "Site · \(snapshot.identity?.siteName ?? "Unavailable")",
-                    "Organization · \(snapshot.identity?.orgName ?? "Unavailable")"
-                ].joined(separator: "\n")
-                self.identityLabel.toolTip = self.identityLabel.stringValue
+                if target == nil,
+                   self.connectivityRequestIdentityGeneration == self.identityRefreshGeneration {
+                    self.identityLabel.stringValue = [
+                        "Router · \(snapshot.identity?.routerName ?? "Unavailable")",
+                        "Site · \(snapshot.identity?.siteName ?? "Unavailable")",
+                        "Organization · \(snapshot.identity?.orgName ?? "Unavailable")"
+                    ].joined(separator: "\n")
+                    self.identityLabel.toolTip = self.identityLabel.stringValue
+                }
+                if let endpoint = snapshot.endpoint {
+                    self.renderEndpoint(endpoint)
+                }
                 self.configuredRIS = snapshot.configuredRIS ?? []
                 self.lastModalities = snapshot.modalities
                 self.renderConnectivity(snapshot)
@@ -636,6 +718,70 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         nextConnectivityCheck = Date().addingTimeInterval(10)
         connectivityCaption.stringValue = "Connectivity monitor unavailable"
         renderConnectivity(nil)
+    }
+
+    private func showRouterStopped() {
+        guard controlsWindow != nil else { return }
+        connectivityCaption.stringValue = "Router stopped; connections unavailable"
+        identityLabel.stringValue = "Router · Unavailable\nSite · Unavailable\nOrganization · Unavailable"
+        endpointLabel.stringValue = "Router IP · Unavailable     AE Title · Unavailable     DICOM port · Unavailable"
+        endpointLabel.toolTip = "Router endpoint unavailable while the service is stopped."
+        renderConnectivity(nil)
+    }
+
+    private func requestIdentityRefresh() {
+        identityRefreshGeneration &+= 1
+        nextConnectivityCheck = .distantPast
+        checkConnectivity()
+    }
+
+    private func checkRouterEndpoint() {
+        guard !endpointRefreshPending else { return }
+        nextEndpointRefresh = Date().addingTimeInterval(10)
+        let marker = URL(fileURLWithPath: "/usr/local/ixc/update-status/connectivity-port.txt")
+        guard let value = try? String(contentsOf: marker, encoding: .utf8),
+              let port = UInt16(value.trimmingCharacters(in: .whitespacesAndNewlines)), port > 0,
+              let url = URL(string: "http://127.0.0.1:\(port)/endpoint") else { return }
+        if let lastConnectivityPort, lastConnectivityPort != port, controlsWindow?.isVisible == true {
+            // The local listener gets a fresh ephemeral port on every router start.
+            // A changed port invalidates the prior backend identity snapshot.
+            lastRouterInstanceId = nil
+            requestIdentityRefresh()
+        }
+        lastConnectivityPort = port
+        endpointRefreshPending = true
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        request.setValue("1", forHTTPHeaderField: "X-Spark-Router-UI")
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            let endpoint = (response as? HTTPURLResponse)?.statusCode == 200
+                ? data.flatMap { try? JSONDecoder().decode(ConnectivitySnapshot.Endpoint.self, from: $0) }
+                : nil
+            DispatchQueue.main.async {
+                self.endpointRefreshPending = false
+                guard self.routerRunning else {
+                    self.showRouterStopped()
+                    return
+                }
+                if let endpoint {
+                    let instanceChanged = self.lastRouterInstanceId.map { previous in
+                        endpoint.instanceId.map { $0 != previous } ?? false
+                    } ?? false
+                    if let instanceId = endpoint.instanceId { self.lastRouterInstanceId = instanceId }
+                    let addressChanged = self.lastEndpointIPAddresses.map { $0 != endpoint.ipAddresses } ?? false
+                    self.lastEndpointIPAddresses = endpoint.ipAddresses
+                    self.renderEndpoint(endpoint)
+                    if (instanceChanged || addressChanged) && self.controlsWindow?.isVisible == true {
+                        self.requestIdentityRefresh()
+                    }
+                }
+            }
+        }.resume()
+    }
+
+    private func renderEndpoint(_ endpoint: ConnectivitySnapshot.Endpoint) {
+        let addresses = endpoint.ipAddresses.isEmpty ? "Unavailable" : endpoint.ipAddresses.joined(separator: ", ")
+        endpointLabel.stringValue = "Router IP · \(addresses)     AE Title · \(endpoint.aeTitle)     DICOM port · \(endpoint.port)"
+        endpointLabel.toolTip = "Router IP addresses (default route first): \(addresses)\nAE Title: \(endpoint.aeTitle)\nDICOM port: \(endpoint.port)"
     }
 
     private final class ConnectionHelpButton: SparkButton {
@@ -662,8 +808,10 @@ final class RouterTray: NSObject, NSApplicationDelegate {
     }
 
     private func renderConnectivity(_ snapshot: ConnectivitySnapshot?) {
-        let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: "Waiting for the router")
-        let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: "Waiting for the router") }
+        let unavailable = snapshot == nil && !routerRunning
+        let detail = unavailable ? "Router service unavailable" : "Waiting for the router"
+        let cloud = snapshot?.cloud ?? ConnectivitySnapshot.Result(name: nil, connected: nil, detail: detail)
+        let unknown = lastModalities.map { ConnectivitySnapshot.Result(name: $0.name, connected: nil, detail: detail) }
         var entries = [cloud] + (snapshot?.modalities ?? unknown)
         if !configuredRIS.isEmpty {
             entries.append(ConnectivitySnapshot.Result(name: "3P RIS · " + configuredRIS.joined(separator: ", "), connected: nil, detail: ""))
@@ -678,9 +826,9 @@ final class RouterTray: NSObject, NSApplicationDelegate {
             let color = entry.connected.map { $0 ? NSColor.systemGreen : NSColor.systemRed } ?? .secondaryLabelColor
             let endpoint = entry.name ?? "Cloud (SPARK API)"
             let isModality = entry.name != nil && !entry.detail.isEmpty
-            let state = entry.connected.map { $0 ? "Authenticated" : "Connection failed" } ?? "Not checked"
-            let pingState = entry.ping?.connected.map { $0 ? "reply" : "no reply" } ?? "not checked"
-            let echoState = entry.connected.map { $0 ? "reply" : "failed" } ?? "not checked"
+            let state = entry.connected.map { $0 ? "Authenticated" : "Connection failed" } ?? (unavailable ? "Unavailable" : "Not checked")
+            let pingState = entry.ping?.connected.map { $0 ? "reply" : "no reply" } ?? (unavailable ? "unavailable" : "not checked")
+            let echoState = entry.connected.map { $0 ? "reply" : "failed" } ?? (unavailable ? "unavailable" : "not checked")
             let name = NSTextField(labelWithString: endpoint)
             name.lineBreakMode = .byTruncatingTail
             name.frame = NSRect(x: 21, y: y + 7, width: width - 350, height: 20)
@@ -699,7 +847,7 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 result.stringValue = "● Verify: \(echoState)"
                 name.setAccessibilityLabel(endpoint)
                 document.addSubview(ping)
-                if entry.ping?.connected != true {
+                if !unavailable && entry.ping?.connected != true {
                     document.addSubview(connectionHelp("Ping", endpoint: endpoint, detail: entry.ping?.detail ?? "",
                                                         x: width - 222, y: y))
                 }
@@ -709,20 +857,22 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                 name.setAccessibilityLabel(endpoint)
             } else {
                 document.addSubview(result)
-                if entry.connected != true {
+                if !unavailable && entry.connected != true {
                     document.addSubview(connectionHelp(isModality ? "Verify" : "Cloud", endpoint: endpoint,
                                                         detail: entry.detail, x: width - 55, y: y))
                 }
-                let button = ConnectionRefreshButton(frame: NSRect(x: width - 29, y: y + 4, width: 25, height: 25))
-                button.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
-                button.imagePosition = .imageOnly
-                button.contentTintColor = RouterTheme.accent
-                button.target = self
-                button.action = #selector(refreshConnection(_:))
-                button.targetName = entry.name ?? ""
-                button.toolTip = "Refresh \(endpoint)"
-                button.setAccessibilityLabel("Refresh \(endpoint)")
-                document.addSubview(button)
+                if !unavailable {
+                    let button = ConnectionRefreshButton(frame: NSRect(x: width - 29, y: y + 4, width: 25, height: 25))
+                    button.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+                    button.imagePosition = .imageOnly
+                    button.contentTintColor = RouterTheme.accent
+                    button.target = self
+                    button.action = #selector(refreshConnection(_:))
+                    button.targetName = entry.name ?? ""
+                    button.toolTip = "Refresh \(endpoint)"
+                    button.setAccessibilityLabel("Refresh \(endpoint)")
+                    document.addSubview(button)
+                }
             }
             if index + 1 < entries.count {
                 let separator = NSBox(frame: NSRect(x: 0, y: y, width: width, height: 1))
@@ -799,7 +949,14 @@ final class RouterTray: NSObject, NSApplicationDelegate {
         end run
         """
         DispatchQueue.global().async {
-            let (code, output) = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + [argument, target].compactMap { $0 })
+            let result: (Int32, String)
+            if action == "support-send" || action == "support-list" {
+                // Log actions only read the operator's files/config and run in the GUI user's Keychain session.
+                result = Self.run("/usr/local/ixc/ixc-router-control", ["config", action] + [argument, target].compactMap { $0 })
+            } else {
+                result = Self.run("/usr/bin/osascript", ["-e", script, "--", action] + [argument, target].compactMap { $0 })
+            }
+            let (code, output) = result
             DispatchQueue.main.async {
                 self.busy = false
                 self.maintenanceStarted = nil
@@ -809,6 +966,11 @@ final class RouterTray: NSObject, NSApplicationDelegate {
                     self.controlsWindow?.makeKeyAndOrderFront(nil)
                 }
                 self.refresh()
+                if ["start", "replace", "save-modalities", "save-and-test-modality"].contains(action) {
+                    self.nextEndpointRefresh = .distantPast
+                    self.requestIdentityRefresh()
+                    self.checkRouterEndpoint()
+                }
                 let details = output.trimmingCharacters(in: .whitespacesAndNewlines)
                 let message = details.contains("(-128)") ? "Administrator approval was canceled."
                     : details.contains("(-1712)") ? "Administrator authorization or maintenance timed out. Check the service status before retrying."

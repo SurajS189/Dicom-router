@@ -28,7 +28,7 @@ import { startModalitySync } from './service/control/modality-sync';
 import { windowsServiceConfig } from './service/control/service-actions';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startConnectivityServer } from './service/control/connectivity-server';
-import { connectivityStatus, refreshConnectivity } from './service/control/local-diagnostics';
+import { connectivityStatus, refreshConnectivity, routerEndpointInfo } from './service/control/local-diagnostics';
 import { sendSupportLogs } from './service/control/support-logs';
 import { checkForStartupUpdate } from './service/control/router-update';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
@@ -177,7 +177,8 @@ async function bootstrap(): Promise<void> {
                 { ...ENVIRONMENT },
                 path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME),
                 files,
-            ))
+            ),
+            () => routerEndpointInfo({ ...ENVIRONMENT }))
             .catch(() => loggerService.warn('The local connectivity status panel is unavailable.'));
     }
 }
