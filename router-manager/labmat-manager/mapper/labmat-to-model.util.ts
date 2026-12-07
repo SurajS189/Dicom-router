@@ -26,9 +26,14 @@ export function earliestStudyDate(studies: { studyDate?: string }[]): Date | und
  * Map one Labmat order to an array of ServiceRequestModel — one per study.
  *
  * @param order  - the validated Labmat order
- * @param source - source tag stored on the worklist (CONSTANT.LABMAT.SOURCE)
+ * @param source   - source tag stored on the worklist (CONSTANT.LABMAT.SOURCE)
+ * @param siteName - router's configured site name used only when Labmat omits Institution Name
  */
-export function mapLabmatOrderToServiceRequests(order: LabmatOrder, source: string): ServiceRequestModel[] {
+export function mapLabmatOrderToServiceRequests(
+    order: LabmatOrder,
+    source: string,
+    siteName?: string,
+): ServiceRequestModel[] {
     const { patient: p, relative: r, referral: ref, visit: v, studies } = order;
     const normalizedSex = normalizeGender(p.patientSex); // "Male" -> "M" (service converts to "male" for API)
 
@@ -76,7 +81,8 @@ export function mapLabmatOrderToServiceRequests(order: LabmatOrder, source: stri
             anatomy: s.procedureAnatomy,
             ascensionNumber: s.accessionNumber,           // report-correlation key
             studyUUID: s.studyInstanceUID,                // storage + dedup key (do NOT drop)
-            institutionName: s.institutionName,
+            // Referring Institution Name is a separate field and is intentionally not used here.
+            institutionName: s.institutionName?.trim() || siteName?.trim(),
             referringPhysician: ref?.referringName,
             source,                                        // "LABMAT"
             externalId: s.accessionNumber,                 // router-local worklist id
