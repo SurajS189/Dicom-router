@@ -7,6 +7,7 @@
 import { startFHIRServer } from './router-manager/hl7-manager/fhir-manager/server';
 import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/server';
 import { startOrthancServer } from './router-manager/orthanc-manager/server';
+import { ensureOrthancReady } from './router-manager/orthanc-manager/orthanc-starter-stop/starter-stoper';
 import { isLabmatConfigured, startLabmatServer } from './router-manager/labmat-manager/server';
 import LabmatOrderQueue from './router-manager/labmat-manager/worker/labmat-order-queue';
 import { vendorReportRetryQueue } from './router-manager/reports-manager/queues/vendor-report-retry.queue';
@@ -31,7 +32,7 @@ import { connectivityStatus, refreshConnectivity } from './service/control/local
 import { sendSupportLogs } from './service/control/support-logs';
 import { checkForStartupUpdate } from './service/control/router-update';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
-import { AuthClient, OrthancClient } from './router-manager/api-manager';
+import { AuthClient } from './router-manager/api-manager';
 import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
 import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
 import { startRadioPolling } from './router-manager/radio/radio-polling';
@@ -65,8 +66,11 @@ async function startAllServers(): Promise<boolean> {
     startRouterHeartbeat();
 
     try {
+        await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => {
+            await ensureOrthancReady();
+            return true;
+        });
         await check('SPARK backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
-        await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => Boolean(await OrthancClient.checkOrthancStatus()));
 
         await startFHIRServer();
         report('ok', 'FHIR listener', `port ${ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT}`);

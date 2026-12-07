@@ -24,13 +24,13 @@ export class OrthancClient {
      *
      * @returns `true` if the server responds with a 200 OK status, otherwise `false`
      */
-    static async checkOrthancStatus() {
+    static async checkOrthancStatus(options: { quiet?: boolean } = {}) {
         try {
             const response = await orthancHttp.get(`${orthancStatusURL}/system`);
 
             return response.status === CONSTANT.STATUS_CODE.SUCCESS;
         } catch (error) {
-            loggerService.error(`OrthancClient: checkOrthancStatus: ${orthancErrorSummary(error)}`);
+            if (!options.quiet) loggerService.error(`OrthancClient: checkOrthancStatus: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }

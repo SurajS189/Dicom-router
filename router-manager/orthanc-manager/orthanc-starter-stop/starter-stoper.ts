@@ -29,6 +29,8 @@ const RESTART_BACKOFF_BASE_MS = 15000;
 const RESTART_BACKOFF_MAX_MS = 5 * 60 * 1000;
 let failedStartAttempts = 0;
 let nextStartAllowedAt = 0;
+let startupReadinessRequested = false;
+let startupReadiness: Promise<void> | undefined;
 
 // Orthanc writes its own log here (Windows), so its crash reason can be shown in the router log.
 const orthancLogFilePath = path.join(path.dirname(orthancStartCommandFilePath), 'orthanc.log');
@@ -40,6 +42,9 @@ const ORTHANC_LOG_TAIL_BYTES = 2048;
  * Ensures only one status check runs concurrently.
  */
 async function checkSystemStatus() {
+    // The router owns startup sequencing. Don't health-ping Orthanc while the DB or
+    // SPARK startup checks are running; the startup gate below launches it first.
+    if (!startupReadinessRequested || startupReadiness) return;
     await initOrthanc(orthancStartCommandFilePath);
     if (isProcessing) {
         loggerService.info(`Skipped checking orthanc status due to another in progress...`);
@@ -74,6 +79,38 @@ async function checkSystemStatus() {
         loggerService.info(`Ending checkSystemStatus()`);
         isProcessing = false;
     }
+}
+
+/** Start Orthanc, then poll readiness without logging expected cold-start refusals. */
+export function ensureOrthancReady(timeoutMs = 30_000): Promise<void> {
+    startupReadinessRequested = true;
+    if (startupReadiness) return startupReadiness;
+    startupReadiness = (async() => {
+        await initOrthanc(orthancStartCommandFilePath);
+        try {
+            if (await OrthancClient.checkOrthancStatus({ quiet: true })) return;
+        } catch {
+            // A single silent probe avoids starting a duplicate if Orthanc is already up.
+        }
+        await executeStartOrthanc();
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            try {
+                if (await OrthancClient.checkOrthancStatus({ quiet: true })) {
+                    failedStartAttempts = 0;
+                    nextStartAllowedAt = 0;
+                    return;
+                }
+            } catch {
+                // Orthanc is still initializing; keep waiting without logging this expected state.
+            }
+        }
+        failedStartAttempts = 1;
+        nextStartAllowedAt = Date.now() + RESTART_BACKOFF_BASE_MS;
+        throw new Error(`Orthanc did not become ready within ${Math.ceil(timeoutMs / 1000)} seconds. Check ${orthancLogFilePath}.`);
+    })().finally(() => { startupReadiness = undefined; });
+    return startupReadiness;
 }
 
 // Stop Orthanc based on Platform

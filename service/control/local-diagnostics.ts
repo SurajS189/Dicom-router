@@ -136,19 +136,39 @@ function orthancURL(config: Config, suffix: string): URL {
     return new URL(base.href.replace(/\/$/, '') + suffix);
 }
 
+function orthancAuthorization(config: Config): string {
+    const username = config.ORTHANC_API_USERNAME;
+    const password = config.ORTHANC_API_PASSWORD;
+    if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
+        throw new OperatorError('Orthanc REST API credentials are missing from the router configuration.');
+    }
+    return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
+}
+
+/** Keep Orthanc's protected REST credentials on loopback requests only. */
+function requestOrthanc(config: Config, url: URL, options: RequestInit = {}) {
+    if (!['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)) {
+        throw new OperatorError('The Orthanc URL must point to this computer.');
+    }
+    const headers = new Headers(options.headers);
+    headers.set('Authorization', orthancAuthorization(config));
+    return request(url, { ...options, headers });
+}
+
 async function orthancUnavailable(config: Config, signal?: AbortSignal): Promise<string | undefined> {
     try {
-        const response = await request(orthancURL(config, '/system'), { signal });
+        const response = await requestOrthanc(config, orthancURL(config, '/system'), { signal });
         await response.body?.cancel();
         return response.ok ? undefined : `Orthanc unavailable (HTTP ${response.status})`;
-    } catch {
+    } catch (error) {
+        if (error instanceof OperatorError) return error.message;
         return 'Orthanc connection failed or timed out';
     }
 }
 
 async function echoModality(config: Config, id: string, signal?: AbortSignal): Promise<ConnectivityResult> {
     try {
-        const response = await request(orthancURL(config, `/modalities/${encodeURIComponent(id)}/echo`), {
+        const response = await requestOrthanc(config, orthancURL(config, `/modalities/${encodeURIComponent(id)}/echo`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ Timeout: 5 }),
@@ -252,7 +272,7 @@ export async function connectivityStatus(config: Config, ping = pingModality) {
 }
 
 export async function verifyModalities(config: Config): Promise<string> {
-    const response = await request(orthancURL(config, '/modalities?expand'));
+    const response = await requestOrthanc(config, orthancURL(config, '/modalities?expand'));
     if (!response.ok) {
         await response.body?.cancel();
         throw new OperatorError(`Orthanc modality lookup returned HTTP ${response.status}.`);

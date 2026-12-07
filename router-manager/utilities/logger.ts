@@ -5,7 +5,6 @@
 
 import winston, { Logger as WinstonLogger, transport } from 'winston';
 import path from 'path';
-import fs from 'fs';
 import os from 'os';
 import { CONSTANT } from '.';
 import { ENVIRONMENT } from '../configuration-manager';
@@ -18,6 +17,27 @@ const STARTUP_TIMESTAMP = new Date()
 const { CONFIGURATION } = CONSTANT;
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const BASE_LOG_DIR = path.join(CONFIG_DIR, CONFIGURATION.LOG_DIRECTORY);
+const SENSITIVE_LOG_KEY = /(?:^|[_-])(?:authorization|proxy-authorization|username|user|password|passwd|secret|credential|signature|private[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|api[_-]?key|client[_-]?secret)(?:$|[_-])/i;
+const SENSITIVE_ASSIGNMENT = /(([\w.-]*[_-])?(?:authorization|proxy-authorization|username|user|password|passwd|secret|credential|signature|private[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|api[_-]?key|client[_-]?secret)["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|Bearer\s+[^\s,}\]&;]+|Basic\s+[^\s,}\]&;]+|[^\s,}\]&;]+)/gi;
+
+/** Redact secrets in inspected Axios errors before either console or file transport sees them. */
+function redactLogText(value: string): string {
+    return value
+        .replace(SENSITIVE_ASSIGNMENT, '$1[REDACTED]')
+        .replace(/(https?:\/\/)[^/@\s]+:[^/@\s]+@/gi, '$1[REDACTED]@')
+        .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[REDACTED]')
+        .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9+/=_-]+/gi, '$1 [REDACTED]');
+}
+
+const redactSensitiveFields = winston.format((info) => {
+    const fields = info as Record<PropertyKey, unknown>;
+    for (const key of Reflect.ownKeys(fields)) {
+        const value = fields[key];
+        if (typeof key === 'string' && SENSITIVE_LOG_KEY.test(key)) fields[key] = '[REDACTED]';
+        else if (typeof value === 'string') fields[key] = redactLogText(value);
+    }
+    return info;
+});
 
 /**
  * Logger class for handling console and file logging.
@@ -84,6 +104,7 @@ export class Logger {
                 level: this.level,
                 handleExceptions: true,
                 format: winston.format.combine(
+                    redactSensitiveFields(),
                     winston.format.colorize({ all: true }),
                     winston.format.timestamp({ format: ENVIRONMENT.LOG_TIME_FORMAT }),
                     winston.format.printf((info) => `${info.timestamp} ${info.level}: ${info.message}`),
@@ -117,6 +138,7 @@ export class Logger {
                 handleExceptions: true,
                 maxsize: ENVIRONMENT.MAX_LOG_FILE_SIZE_MB * 1024 * 1024, // 10 MB
                 format: winston.format.combine(
+                    redactSensitiveFields(),
                     winston.format.timestamp({
                         format: ENVIRONMENT.LOG_TIME_FORMAT,
                     }),
@@ -148,7 +170,7 @@ export class Logger {
             const today = new globalThis.Date().getTime();
             const DATE_PREFIX_REGEX = /^(\d{4}-\d{2}-\d{2})/;
 
-            const deletionTasks = files.map(async (file) => {
+            const deletionTasks = files.map(async(file) => {
                 const filePath = path.join(logDirectory, file);
 
                 const match = DATE_PREFIX_REGEX.exec(file);
@@ -198,7 +220,7 @@ export class Logger {
     public startup(message: string) {
         this.winstonLogger.info(message);
         if (this.packaged) {
-            console.info(message);
+            console.info(redactLogText(message));
         }
     }
 
