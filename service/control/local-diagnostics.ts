@@ -45,9 +45,9 @@ export function editModalities(config: Config, request: string): string {
         if (typeof ae !== 'string' || !/^[\x20-\x7e]{1,16}$/.test(ae) || !ae.trim() || ae.includes('\\')) {
             throw new OperatorError(`Enter an AE title of 1–16 printable characters for ${id}.`);
         }
-        // Preserve hostnames used in existing sites and accept literal IPv4 and IPv6 addresses.
-        if (typeof host !== 'string' || (!isIP(host) && !/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(host))) {
-            throw new OperatorError(`Enter a valid IP address or hostname for ${id}.`);
+        // Match the SPARK router-modality endpoint's 100-character host limit.
+        if (typeof host !== 'string' || host.length > 100 || (!isIP(host) && !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(host))) {
+            throw new OperatorError(`Enter a valid IP address or hostname of at most 100 characters for ${id}.`);
         }
         if (!Number.isInteger(port) || port < 1 || port > 65535) throw new OperatorError(`Enter a port from 1 to 65535 for ${id}.`);
     }

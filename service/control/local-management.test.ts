@@ -24,6 +24,7 @@ test('modality changes preserve other config keys and reject stale or invalid in
     assert.throws(() => editModalities(config, payload({}, 'stale')), /list changed/);
     assert.throws(() => editModalities(config, payload({ Scanner: ['SCANNER', '192.0.2.5', 65536] })), /1 to 65535/);
     assert.throws(() => editModalities(config, payload({ Scanner: ['BAD\\TITLE', '192.0.2.5', 104] })), /AE title/);
+    assert.throws(() => editModalities(config, payload({ Scanner: ['SCANNER', `${'a'.repeat(96)}.example`, 104] })), /at most 100 characters/);
     assert.doesNotMatch(JSON.stringify(snapshot), /fixture-only/);
 });
 
