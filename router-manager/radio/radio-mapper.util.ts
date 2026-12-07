@@ -63,7 +63,7 @@ export function parseRegNo(regNo: string): Date | undefined {
     return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : undefined;
 }
 
-export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
+export function mapRisRow(row: RisStudyRow, siteName?: string): ServiceRequestModel {
     const studyKey = risStudyKey(row);
     const accNo = row.AccNo;
     const hasRealAcc = accNo != null && String(accNo).trim() !== '' && Number(accNo) !== 0;
@@ -100,7 +100,8 @@ export function mapRisRow(row: RisStudyRow): ServiceRequestModel {
             ascensionNumber: hasRealAcc ? String(accNo) : studyKey,
             studyUUID: studyUidFromKey(studyKey),
             referringPhysician: text(row.ReferringDoctor),
-            institutionName: text(row.ReferringInstitution),
+            // Radio's ReferringInstitution is the referring doctor's centre, not Institution Name.
+            institutionName: siteName?.trim() || undefined,
             institutionAddress: text(row.ReferringAddress),
             source: 'RADIO',
             externalId: studyKey,
