@@ -1,7 +1,7 @@
 import { startConnectivityServer } from './connectivity-server';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { checkModality, cloudStatus, connectivityStatus, editModalities, modalityEchoResult, modalitySnapshot, readConfig, refreshConnectivity, verifyModalities } from './local-diagnostics';
 import { withWindowsUpdateDefaults } from './service-configuration';
 import { windowsServiceConfig } from './service-actions';
+import { macFeed } from './release-feed';
 import { runUpdate, updateAction } from './router-update';
 
 test('modality changes preserve other config keys and reject stale or invalid input', () => {
@@ -170,44 +171,35 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     assert.equal(checks, 1);
 });
 
-test('updates require a trusted release, valid rollback and verified package bytes', { skip: process.platform === 'win32' }, async(t) => {
+test('macOS updates read the YAML feed, require a pinned signer and verify package bytes', { skip: process.platform === 'win32' }, async(t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-update-test-'));
     t.after(async() => fs.rm(dir, { recursive: true, force: true }));
     assert.match(await updateAction(dir, 'auto-update', async() => assert.fail('Updates are opt-in')), /disabled/);
-    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-    await fs.writeFile(path.join(dir, 'update-policy.json'), JSON.stringify({
-        manifestUrl: 'https://updates.example/feed',
-        publicKey: publicKey.export({ type: 'spki', format: 'pem' }),
-        automatic: true,
-    }));
-    const sha256 = createHash('sha256').update('valid').digest('hex');
-    const release = {
-        latest: { version: '1.0.1', sha256, url: 'https://updates.example/latest' },
-        rollbackSafe: true,
-        rollback: { '1.0.0': { version: '1.0.0', sha256, url: 'https://updates.example/previous' } },
-    };
-    const manifest = { expires: '2099-01-01T00:00:00Z', platforms: { [`${process.platform}-${process.arch}`]: release } };
-    let tamper = true;
+    const policy = path.join(dir, 'update-policy.json');
+    await fs.writeFile(policy, JSON.stringify({ automatic: true }));
+    const sha512 = createHash('sha512').update('valid').digest('base64');
+    let feed = `version: 1.0.1\npath: SparkRouterSetup.pkg\nsha512: ${sha512}\n`;
     let installedVersionChanged = false;
-    t.mock.method(globalThis, 'fetch', async(url: URL) => {
-        if (url.pathname !== '/feed') return new Response('invalid installer bytes');
+    const fetcher = t.mock.method(globalThis, 'fetch', async(url: string | URL) => {
+        if (String(url) !== macFeed) {
+            assert.equal(String(url), 'https://api.my-spark.ai/prd/builds/SparkRouterSetup.pkg');
+            return new Response('invalid installer bytes');
+        }
         if (installedVersionChanged) await fs.writeFile(path.join(dir, 'version.txt'), '1.0.2');
-        const payload = Buffer.from(JSON.stringify(manifest));
-        return Response.json({
-            payload: payload.toString('base64'),
-            signature: tamper ? Buffer.alloc(64).toString('base64') : sign(null, payload, privateKey).toString('base64'),
-        });
+        return new Response(feed);
     });
     const healthy = async() => {};
-    await assert.rejects(updateAction(dir, 'check-update', healthy), /manifest signature/);
-    tamper = false;
-    release.rollbackSafe = false;
-    assert.match(await updateAction(dir, 'check-update', healthy), /available, but installation requires a compatible rollback/);
-    await assert.rejects(updateAction(dir, 'install-update', healthy), /compatible rollback/);
-    release.rollbackSafe = true;
-    assert.match(await updateAction(dir, 'check-update', healthy), /1\.0\.1 is available/);
+    await assert.rejects(updateAction(dir, 'check-update', healthy), /macOS signing certificate has not been configured/);
+    assert.equal(fetcher.mock.callCount(), 0);
+    await fs.writeFile(policy, JSON.stringify({ macSignerSha256: 'a'.repeat(64) }));
+    assert.match(await updateAction(dir, 'check-update', healthy), /1\.0\.1 is available\. Installed version: 1\.0\.0/);
     await assert.rejects(updateAction(dir, 'install-update', healthy), /checksum verification/);
     assert.deepEqual(await fs.readdir(dir), ['update-policy.json']);
+    feed = feed.replace('SparkRouterSetup.pkg', 'SparkRouterSetup.exe');
+    await assert.rejects(updateAction(dir, 'check-update', healthy), /missing a valid/);
+    feed = feed.replace('SparkRouterSetup.exe', 'SparkRouterSetup.pkg').replace('1.0.1', '1.0.0');
+    assert.match(await updateAction(dir, 'check-update', healthy), /1\.0\.0 is up to date/);
+    feed = feed.replace('1.0.0', '1.0.1');
     installedVersionChanged = true;
     await assert.rejects(updateAction(dir, 'install-update', healthy), /installed version changed/);
     assert.deepEqual((await fs.readdir(dir)).sort(), ['update-policy.json', 'version.txt']);
@@ -266,28 +258,17 @@ test('managed startup checks are advisory and throttle feed attempts for the ins
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-startup-check-'));
     t.after(async() => fs.rm(dir, { recursive: true, force: true }));
     const { checkForStartupUpdate } = await import('./router-update');
-    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-    const artifact = { url: 'https://updates.example/pkg', sha256: 'f'.repeat(64) };
-    const payload = Buffer.from(JSON.stringify({
-        expires: '2099-01-01T00:00:00Z',
-        platforms: { [`${process.platform}-${process.arch}`]: {
-            latest: { ...artifact, version: '1.0.1' },
-            rollbackSafe: true,
-            rollback: { '1.0.0': { ...artifact, version: '1.0.0' } },
-        } },
-    }));
+    const sha512 = createHash('sha512').update('installer').digest('base64');
     let offline = false;
     const fetcher = t.mock.method(globalThis, 'fetch', async() => {
         if (offline) throw new Error('offline');
-        return Response.json({ payload: payload.toString('base64'), signature: sign(null, payload, privateKey).toString('base64') });
+        return new Response(`version: 1.0.1\npath: SparkRouterSetup.pkg\nsha512: ${sha512}\n`);
     });
     await checkForStartupUpdate(dir);
     assert.equal(fetcher.mock.callCount(), 0);
     const status = path.join(dir, 'update-status');
     await fs.mkdir(status);
-    await fs.writeFile(path.join(dir, 'update-policy.json'), JSON.stringify({
-        manifestUrl: 'https://updates.example/feed', publicKey: publicKey.export({ type: 'spki', format: 'pem' }), automatic: false,
-    }));
+    await fs.writeFile(path.join(dir, 'update-policy.json'), JSON.stringify({ macSignerSha256: 'a'.repeat(64) }));
     await checkForStartupUpdate(dir);
     await checkForStartupUpdate(dir);
     assert.equal(fetcher.mock.callCount(), 1);
@@ -346,4 +327,30 @@ test('a failed update and rollback attempt to recover both services before relea
     assert.deepEqual(calls, ['stop', 'stop', 'start router', 'health check', 'start checker']);
     assert.match(await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8'), /were restarted/);
     await assert.rejects(fs.stat(lock), { code: 'ENOENT' });
+});
+
+test('a no-rollback update recovers both services without running a rollback package', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-update-no-rollback-test-'));
+    const stage = await fs.mkdtemp(path.join(directory, '.router-update-stage-'));
+    await fs.mkdir(path.join(directory, '.router-control.lock'));
+    const executable = process.execPath;
+    t.after(async() => {
+        process.execPath = executable;
+        await fs.rm(directory, { recursive: true, force: true });
+    });
+    const parent = spawnSync(executable, ['-e', '']);
+    assert.equal(parent.status, 0);
+    process.execPath = path.join(stage, 'update-runner');
+    const calls: string[] = [];
+    await runUpdate(parent.pid, '1.0.2', '1.0.1', {
+        stop: async() => {
+            calls.push('stop');
+            throw new Error('Could not stop a service');
+        },
+        startRouter: async() => { calls.push('start router'); },
+        healthy: async() => { calls.push('health check'); },
+        startChecker: async() => { calls.push('start checker'); },
+    }, true);
+    assert.deepEqual(calls, ['stop', 'start router', 'health check', 'start checker']);
+    assert.match(await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8'), /were restarted/);
 });

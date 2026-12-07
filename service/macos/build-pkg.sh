@@ -14,6 +14,14 @@ cp "$HERE/com.ixc.router.plist" "$HERE/com.ixc.router.health.plist" "$PAYLOAD/us
 printf '%s\n' "$VERSION" > "$PAYLOAD/usr/local/ixc/version.txt"
 cp "$HERE/com.ixc.router.tray.plist" "$PAYLOAD/Library/LaunchAgents/"
 cp "$BUILD/ixc-router-control-macos-arm64" "$PAYLOAD/usr/local/ixc/ixc-router-control"
+# Pin the SPARK Developer ID Installer certificate (leaf SHA-256 fingerprint) that in-app updates must be signed with.
+if [ -n "${MAC_AUTO_UPDATE_SIGNER_SHA256:-}" ]; then
+    if ! printf '%s' "$MAC_AUTO_UPDATE_SIGNER_SHA256" | grep -Eq '^[A-Fa-f0-9]{64}$'; then
+        echo "MAC_AUTO_UPDATE_SIGNER_SHA256 must be a 64-character SHA-256 fingerprint." >&2
+        exit 1
+    fi
+    printf '%s\n' "$MAC_AUTO_UPDATE_SIGNER_SHA256" > "$PAYLOAD/usr/local/ixc/mac-update-signer.sha256"
+fi
 cp "$HERE/RouterTray-Info.plist" "$APP/Info.plist"
 cp "$HERE/resources/SparkOrange.png" "$HERE/resources/SparkOrange.icns" "$APP/Resources/"
 cp "$HERE/RouterTray.swift" "$BUILD/macos-pkg/main.swift"

@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,19 +7,15 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { OperatorError } from './local-diagnostics';
 import { windowsServiceConfig } from './service-actions';
-import { isNewerRelease, isReleaseVersion, parseWindowsRelease, windowsFeed } from './windows-release';
+import { FeedRelease, isNewerRelease, isReleaseVersion, macFeed, macPackageIdentifier, parseMacRelease, parsePackageInfo, parsePackageSignerSha256, parseWindowsRelease, windowsFeed } from './release-feed';
 
 const execute = promisify(execFile);
 const mac = process.platform === 'darwin';
-const platform = `${process.platform}-${process.arch}`;
-const versionPattern = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 const maxPackageSize = 768 * 1024 * 1024;
 
-type LegacyPackage = { version: string; url: string; sha256: string };
-type Package = LegacyPackage | ReturnType<typeof parseWindowsRelease>;
-type Update = { latest: Package; previous: Package } | { latest: ReturnType<typeof parseWindowsRelease>; signerSha256: string };
+type Update = { latest: FeedRelease; signerSha256: string };
 type ReleaseCheck = { current: string; available?: string; update?: Update; approvalRequired?: boolean };
-type Policy = { manifestUrl: string; publicKey: string; automatic?: boolean; requireApproval?: boolean; updateTime?: string; windowsSignerSha256?: string };
+type Policy = { automatic?: boolean; requireApproval?: boolean; updateTime?: string; windowsSignerSha256?: string; macSignerSha256?: string };
 
 type UpdatePreferences = { automatic?: boolean; requireApproval?: boolean; updateTime?: string };
 
@@ -100,12 +96,6 @@ function httpsURL(value: string): URL {
     return url;
 }
 
-function higherVersion(candidate: string, current: string): boolean {
-    const left = candidate.split('.').map(Number);
-    const right = current.split('.').map(Number);
-    return left.some((part, index) => part > right[index] && left.slice(0, index).every((prior, i) => prior === right[i]));
-}
-
 async function installedVersion(directory: string): Promise<string> {
     const version = (await fs.readFile(path.join(directory, 'version.txt'), 'utf8').catch(() => '1.0.0')).trim();
     if (!isReleaseVersion(version)) throw new OperatorError('The installed router version is invalid.');
@@ -122,7 +112,7 @@ async function boundedBody(response: Response, limit: number): Promise<Buffer> {
             const { done, value } = await reader.read();
             if (done) return Buffer.concat(parts);
             size += value.byteLength;
-            if (size > limit) throw new OperatorError('The release manifest exceeds its size limit.');
+            if (size > limit) throw new OperatorError('The release feed exceeds its size limit.');
             parts.push(Buffer.from(value));
         }
     } finally {
@@ -141,50 +131,22 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
     const enabled = preferences.automatic ?? policy.automatic;
     if (automatic && (windows ? enabled === false : enabled !== true)) return undefined;
     const current = await installedVersion(directory);
-    if (windows) {
-        if (!/^[a-fA-F0-9]{64}$/.test(policy.windowsSignerSha256 ?? '')) {
-            throw new OperatorError('The expected SPARK Windows signing certificate has not been configured.');
-        }
-        const response = await fetch(windowsFeed, { redirect: 'error', signal: AbortSignal.timeout(timeout) });
-        if (!response.ok) throw new OperatorError('The Windows update feed is unavailable.');
-        const latest = parseWindowsRelease((await boundedBody(response, 64 * 1024)).toString('utf8'));
-        if (!isNewerRelease(latest.version, current)) return { current };
-        return {
-            current,
-            available: latest.version,
-            update: { latest, signerSha256: policy.windowsSignerSha256!.toUpperCase() },
-            approvalRequired: (preferences.requireApproval ?? policy.requireApproval) === true,
-        };
+    // Both platforms read a YAML feed. The installer is pinned to the SPARK signing certificate provisioned at install time.
+    const signerSha256 = windows ? policy.windowsSignerSha256 : policy.macSignerSha256;
+    if (!/^[a-fA-F0-9]{64}$/.test(signerSha256 ?? '')) {
+        throw new OperatorError(`The expected SPARK ${windows ? 'Windows' : 'macOS'} signing certificate has not been configured.`);
     }
-    const response = await fetch(httpsURL(policy.manifestUrl), { redirect: 'error', signal: AbortSignal.timeout(timeout) });
+    const response = await fetch(windows ? windowsFeed : macFeed, { redirect: 'error', signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw new OperatorError('The update feed is unavailable.');
-    const envelope = JSON.parse((await boundedBody(response, 64 * 1024)).toString('utf8'));
-    if (typeof envelope.payload !== 'string' || typeof envelope.signature !== 'string') throw new OperatorError('The release manifest is invalid.');
-    // Verify the original bytes before parsing any release metadata.
-    const payload = Buffer.from(envelope.payload, 'base64');
-    const key = createPublicKey(policy.publicKey);
-    if (key.asymmetricKeyType !== 'ed25519' || !verify(null, payload, key, Buffer.from(envelope.signature, 'base64'))) {
-        throw new OperatorError('The release manifest signature is invalid.');
-    }
-    const manifest = JSON.parse(payload.toString('utf8'));
-    const expiration = Date.parse(manifest.expires);
-    if (!Number.isFinite(expiration) || expiration <= Date.now()) throw new OperatorError('The release manifest has expired.');
-    const release = manifest.platforms?.[platform];
-    if (!release || !versionPattern.test(release.latest?.version)) return { current };
-    if (!higherVersion(release.latest.version, current)) return { current };
-    const { latest }: { latest: LegacyPackage } = release;
-    if (!/^[a-f0-9]{64}$/.test(latest.sha256)) throw new OperatorError('The release checksum is invalid.');
-    httpsURL(latest.url);
-
-    // A newer release can be advertised even when this installation has no safe rollback.
-    const previous: LegacyPackage | undefined = release.rollback?.[current];
-    if (!previous || previous.version !== current || release.rollbackSafe !== true) {
-        if (mode === 'check') return { current, available: latest.version };
-        throw new OperatorError('This update does not provide a compatible rollback package for the installed version.');
-    }
-    if (!/^[a-f0-9]{64}$/.test(previous.sha256)) throw new OperatorError('The rollback checksum is invalid.');
-    httpsURL(previous.url);
-    return { current, available: latest.version, update: { latest, previous } };
+    const feed = (await boundedBody(response, 64 * 1024)).toString('utf8');
+    const latest = windows ? parseWindowsRelease(feed) : parseMacRelease(feed);
+    if (!isNewerRelease(latest.version, current)) return { current };
+    return {
+        current,
+        available: latest.version,
+        update: { latest, signerSha256: signerSha256!.toUpperCase() },
+        approvalRequired: windows && (preferences.requireApproval ?? policy.requireApproval) === true,
+    };
 }
 
 const startupInterval = 24 * 60 * 60 * 1000;
@@ -219,10 +181,10 @@ export async function checkForStartupUpdate(directory: string): Promise<void> {
     }
 }
 
-async function download(artifact: Package, destination: string): Promise<void> {
+async function download(artifact: FeedRelease, destination: string): Promise<void> {
     const response = await fetch(httpsURL(artifact.url), { redirect: 'error', signal: AbortSignal.timeout(300_000) });
     if (!response.ok || !response.body) throw new OperatorError('An update package could not be downloaded.');
-    const hash = createHash('sha512' in artifact ? 'sha512' : 'sha256');
+    const hash = createHash('sha512');
     const output = createWriteStream(destination, { flags: 'wx', mode: 0o600 });
     let size = 0;
     await import('node:stream/promises').then(({ pipeline }) =>
@@ -239,16 +201,33 @@ async function download(artifact: Package, destination: string): Promise<void> {
             output,
         ),
     );
-    const matches = 'sha512' in artifact
-        ? hash.digest('base64') === artifact.sha512
-        : hash.digest('hex') === artifact.sha256;
-    if (!matches) throw new OperatorError('An update package failed checksum verification.');
+    if (hash.digest('base64') !== artifact.sha512) throw new OperatorError('An update package failed checksum verification.');
+}
+
+async function verifyMacPackage(file: string, expected: { version: string; signerSha256: string }): Promise<void> {
+    // Gatekeeper accepts any notarized Developer ID package, so also pin the signer and the signed package metadata.
+    await execute('/usr/sbin/spctl', ['--assess', '--type', 'install', file], { timeout: 60_000 });
+    const { stdout } = await execute('/usr/sbin/pkgutil', ['--check-signature', file], { timeout: 60_000 });
+    if (parsePackageSignerSha256(stdout) !== expected.signerSha256) throw new Error('Unexpected package signer.');
+    const expanded = `${file}.expanded`;
+    try {
+        await execute('/usr/sbin/pkgutil', ['--expand', file, expanded], { timeout: 120_000 });
+        // A component package keeps PackageInfo at its root; a product archive nests it inside each component.
+        const candidates = [path.join(expanded, 'PackageInfo'),
+            ...(await fs.readdir(expanded)).filter(entry => entry.endsWith('.pkg')).map(entry => path.join(expanded, entry, 'PackageInfo'))];
+        const infos = await Promise.all(candidates.map(candidate => fs.readFile(candidate, 'utf8').then(parsePackageInfo, () => undefined)));
+        const router = infos.filter(info => info?.identifier === macPackageIdentifier);
+        if (router.length !== 1 || router[0]!.version !== expected.version) throw new Error('Unexpected package metadata.');
+    } finally {
+        await fs.rm(expanded, { recursive: true, force: true });
+    }
 }
 
 async function verifyInstaller(file: string, expected?: { version: string; signerSha256: string }): Promise<void> {
     try {
         if (mac) {
-            await execute('/usr/sbin/spctl', ['--assess', '--type', 'install', file], { timeout: 60_000 });
+            if (!expected) throw new Error('macOS packages require a pinned signer.');
+            await verifyMacPackage(file, expected);
             return;
         }
         const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -291,8 +270,7 @@ export async function updateAction(directory: string, action: string, healthy: (
     const release = await findUpdate(directory, mode);
     if (!release) return 'Automatic updates are disabled.';
     await writeStartupStatus(directory, release.current, release.available, true).catch(() => undefined);
-    if (!release.available) return `SPARK Router ${release.current} is up to date.`;
-    if (!release.update) return `SPARK Router ${release.available} is available, but installation requires a compatible rollback package.`;
+    if (!release.update) return `SPARK Router ${release.current} is up to date.`;
     if (action === 'check-update') return `SPARK Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
     const { update } = release;
     const downloadOnly = mode === 'automatic' && release.approvalRequired === true;
@@ -316,36 +294,28 @@ export async function updateAction(directory: string, action: string, healthy: (
         stage = await fs.mkdtemp(path.join(directory, '.router-update-stage-'));
         const extension = mac ? 'pkg' : 'exe';
         const upgrade = path.join(stage, `upgrade.${extension}`);
-        const rollback = path.join(stage, `rollback.${extension}`);
-        if ('signerSha256' in update) {
-            const pending = path.join(directory, 'pending-update.exe');
-            const cached = await matchesCachedRelease(pending, update.latest.sha512);
-            if (cached) await fs.copyFile(pending, upgrade);
-            else await download(update.latest, upgrade);
-            await verifyInstaller(upgrade, { version: update.latest.version, signerSha256: update.signerSha256 });
-            if (downloadOnly) {
-                if (!cached) await fs.rename(upgrade, pending);
-                const result = `SPARK Router ${update.latest.version} downloaded and verified. Open Check for Updates to approve installation.`;
-                await fs.writeFile(path.join(directory, 'update-result.txt'), `${result}\n`, { mode: 0o644 });
-                await fs.rm(stage, { recursive: true, force: true });
-                await fs.rmdir(lock);
-                return result;
-            }
-            // The runner owns a separate verified copy before it stops the services.
-            await fs.rm(pending, { force: true });
-        } else {
-            await download(update.latest, upgrade);
-            await download(update.previous, rollback);
-            await verifyInstaller(upgrade);
-            await verifyInstaller(rollback);
+        const pending = path.join(directory, `pending-update.${extension}`);
+        const cached = await matchesCachedRelease(pending, update.latest.sha512);
+        if (cached) await fs.copyFile(pending, upgrade);
+        else await download(update.latest, upgrade);
+        await verifyInstaller(upgrade, { version: update.latest.version, signerSha256: update.signerSha256 });
+        if (downloadOnly) {
+            if (!cached) await fs.rename(upgrade, pending);
+            const result = `SPARK Router ${update.latest.version} downloaded and verified. Open Check for Updates to approve installation.`;
+            await fs.writeFile(path.join(directory, 'update-result.txt'), `${result}\n`, { mode: 0o644 });
+            await fs.rm(stage, { recursive: true, force: true });
+            await fs.rmdir(lock);
+            return result;
         }
+        // The runner owns a separate verified copy before it stops the services.
+        await fs.rm(pending, { force: true });
         await fs.writeFile(path.join(directory, 'update-result.txt'), `Installing SPARK Router ${release.update.latest.version}.\n`, { mode: 0o644 });
         const runner = path.join(stage, mac ? 'update-runner' : 'update-runner.exe');
         // The package must be able to replace the original maintenance executable, especially on Windows.
         await fs.copyFile(process.execPath, runner);
         if (mac) await fs.chmod(runner, 0o700);
         await new Promise<void>((resolve, reject) => {
-            const child = spawn(runner, ['run-update', String(process.pid), update.latest.version, release.current, ...('signerSha256' in update ? ['no-rollback'] : [])], {
+            const child = spawn(runner, ['run-update', String(process.pid), update.latest.version, release.current, 'no-rollback'], {
                 detached: true,
                 stdio: 'ignore',
                 windowsHide: true,
@@ -396,8 +366,7 @@ export async function runUpdate(parent: number, version: string, previous: strin
     };
     let result = 'Update did not start.';
     try {
-        if (!Number.isSafeInteger(parent) || parent <= 0 || !isReleaseVersion(version) || !isReleaseVersion(previous) ||
-            (noRollback && process.platform !== 'win32')) {
+        if (!Number.isSafeInteger(parent) || parent <= 0 || !isReleaseVersion(version) || !isReleaseVersion(previous)) {
             throw new OperatorError('Invalid update runner invocation.');
         }
         let exited = false;

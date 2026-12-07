@@ -78,6 +78,20 @@ for label in com.ixc.router.health com.ixc.router; do
     mv -f "$staged" "$plist"
 done
 
+# Merge the pinned update signer shipped in this package into the root-owned update policy.
+POLICY=/usr/local/ixc/update-policy.json
+SIGNER_FILE=/usr/local/ixc/mac-update-signer.sha256
+if [ -f "$SIGNER_FILE" ]; then
+    SIGNER=$(tr -d '[:space:]' < "$SIGNER_FILE")
+    [ -f "$POLICY" ] || printf '{}\n' > "$POLICY"
+    /usr/bin/plutil -replace macSignerSha256 -string "$SIGNER" "$POLICY"
+    rm -f "$SIGNER_FILE"
+fi
+if [ -f "$POLICY" ]; then
+    chown root:wheel "$POLICY"
+    chmod 644 "$POLICY"
+fi
+
 # Only advisory status lives here. The signed update policy remains in the protected install directory.
 STATUS_DIR=/usr/local/ixc/update-status
 mkdir -p "$STATUS_DIR"

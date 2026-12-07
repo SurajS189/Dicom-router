@@ -48,7 +48,17 @@ With a valid signing certificate configured, the scheduled update defaults to au
 
 The updater checks the installer checksum, Authenticode signature, pinned certificate, signed product name, and version. Installation requires a healthy running router. Review the latest result in the router window. If installation fails without a rollback package, recover manually.
 
-macOS uses manual updates. Install the new package directly. Installing this version removes the old scheduled macOS updater.
+On macOS, the updater reads `https://api.my-spark.ai/prd/builds/latest-dicom-mac-arm64.yml` over HTTPS. It uses the same format as the Windows feed, with a same-directory `.pkg` filename:
+
+```yaml
+version: 1.0.3
+path: SparkRouterSetup-mac.pkg
+sha512: <base64-encoded SHA-512 of the signed, notarized PKG>
+```
+
+Sign the final PKG with the SPARK Developer ID Installer certificate, notarize and staple it, then compute its SHA-512 and publish the YAML last. To pin that certificate, build the package with `MAC_AUTO_UPDATE_SIGNER_SHA256=<leaf SHA-256 fingerprint> service/macos/build-pkg.sh`. Postinstall merges it into the root-owned `/usr/local/ixc/update-policy.json` as `macSignerSha256`. Without the pin, **Check for Updates** reports that the signing certificate is not configured. The earlier Ed25519 `manifestUrl` and `publicKey` fields are no longer used.
+
+macOS updates remain manual. The router checks the feed after startup (at most once every 24 hours) and shows the result in the router window. To install, open **Updates → Check for Updates** and choose **Install Update**. The updater checks the SHA-512 checksum, Gatekeeper's install assessment (`spctl`), the pinned signer fingerprint, and that the package identifier is `com.innovxcare.sparkrouter` with a version matching the feed. No rollback package is required. If installation fails, the router and health checker restart on the installed files, and a failed install needs manual recovery. Installing this version removes the old scheduled macOS updater.
 
 ## Email router logs to support
 
