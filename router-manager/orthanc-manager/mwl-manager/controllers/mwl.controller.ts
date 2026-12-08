@@ -16,6 +16,7 @@ import { getDump2dcmPath } from '../../init-orthanc';
 import { inspect } from 'util';
 import { worklistMapRepository } from '../../../db-manager/repository';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
+import { assertSafeWorklistId, resolveInsideFolder } from '../utils/worklist-path.util';
 
 const WORKLIST_FOLDER_PATH = ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH;
 
@@ -136,9 +137,11 @@ export async function convertAndSaveDicomToTxt(dataset: DicomJsonDataset, filena
 
     const timestamp = Date.now().toString();
 
+    // filename is the backend worklist id: refuse anything that isn't a plain id, and keep the file inside the folder.
+    assertSafeWorklistId(filename);
     const fileNameToSave = `${filename}_${timestamp}`;
 
-    const fullPath = path.join(folderPath, `${fileNameToSave}.txt`);
+    const fullPath = resolveInsideFolder(folderPath, `${fileNameToSave}.txt`);
 
     await fsp.mkdir(folderPath, { recursive: true });
     try {

@@ -14,6 +14,7 @@ import { normalizePatientAge } from '../../../utilities/normalize-age';
 import { formatPatientName } from '../../../utilities/format-patient-name';
 import { worklistMapRepository } from '../../../db-manager/repository';
 import { ENVIRONMENT } from '../../../configuration-manager';
+import { unwrapResponseBody } from '../../../api-manager/unwrap-response';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel
@@ -106,16 +107,15 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             } else {
                 loggerService.info(`Creating worklist entry via WorklistClient.create() for seriesId=${stableSeries?.seriesId} and patient=${worklist?.patientName}`);
                 const response = await WorklistService.createAndStoreServiceRequest(worklistData);
-                const { study } = response?.data || {};
-                innovxcareId = study?.id;
+                innovxcareId = unwrapResponseBody(response)?.study?.id;
 
-                if (innovxcareId && stableSeries) {
-                    worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
-                    stableSeries.studyId = innovxcareId;
-                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
-                } else {
-                    loggerService.warn('WorklistClient.create() returned no id. stableSeries.studyId not set.');
+                // No study id = the images can't be linked to an order. Fail the event before any upload.
+                if (!innovxcareId) {
+                    throw new Error(`Backend returned no study id for seriesId=${stableSeries?.seriesId}; image push not attempted.`);
                 }
+                worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
+                stableSeries.studyId = innovxcareId;
+                loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
             }
 
             // Push images only if imagePush is not explicitly false
