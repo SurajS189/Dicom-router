@@ -100,6 +100,25 @@ function httpsURL(value: string): URL {
     return url;
 }
 
+async function fetchUpdate(url: string | URL, timeout: number, kind: 'feed' | 'package'): Promise<Response> {
+    let current = httpsURL(String(url));
+    const signal = AbortSignal.timeout(timeout);
+    for (let redirects = 0; redirects <= 3; redirects++) {
+        const response = await fetch(current, { redirect: 'manual', signal }).catch(error => {
+            throw Object.assign(new OperatorError(`The update ${kind} could not be reached over HTTPS.`), {
+                cause: { name: error?.name, code: error?.cause?.code ?? error?.code },
+            });
+        });
+        if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+        const location = response.headers.get('location');
+        await response.body?.cancel();
+        if (!location) throw new OperatorError(`The update ${kind} returned an invalid redirect.`);
+        if (redirects === 3) throw new OperatorError(`The update ${kind} redirected too many times.`);
+        current = httpsURL(new URL(location, current).href);
+    }
+    throw new OperatorError(`The update ${kind} redirected too many times.`);
+}
+
 function higherVersion(candidate: string, current: string): boolean {
     const left = candidate.split('.').map(Number);
     const right = current.split('.').map(Number);
@@ -147,7 +166,7 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
         if (!/^[a-fA-F0-9]{64}$/.test(policy.windowsSignerSha256 ?? '')) {
             throw new OperatorError('The expected SPARK Windows signing certificate has not been configured.');
         }
-        const response = await fetch(windowsFeed, { redirect: 'error', signal: AbortSignal.timeout(timeout) });
+        const response = await fetchUpdate(windowsFeed, timeout, 'feed');
         if (!response.ok) throw new OperatorError('The Windows update feed is unavailable.');
         const latest = parseWindowsRelease((await boundedBody(response, 64 * 1024)).toString('utf8'));
         if (!isNewerRelease(latest.version, current)) return { current };
@@ -158,7 +177,7 @@ async function findUpdate(directory: string, mode: 'check' | 'install' | 'automa
             approvalRequired: (preferences.requireApproval ?? policy.requireApproval) === true,
         };
     }
-    const response = await fetch(httpsURL(policy.manifestUrl), { redirect: 'error', signal: AbortSignal.timeout(timeout) });
+    const response = await fetchUpdate(policy.manifestUrl, timeout, 'feed');
     if (!response.ok) throw new OperatorError('The update feed is unavailable.');
     const envelope = JSON.parse((await boundedBody(response, 64 * 1024)).toString('utf8'));
     if (typeof envelope.payload !== 'string' || typeof envelope.signature !== 'string') throw new OperatorError('The release manifest is invalid.');
@@ -222,7 +241,7 @@ export async function checkForStartupUpdate(directory: string): Promise<void> {
 }
 
 async function download(artifact: Package, destination: string): Promise<void> {
-    const response = await fetch(httpsURL(artifact.url), { redirect: 'error', signal: AbortSignal.timeout(300_000) });
+    const response = await fetchUpdate(artifact.url, 300_000, 'package');
     if (!response.ok || !response.body) throw new OperatorError('An update package could not be downloaded.');
     const hash = createHash('sha512' in artifact ? 'sha512' : 'sha256');
     const output = createWriteStream(destination, { flags: 'wx', mode: 0o600 });
