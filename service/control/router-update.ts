@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
+import { pipeline } from 'node:stream/promises';
 import { OperatorError } from './local-diagnostics';
 import { windowsServiceConfig } from './service-actions';
 import { isNewerRelease, isReleaseVersion, parseWindowsRelease, windowsFeed } from './windows-release';
@@ -22,6 +23,30 @@ type ReleaseCheck = { current: string; available?: string; update?: Update; appr
 type Policy = { manifestUrl: string; publicKey: string; automatic?: boolean; requireApproval?: boolean; updateTime?: string; windowsSignerSha256?: string };
 
 type UpdatePreferences = { automatic?: boolean; requireApproval?: boolean; updateTime?: string };
+
+function safeUpdateError(error: unknown) {
+    const value = error && typeof error === 'object'
+        ? error as { code?: unknown; status?: unknown; cause?: { code?: unknown } }
+        : {};
+    const rawType = error instanceof Error ? error.constructor.name : 'UnknownError';
+    const errorType = /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(rawType) ? rawType : 'UnknownError';
+    const rawCode = value.code ?? value.cause?.code ?? value.status;
+    const errorCode = rawCode !== undefined && /^[A-Za-z0-9_]{1,40}$/.test(String(rawCode))
+        ? String(rawCode) : undefined;
+    return { errorType, errorCode, message: error instanceof OperatorError ? error.message : undefined };
+}
+
+async function recordAutoUpdate(directory: string, stage: string, error?: unknown): Promise<void> {
+    try {
+        const status = path.join(directory, 'update-status');
+        await fs.mkdir(status, { recursive: true });
+        await fs.writeFile(path.join(status, 'auto-update.json'), `${JSON.stringify({
+            checkedAt: new Date().toISOString(), stage, ...(error === undefined ? {} : safeUpdateError(error)),
+        })}\n`, { mode: 0o600 });
+    } catch {
+        // Diagnostic writes must not change the result of the update itself.
+    }
+}
 
 export function validateWindowsUpdatePreferences(value: unknown): UpdatePreferences {
     if (value === undefined) return {};
@@ -246,19 +271,17 @@ async function download(artifact: Package, destination: string): Promise<void> {
     const hash = createHash('sha512' in artifact ? 'sha512' : 'sha256');
     const output = createWriteStream(destination, { flags: 'wx', mode: 0o600 });
     let size = 0;
-    await import('node:stream/promises').then(({ pipeline }) =>
-        pipeline(
-            response.body!,
-            async function* (source) {
-                for await (const chunk of source) {
-                    size += chunk.byteLength;
-                    if (size > maxPackageSize) throw new OperatorError('An update package exceeds its size limit.');
-                    hash.update(chunk);
-                    yield chunk;
-                }
-            },
-            output,
-        ),
+    await pipeline(
+        response.body,
+        async function* (source) {
+            for await (const chunk of source) {
+                size += chunk.byteLength;
+                if (size > maxPackageSize) throw new OperatorError('An update package exceeds its size limit.');
+                hash.update(chunk);
+                yield chunk;
+            }
+        },
+        output,
     );
     const matches = 'sha512' in artifact
         ? hash.digest('base64') === artifact.sha512
@@ -304,15 +327,44 @@ async function matchesCachedRelease(file: string, sha512: string): Promise<boole
 }
 
 export async function updateAction(directory: string, action: string, healthy: () => Promise<void>, approvedVersion?: string): Promise<string> {
+    const automatic = action === 'auto-update' && process.platform !== 'darwin';
+    let currentStage = 'checking-feed';
+    const mark = async(stage: string) => {
+        currentStage = stage;
+        if (automatic) await recordAutoUpdate(directory, stage);
+    };
+    if (automatic) await mark(currentStage);
+    try {
+        return await performUpdateAction(directory, action, healthy, approvedVersion, mark);
+    } catch (error) {
+        if (automatic) {
+            await recordAutoUpdate(directory, currentStage, error);
+            const { errorType, errorCode, message } = safeUpdateError(error);
+            const detail = `${errorType}${errorCode ? `, ${errorCode}` : ''}`;
+            const result = `Automatic update failed during ${currentStage} (${detail}).${message ? ` ${message}` : ''}`;
+            const hasPending = await fs.access(path.join(directory, 'pending-update.exe')).then(() => true, () => false);
+            if (!hasPending) await fs.writeFile(path.join(directory, 'update-result.txt'), `${result}\n`, { mode: 0o600 }).catch(() => undefined);
+        }
+        throw error;
+    }
+}
+
+async function performUpdateAction(directory: string, action: string, healthy: () => Promise<void>, approvedVersion: string | undefined, mark: (stage: string) => Promise<void>): Promise<string> {
     if (action === 'update-status') {
         return (await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8').catch(() => 'No update attempts recorded.')).trim();
     }
     if (process.platform === 'darwin' && action === 'auto-update') return 'Automatic updates are disabled on macOS.';
     const mode = action === 'auto-update' ? 'automatic' : action === 'check-update' ? 'check' : 'install';
     const release = await findUpdate(directory, mode);
-    if (!release) return 'Automatic updates are disabled.';
+    if (!release) {
+        await mark('disabled');
+        return 'Automatic updates are disabled.';
+    }
     await writeStartupStatus(directory, release.current, release.available, true).catch(() => undefined);
-    if (!release.available) return `SPARK Router ${release.current} is up to date.`;
+    if (!release.available) {
+        await mark('up-to-date');
+        return `SPARK Router ${release.current} is up to date.`;
+    }
     if (!release.update) return `SPARK Router ${release.available} is available, but installation requires a compatible rollback package.`;
     if (action === 'check-update') return `SPARK Router ${release.update.latest.version} is available. Installed version: ${release.current}.`;
     const { update } = release;
@@ -320,6 +372,7 @@ export async function updateAction(directory: string, action: string, healthy: (
     if (mode === 'install' && (release.approvalRequired || approvedVersion !== undefined) && approvedVersion !== release.available) {
         throw new OperatorError('The available release changed or was not approved. Check for updates and approve the current release.');
     }
+    await mark('acquiring-lock');
     const lock = path.join(directory, '.router-control.lock');
     await fs.mkdir(lock).catch(() => {
         throw new OperatorError('Another router maintenance operation is in progress.');
@@ -330,7 +383,11 @@ export async function updateAction(directory: string, action: string, healthy: (
         if (await installedVersion(directory) !== release.current) {
             throw new OperatorError('The installed version changed during the update check. Check again before installing.');
         }
-        if (!downloadOnly) await healthy();
+        if (!downloadOnly) {
+            await mark('checking-health');
+            await healthy();
+        }
+        await mark('preparing-stage');
         for (const entry of await fs.readdir(directory)) {
             if (entry.startsWith('.router-update-stage-')) await fs.rm(path.join(directory, entry), { recursive: true, force: true });
         }
@@ -341,26 +398,34 @@ export async function updateAction(directory: string, action: string, healthy: (
         if ('signerSha256' in update) {
             const pending = path.join(directory, 'pending-update.exe');
             const cached = await matchesCachedRelease(pending, update.latest.sha512);
+            await mark(cached ? 'copying-cached-installer' : 'downloading-installer');
             if (cached) await fs.copyFile(pending, upgrade);
             else await download(update.latest, upgrade);
+            await mark('verifying-installer');
             await verifyInstaller(upgrade, { version: update.latest.version, signerSha256: update.signerSha256 });
             if (downloadOnly) {
+                await mark('saving-pending-installer');
                 if (!cached) await fs.rename(upgrade, pending);
                 const result = `SPARK Router ${update.latest.version} downloaded and verified. Open Check for Updates to approve installation.`;
                 await fs.writeFile(path.join(directory, 'update-result.txt'), `${result}\n`, { mode: 0o644 });
                 await fs.rm(stage, { recursive: true, force: true });
                 await fs.rmdir(lock);
+                await mark('downloaded-awaiting-approval');
                 return result;
             }
             // The runner owns a separate verified copy before it stops the services.
             await fs.rm(pending, { force: true });
         } else {
+            await mark('downloading-installer');
             await download(update.latest, upgrade);
             await download(update.previous, rollback);
+            await mark('verifying-installer');
             await verifyInstaller(upgrade);
             await verifyInstaller(rollback);
         }
+        await mark('recording-install');
         await fs.writeFile(path.join(directory, 'update-result.txt'), `Installing SPARK Router ${release.update.latest.version}.\n`, { mode: 0o644 });
+        await mark('starting-runner');
         const runner = path.join(stage, mac ? 'update-runner' : 'update-runner.exe');
         // The package must be able to replace the original maintenance executable, especially on Windows.
         await fs.copyFile(process.execPath, runner);
@@ -377,6 +442,7 @@ export async function updateAction(directory: string, action: string, healthy: (
                 resolve();
             });
         });
+        await mark('runner-started');
         return `SPARK Router ${release.update.latest.version} is being installed. Reopen SPARK Router to check the update result.`;
     } catch (error) {
         await Promise.allSettled([fs.rmdir(lock), ...(stage ? [fs.rm(stage, { recursive: true, force: true })] : [])]);

@@ -311,6 +311,31 @@ test('Windows updates follow HTTPS feed and package redirects but reject unsafe 
     await assert.rejects(updateAction(directory, 'check-update', healthy), /redirected too many times/);
 });
 
+test('scheduled update records the failing stage and safe error code without exception details', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-update-diagnostic-test-'));
+    t.after(async() => fs.rm(directory, { recursive: true, force: true }));
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...originalPlatform, value: 'win32' });
+    t.after(() => { Object.defineProperty(process, 'platform', originalPlatform); });
+    await fs.writeFile(path.join(directory, 'update-policy.json'), JSON.stringify({ windowsSignerSha256: 'a'.repeat(64) }));
+    const { readFile } = fs;
+    t.mock.method(fs, 'readFile', (file: string, encoding: Parameters<typeof readFile>[1]) =>
+        file === windowsServiceConfig
+            ? Promise.resolve(JSON.stringify({ WINDOWS_UPDATE: { automatic: true, requireApproval: true } }))
+            : readFile(file, encoding));
+    const sha512 = createHash('sha512').update('installer').digest('base64');
+    t.mock.method(globalThis, 'fetch', async() => new Response(`version: 1.0.2\npath: router.exe\nsha512: ${sha512}\n`));
+    t.mock.method(fs, 'mkdtemp', async() => { throw Object.assign(new Error('private-token-in-error'), { code: 'EACCES' }); });
+    await assert.rejects(updateAction(directory, 'auto-update', async() => assert.fail('Approval mode should not check health')), /private-token-in-error/);
+    const status = JSON.parse(await fs.readFile(path.join(directory, 'update-status', 'auto-update.json'), 'utf8'));
+    const result = await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8');
+    assert.equal(status.stage, 'preparing-stage');
+    assert.equal(status.errorType, 'Error');
+    assert.equal(status.errorCode, 'EACCES');
+    assert.match(result, /preparing-stage \(Error, EACCES\)/);
+    assert.doesNotMatch(JSON.stringify(status) + result, /private-token-in-error/);
+});
+
 test('Windows approval mode downloads without touching services and rejects a changed release', async(t) => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-approval-test-'));
     t.after(async() => fs.rm(directory, { recursive: true, force: true }));
@@ -335,7 +360,7 @@ test('Windows approval mode downloads without touching services and rejects a ch
     const healthy = async() => assert.fail('Approval mode must not touch the services before approval');
     await assert.rejects(updateAction(directory, 'auto-update', healthy), /checksum verification/);
     assert.equal(fetcher.mock.callCount(), 2);
-    assert.deepEqual(await fs.readdir(directory), ['update-policy.json']);
+    assert.deepEqual((await fs.readdir(directory)).sort(), ['update-policy.json', 'update-result.txt', 'update-status']);
     await assert.rejects(updateAction(directory, 'install-update', healthy, '1.0.1'), /check for updates and approve/i);
     await assert.rejects(updateAction(directory, 'install-update', healthy), /check for updates and approve/i);
     assert.equal(fetcher.mock.callCount(), 4);
