@@ -14,7 +14,7 @@ import { CONFIGURATION_SERVICE } from '../models-manager/configuration-service.m
 import { getDefaultOrthancExportFolderPath, getDefaultOrthancStartCommandPath, getDefaultOrthancWorklistFolderPath } from './path-utils';
 import { promptForConfigSelection, selectAndSavePackagedConfigFile } from './packaged-config-selector';
 import { runConfigEditor } from './config-editor';
-import { resolveConfigSecrets } from './secret-store';
+import { CommandRunner, resolveConfigSecrets } from './secret-store';
 
 const CONFIG_DIR = path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME);
 const CONFIG_FILE = path.join(CONFIG_DIR, CONSTANT.CONFIGURATION.DEFAULT_CONFIG_FILE_NAME);
@@ -37,6 +37,23 @@ function ensureOrthancApiCredential(configFile: string, config: Partial<Environm
     fs.renameSync(tmp, configFile);
     console.info('Generated a credential for the Orthanc REST API and saved it in config.json.');
     return updated;
+}
+
+/**
+ * Ensures the Orthanc REST password exists and can be read back, then resolves all secrets.
+ * R-02 credential is generated first; R-09 protection then encrypts it and decrypts in memory only.
+ * If the stored password cannot be read (Keychain item missing, or config.json copied from another
+ * machine or user), a new one is generated and protected. Orthanc's config is rewritten from this
+ * value on every start, so both sides stay in step.
+ */
+export function resolveOrthancCredential(configFile: string, config: Partial<EnvironmentConfig>, run?: CommandRunner, platform?: string): Partial<EnvironmentConfig> {
+    const first = resolveConfigSecrets(configFile, ensureOrthancApiCredential(configFile, config), run, platform);
+    if (first.ORTHANC_API_PASSWORD) {
+        return first;
+    }
+    console.warn('[orthanc] The stored Orthanc API password could not be read back; generating a new one.');
+    const onDisk = JSON.parse(fs.readFileSync(configFile, 'utf-8'));
+    return resolveConfigSecrets(configFile, ensureOrthancApiCredential(configFile, { ...onDisk, ORTHANC_API_PASSWORD: '' }), run, platform);
 }
 
 function isPackagedApp(): boolean {
@@ -116,8 +133,7 @@ export function loadConfigFile(): Partial<EnvironmentConfig> {
         }
 
         const fileContents = fs.readFileSync(CONFIG_FILE, 'utf-8');
-        // R-02 credential is generated first; R-09 protection then encrypts it, and decrypts in memory only.
-        return resolveConfigSecrets(CONFIG_FILE, ensureOrthancApiCredential(CONFIG_FILE, JSON.parse(fileContents)));
+        return resolveOrthancCredential(CONFIG_FILE, JSON.parse(fileContents));
     } catch (err) {
         throw new Error(`Failed to load config from ${CONFIG_FILE}: ${err}`);
     }
