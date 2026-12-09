@@ -101,6 +101,10 @@ end
 local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
 local exportFolder = luaConfig["OrthancSeriesExportFolder"]
 local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
+-- PNG rendering can delay C-STORE acknowledgements; keep it opt-in via config.
+local PNG_ENABLED = (luaConfig["EnablePngConversion"] == true
+                     or luaConfig["EnablePngConversion"] == "true")
+local SR_ONLY = luaConfig["RouterCloudUploadMode"] == "sr-only"
 
 if exportFolder ~= nil then
   mkdir_p(exportFolder)
@@ -232,6 +236,28 @@ local function findReferencedSOPInstanceUID(node)
 end
 
 ----------------------------------------------------------------
+-- SR document title code (0040,A043) and template id (0040,DB00).
+-- Orthanc simplified tags expose sequences as arrays of tables.
+----------------------------------------------------------------
+local function getSRTitleCode(itags)
+  local seq = itags and itags.ConceptNameCodeSequence
+  local item = type(seq) == "table" and seq[1] or nil
+  if type(item) == "table" and item.CodeValue then
+    return tostring(item.CodeValue)
+  end
+  return ""
+end
+
+local function getSRTemplateId(itags)
+  local seq = itags and itags.ContentTemplateSequence
+  local item = type(seq) == "table" and seq[1] or nil
+  if type(item) == "table" and item.TemplateIdentifier then
+    return tostring(item.TemplateIdentifier)
+  end
+  return ""
+end
+
+----------------------------------------------------------------
 -- Helper: Extract modality referenced by an SR instance
 ----------------------------------------------------------------
 local function getReferencedModality(srInstanceId)
@@ -340,24 +366,32 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
   local iid = tostring(instanceId or "<nil>")
   print("OnStoredInstance triggered for InstanceID: " .. iid)
 
-  -- Load full tags to detect SR
-  local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
+  -- Orthanc already passes the simplified tags: avoid an extra REST round-trip
+  -- (this callback blocks the C-STORE response). Fall back to REST if absent.
+  local itags = tags
+  if type(itags) ~= "table" or itags.SeriesInstanceUID == nil then
+    itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
+  end
   if not itags then return end
+  -- SR handling reads sequence tags (title code / template id), which the
+  -- callback's tags may omit: re-fetch the full simplified tags for SR only.
+  if isStructuredReport(itags) and itags.ConceptNameCodeSequence == nil then
+    itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify')) or itags
+  end
 
   if isStructuredReport(itags) then
     print("SR instance detected. Immediate export trigger.")
 
     local timestamp = GetTimestamp()
 
-    -- Create SR-only ZIP
-    local zipPath, studyUID, seriesUID =
-      CreateSingleSRZip(iid, exportFolder, timestamp)
-
-    if not zipPath then return end
-
-    local seriesFolder = join(exportFolder, seriesUID)
-
-    print("SR Export ZIP created: " .. tostring(zipPath))
+    local zipPath, seriesFolder
+    local studyUID, seriesUID = itags.StudyInstanceUID, itags.SeriesInstanceUID
+    if not SR_ONLY then
+      zipPath, studyUID, seriesUID = CreateSingleSRZip(iid, exportFolder, timestamp)
+      if not zipPath then return end
+      seriesFolder = join(exportFolder, seriesUID)
+      print("SR Export ZIP created: " .. tostring(zipPath))
+    end
 
     -- Get the modality of the referenced instance
     local refModality = getReferencedModality(iid)
@@ -369,6 +403,8 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
     local payload = {
       event = "OnStoredInstance",
       stableSeries = {
+        event = "OnStoredInstance",
+        orthancInstanceId = iid,
         seriesId = seriesUID,
         studyId = studyUID,
         timestamp = timestamp,
@@ -398,6 +434,12 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         ascensionNumber = itags.AccessionNumber or "",
         institutionName = itags.InstitutionName or "",
         institutionAddress = "",
+        -- Hints let the backend normalize the SR's own Modality="SR" to its
+        -- originating modality using series description, SOP class and SR codes.
+        seriesDescription = itags.SeriesDescription or "",
+        sopClassUids = itags.SOPClassUID or "",
+        srTitleCode = getSRTitleCode(itags),
+        srTemplateId = getSRTemplateId(itags),
       }
     }
 
@@ -440,6 +482,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
       studyDate = itags.StudyDate or "",
       studyNumber = itags.StudyID or "",
       studyDescription = itags.StudyDescription or "",
+      seriesDescription = itags.SeriesDescription or "",
       modality = modality,
       anatomy = "",
       referringPhysician = itags.ReferringPhysicianName or "",
@@ -463,7 +506,7 @@ end
 
 ----------------------------------------------------------------
 -- Create a single ZIP that contains DICOM (.dcm) for all series,
--- and PNGs ONLY if the series modality is Ultrasound (US).
+-- and PNGs for Ultrasound (US) only when EnablePngConversion is true.
 -- Flat archive: no subfolders inside the ZIP.
 ----------------------------------------------------------------
 local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
@@ -514,9 +557,11 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
           totalDcMs = totalDcMs + 1
         end
 
-        -- 2) PNGs only for Ultrasound (US)
+        -- Keep US series priority even when PNG conversion is disabled.
         if isUltrasound and (not instanceIsSR) then
           priority = 1
+        end
+        if PNG_ENABLED and isUltrasound and (not instanceIsSR) then
           if nframes > 1 then
             for f = 0, nframes - 1 do
               local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
@@ -546,12 +591,13 @@ local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, tim
   if totalDcMs == 0 then
     print("[FLAT-ZIP] No DICOMs exported for series " .. tostring(seriesId))
   end
-  if not isUltrasound then
+  if not PNG_ENABLED then
+    print("[FLAT-ZIP] PNG rendering disabled (EnablePngConversion is not true).")
+  elseif not isUltrasound then
     print("[FLAT-ZIP] Skipped PNG rendering (Modality is not US).")
   elseif totalPngs == 0 then
     print("[FLAT-ZIP] No PNGs rendered (US modality but zero frames/images?).")
   end
-
   -- Final ZIP path (flat)
   local flatZip = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
 
@@ -624,20 +670,24 @@ function OnStableSeries(seriesId, tags)
         :format(seriesUID, accession, studyUID, tostring(modality), tostring(isUltrasound)))
 
   local timestamp = GetTimestamp()
-  local seriesFolder = join(exportFolder, seriesUID)
-  mkdir_p(seriesFolder)
+  local flatZipPath, seriesFolder
+  local priority = 0
+  if not SR_ONLY then
+    seriesFolder = join(exportFolder, seriesUID)
+    mkdir_p(seriesFolder)
 
-  -- Make one flat ZIP containing DICOMs always, PNGs only for US
-  -- priority: 2 = SR, 1 = US with PNGs, 0 = others
-  local flatZipPath, dcmCount, pngCount, priority =
-    CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
+    -- Make one flat ZIP containing DICOMs and optional US PNGs.
+    local dcmCount, pngCount
+    flatZipPath, dcmCount, pngCount, priority =
+      CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
 
-  if flatZipPath == nil then
-    print("No files were archived for series: " .. tostring(seriesId))
-    return
+    if flatZipPath == nil then
+      print("No files were archived for series: " .. tostring(seriesId))
+      return
+    end
+
+    print("Exported mixed archive to: " .. flatZipPath)
   end
-
-  print("Exported mixed archive to: " .. flatZipPath)
 
   -- Notify
   local stableSeriesPart = {
@@ -652,7 +702,7 @@ function OnStableSeries(seriesId, tags)
     modality = modality,
     retries = 0,
     priority = priority,
-    imagePush = true,
+    imagePush = not SR_ONLY,
   }
 
   -- Build worklist part (attempt to populate sensible fields from study/series tags)
@@ -690,6 +740,7 @@ function OnStableSeries(seriesId, tags)
   worklist.studyDate = shared.StudyDate or studyTags.StudyDate or nil
   worklist.studyNumber = shared.StudyID or studyTags.StudyID or ""
   worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
+  worklist.seriesDescription = shared.SeriesDescription or "" -- Helps identify OT dose-report screenshots.
   worklist.modality = modality or ""
   worklist.anatomy = "" -- not typically present in tags; leave blank
   worklist.referringPhysician = shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""

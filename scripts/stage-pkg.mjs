@@ -29,6 +29,7 @@ const assetDirs = [
     `assets/orthanc/${spec.platform}`,
     'assets/orthanc/orthanc.lua',
     'assets/dicom',
+    'assets/migration-helpers.js',
     'assets/migrations',
 ];
 

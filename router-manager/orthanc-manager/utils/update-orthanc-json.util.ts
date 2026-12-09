@@ -57,7 +57,9 @@ export async function updateOrthancJson(srcPath: string, destPath: string): Prom
     if (!port) throw new Error('Missing ENVIRONMENT.ORTHANC_MANAGER_PORT');
 
     parsed.LuaScriptsVariables.RouterStableSeriesURL = `http://127.0.0.1:${port}${CONSTANT.ORTHANC.STABLE_SERIES_ENDPOINT}`;
+    parsed.LuaScriptsVariables.RouterCloudUploadMode = ENVIRONMENT.DICOM_CLOUD_UPLOAD_MODE;
     parsed.LuaScriptsVariables.OrthancSeriesExportFolder = ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH;
+    parsed.LuaScriptsVariables.EnablePngConversion = ENVIRONMENT.ENABLE_PNG_CONVERSION === true;
 
     parsed.DicomAet = ENVIRONMENT.DICOM_AETITLE;
     parsed.DicomPort = ENVIRONMENT.DICOM_PORT;
@@ -82,7 +84,7 @@ export async function updateOrthancJson(srcPath: string, destPath: string): Prom
     }
 
     if (Object.keys(parsed.DicomModalities).length === 0) {
-        loggerService.warn('No DICOM modalities configured: every C-STORE, C-ECHO and C-FIND from a modality will be refused until DICOM_MODALITIES is set.');
+        throw new Error('DICOM_MODALITIES must contain at least one modality before Orthanc can start. With strict DICOM access enabled, an empty list rejects every modality connection. Confirm each configured AE title matches the modality calling AE title.');
     }
 
     applyOrthancSecuritySettings(parsed);

@@ -2,6 +2,7 @@
   <id>IXCRouter</id>
   <name>IXC DICOM Router</name>
   <description>SPARK DICOM router. Starts at boot with no login and restarts on failure.</description>
+  <!-- Keep WinSW's LocalSystem default so this process can decrypt the DPAPI-protected router config. -->
   <executable>%BASE%\ixc-router-win-x64.exe</executable>
   <env name="IXC_ROUTER_MANAGED_SERVICE" value="1"/>
   <startmode>Automatic</startmode>

@@ -1,3 +1,5 @@
+const { ensureColumns } = require('../migration-helpers');
+
 /**
  * @file  [20260113042118_create_visit.sql]
  * @description table for visit
@@ -8,7 +10,7 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-    await knex.schema.createTable('tb_visit', (table) => {
+    await knex.schema.createTableIfNotExists('tb_visit', (table) => {
         table.text('id').notNullable().primary();
         table.text('status');
         table.text('patient_id');
@@ -24,6 +26,19 @@ exports.up = async function (knex) {
         // Foreign key
         table.foreign('patient_id').references('id').inTable('tb_patient').onDelete('CASCADE');
     });
+
+    // Adopt pre-ledger visit tables without deleting rows or assuming their
+    // historical optional columns match the current model.
+    await ensureColumns(knex, 'tb_visit', {
+        status: (table) => table.text('status'),
+        patient_id: (table) => table.text('patient_id'),
+        innovxcare_id: (table) => table.text('innovxcare_id'),
+        external_id: (table) => table.text('external_id'),
+        is_active: (table) => table.boolean('is_active'),
+        created_at: (table) => table.timestamp('created_at'),
+        updated_at: (table) => table.timestamp('updated_at'),
+    });
+    await knex('tb_visit').whereNull('is_active').update({ is_active: true });
 
     // Indexes
     await knex.raw(`
@@ -60,7 +75,6 @@ exports.up = async function (knex) {
     END
   `);
 };
-
 /**
  * @param {import('knex').Knex} knex
  */

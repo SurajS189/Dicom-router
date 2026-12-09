@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { OperatorError } from './local-diagnostics';
 import CONSTANT from '../../router-manager/utilities/constant';
 
 const mac = process.platform === 'darwin';
 export const windowsRoot = process.env.SystemRoot ?? 'C:\\Windows';
+export const windowsServiceConfig = path.join(windowsRoot, 'System32', 'config', 'systemprofile', '.spark-dicom-router', 'config.json');
 export const routerService = mac ? 'com.ixc.router' : 'IXCRouter';
 export const healthService = mac ? 'com.ixc.router.health' : 'IXCRouterHealth';
 
@@ -25,7 +27,7 @@ function macJobExists(label: string): boolean {
     }
 }
 
-export async function serviceAction(label: string, start: boolean): Promise<void> {
+async function changeServiceState(label: string, start: boolean): Promise<void> {
     if (mac) {
         const loaded = macJobExists(label);
         if (start && !loaded) {
@@ -44,8 +46,23 @@ export async function serviceAction(label: string, start: boolean): Promise<void
     const powershell = path.join(windowsRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     const verb = start ? 'Start' : 'Stop';
     const status = start ? 'Running' : 'Stopped';
-    const command = `$ErrorActionPreference = 'Stop'; $s = Get-Service -Name '${label}'; ${verb}-Service -InputObject $s; $s.WaitForStatus('${status}', [TimeSpan]::FromSeconds(40))`;
+    const command = `$ErrorActionPreference = 'Stop'; $s = Get-Service -Name '${label}'; ${verb}-Service -InputObject $s; try { $s.WaitForStatus('${status}', [TimeSpan]::FromSeconds(40)) } catch { exit 124 }`;
     runServiceCommand(powershell, ['-NoProfile', '-NonInteractive', '-Command', command]);
+}
+
+export async function serviceAction(label: string, start: boolean): Promise<void> {
+    try {
+        await changeServiceState(label, start);
+    } catch (error) {
+        const service = label === healthService ? 'router health checker' : 'router service';
+        const verb = start ? 'start' : 'stop';
+        const timedOut = (error as NodeJS.ErrnoException).code === 'ETIMEDOUT' ||
+            (error as { status?: number }).status === 124 ||
+            (error instanceof Error && /^Timed out unloading/.test(error.message));
+        throw new OperatorError(timedOut
+            ? `The ${service} did not ${verb} before the timeout. Check the service state before retrying.`
+            : `The operating system could not ${verb} the ${service}. Check its service status before retrying.`);
+    }
 }
 
 export async function waitForHealth(port: string): Promise<void> {
@@ -59,7 +76,7 @@ export async function waitForHealth(port: string): Promise<void> {
         }
         await delay(1000);
     }
-    throw new Error('The router did not become healthy after startup.');
+    throw new OperatorError('The router did not become healthy before the startup timeout.');
 }
 
 // Keep service order consistent for manual stops, config changes and installer upgrades.

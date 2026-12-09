@@ -1,3 +1,5 @@
+const { ensureColumns } = require('../migration-helpers');
+
 /**
  * @file  [20260113043000_create_report_interval.js]
  * @description table to store last report fetch timestamp
@@ -8,7 +10,7 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-  await knex.schema.createTable('report_interval', (table) => {
+  await knex.schema.createTableIfNotExists('report_interval', (table) => {
     table.text('id').notNullable().primary();
     table.text('interval_name').notNullable().unique();
     table.timestamp('last_fetched_at')
@@ -17,6 +19,12 @@ exports.up = async function (knex) {
     table.timestamp('updated_at')
       .notNullable()
       .defaultTo(knex.raw(`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`));
+  });
+
+  await ensureColumns(knex, 'report_interval', {
+    interval_name: (table) => table.text('interval_name'),
+    last_fetched_at: (table) => table.timestamp('last_fetched_at'),
+    updated_at: (table) => table.timestamp('updated_at'),
   });
 
   // Drop trigger if exists (idempotent behavior)
@@ -37,7 +45,6 @@ exports.up = async function (knex) {
     END;
   `);
 };
-
 /**
  * @param {import('knex').Knex} knex
  */

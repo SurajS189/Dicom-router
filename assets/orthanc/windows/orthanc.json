@@ -17,7 +17,7 @@
   "IndexDirectory" : "OrthancDB",
 
   // Enable the transparent compression of the DICOM instances
-  "StorageCompression" : true,
+  "StorageCompression" : false,
 
   // Maximum size of the storage in MB (a value of "0" indicates no
   // limit on the storage size)
@@ -36,7 +36,8 @@
 
   "LuaScriptsVariables": {
     "RouterStableSeriesURL": "http://localhost:3500/orthanc-handler/stableseries",
-    "OrthancSeriesExportFolder": "<TODO>:/OrthancSeriesExports"
+    "OrthancSeriesExportFolder": "<TODO>:/OrthancSeriesExports",
+    "EnablePngConversion": false
   },
 
   // List of paths to the plugins that are to be loaded into this
@@ -208,7 +209,7 @@
   // will be computed and stored in the Orthanc database. This
   // information can be used to detect disk corruption, at the price
   // of a small performance overhead.
-  "StoreMD5ForAttachments" : true,
+  "StoreMD5ForAttachments" : false,
 
   // The maximum number of results for a single C-FIND request at the
   // Patient, Study or Series level. Setting this option to "0" means

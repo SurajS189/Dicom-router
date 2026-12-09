@@ -1,4 +1,5 @@
 import { startConnectivityServer } from './connectivity-server';
+import { readOrthancServiceConfig } from './config-reader';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
@@ -8,6 +9,8 @@ import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
 import { test } from 'node:test';
 import { checkModality, cloudStatus, connectivityStatus, editModalities, modalityEchoResult, modalitySnapshot, readConfig, refreshConnectivity, verifyModalities } from './local-diagnostics';
+import { withWindowsUpdateDefaults } from './service-configuration';
+import { windowsServiceConfig } from './service-actions';
 import { runUpdate, updateAction } from './router-update';
 
 test('modality changes preserve other config keys and reject stale or invalid input', () => {
@@ -21,11 +24,33 @@ test('modality changes preserve other config keys and reject stale or invalid in
     assert.throws(() => editModalities(config, payload({}, 'stale')), /list changed/);
     assert.throws(() => editModalities(config, payload({ Scanner: ['SCANNER', '192.0.2.5', 65536] })), /1 to 65535/);
     assert.throws(() => editModalities(config, payload({ Scanner: ['BAD\\TITLE', '192.0.2.5', 104] })), /AE title/);
+    assert.throws(() => editModalities(config, payload({ Scanner: ['SCANNER', `${'a'.repeat(96)}.example`, 104] })), /at most 100 characters/);
     assert.doesNotMatch(JSON.stringify(snapshot), /fixture-only/);
 });
 
+test('Windows modality verification reads the active Orthanc credential without decrypting a LocalSystem DPAPI marker', { skip: process.platform !== 'win32' }, async(t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-orthanc-config-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    await fs.mkdir(path.join(dir, 'Orthanc'));
+    const configPath = path.join(dir, 'config.json');
+    const original = JSON.stringify({
+        ORTHANC_API_USERNAME: 'router',
+        ORTHANC_API_PASSWORD: 'dpapi:ABCD',
+        SERVER_API_PASSWORD: 'dpapi:EF01',
+        DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] },
+    });
+    await fs.writeFile(configPath, original);
+    await fs.writeFile(path.join(dir, 'Orthanc', 'orthanc.json'), '// Orthanc permits comments.\n{ "RegisteredUsers": { "router": "fixture-password" } }');
+    const resolved = readOrthancServiceConfig(configPath);
+    assert.equal(resolved.ORTHANC_API_PASSWORD, 'fixture-password');
+    assert.equal(resolved.SERVER_API_PASSWORD, 'dpapi:EF01');
+    assert.equal(await fs.readFile(configPath, 'utf8'), original);
+    await fs.writeFile(path.join(dir, 'Orthanc', 'orthanc.json'), JSON.stringify({ RegisteredUsers: { someoneElse: 'fixture-password' } }));
+    assert.throws(() => readOrthancServiceConfig(configPath), /active Orthanc REST credential could not be read/);
+});
+
 test('modality tests use the saved Orthanc entry and verify the live configuration', async(t) => {
-    const config = { ORTHANC_STATUS_URL: 'http://127.0.0.1:8042', DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] } };
+    const config = { ORTHANC_STATUS_URL: 'http://127.0.0.1:8042', ORTHANC_API_USERNAME: 'fixture-user', ORTHANC_API_PASSWORD: 'fixture-password', DICOM_MODALITIES: { Scanner: ['SCANNER', '192.0.2.5', 104] } };
     let echoStatus = 200;
     const mock = t.mock.method(globalThis, 'fetch', async(url: URL, options: RequestInit) => {
         assert.equal(options.redirect, 'error');
@@ -74,6 +99,8 @@ test('connectivity lists every configured modality with an independent result an
         SERVER_API_USERNAME: 'router',
         SERVER_API_PASSWORD: 'fixture-password',
         ORTHANC_STATUS_URL: 'http://127.0.0.1:8042',
+        ORTHANC_API_USERNAME: 'fixture-user',
+        ORTHANC_API_PASSWORD: 'fixture-password',
         ROUTER_NAME: 'Local router',
         CONFIGURATION_SERVICE: { SOURCES: [{ TYPE: 'RADIO' }, { TYPE: 'VENDOR_API', VENDOR: 'ITDOSE' }, { TYPE: 'LABMAT' }] },
         DICOM_MODALITIES: { Offline: ['OFFLINE', '192.0.2.6', 104], Online: ['ONLINE', '192.0.2.5', 104] },
@@ -125,6 +152,7 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
         cloud: { connected: true, detail: 'authenticated' },
         modalities: [{ name: 'CT Scanner', connected: false, detail: 'DICOM echo failed', ping: pingResult }],
         identity: { routerName: 'Test router' },
+        endpoint: { ipAddresses: ['192.0.2.10'], aeTitle: 'SPARK_ROUTER', port: 4242 },
         configuredRIS: [],
     };
     const server = await startConnectivityServer(dir, async() => {
@@ -134,7 +162,7 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     }, async(target, previous) => target === 'CT Scanner' ? {
         ...previous,
         modalities: [{ name: target, connected: true, detail: 'DICOM echo succeeded', ping: pingResult }],
-    } : undefined);
+    } : undefined, undefined, async() => snapshot.endpoint);
     t.after(async() => {
         server.close();
         await fs.rm(dir, { recursive: true, force: true });
@@ -145,6 +173,10 @@ test('the main-window listener is loopback-only and shares a diagnostic check ac
     const options = { headers: { 'X-Spark-Router-UI': '1' } };
     assert.equal((await fetch(url)).status, 404);
     assert.equal((await fetch(url, { headers: { ...options.headers, Origin: 'https://example.org' } })).status, 404);
+    const endpoint = await (await fetch(`http://127.0.0.1:${port}/endpoint`, options)).json();
+    assert.deepEqual({ ipAddresses: endpoint.ipAddresses, aeTitle: endpoint.aeTitle, port: endpoint.port }, snapshot.endpoint);
+    assert.match(endpoint.instanceId, /^[\da-f-]{36}$/);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/endpoint`, options)).json()).instanceId, endpoint.instanceId);
     assert.equal(checks, 0);
     const fullChecks = Promise.all([fetch(url, options), fetch(url, options)]);
     const refreshStarted = new Promise<void>(resolve => {
@@ -209,6 +241,135 @@ test('updates require a trusted release, valid rollback and verified package byt
     installedVersionChanged = true;
     await assert.rejects(updateAction(dir, 'install-update', healthy), /installed version changed/);
     assert.deepEqual((await fs.readdir(dir)).sort(), ['update-policy.json', 'version.txt']);
+});
+
+test('Windows update defaults are persisted without overwriting site or legacy choices', () => {
+    const original = { DICOM_MODALITIES: {}, WINDOWS_UPDATE: { automatic: false } };
+    const updated = withWindowsUpdateDefaults(JSON.stringify(original), { automatic: true, requireApproval: true });
+    assert.deepEqual(JSON.parse(updated), {
+        ...original,
+        WINDOWS_UPDATE: { automatic: false, requireApproval: true, updateTime: '03:15' },
+    });
+    assert.equal(withWindowsUpdateDefaults(updated, {}), updated);
+    assert.deepEqual(JSON.parse(withWindowsUpdateDefaults('{}', {})).WINDOWS_UPDATE, {
+        automatic: true, requireApproval: false, updateTime: '03:15',
+    });
+});
+
+test('Windows updates follow HTTPS feed and package redirects but reject unsafe targets', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-update-redirect-test-'));
+    t.after(async() => fs.rm(directory, { recursive: true, force: true }));
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...originalPlatform, value: 'win32' });
+    t.after(() => { Object.defineProperty(process, 'platform', originalPlatform); });
+    await fs.writeFile(path.join(directory, 'update-policy.json'), JSON.stringify({
+        requireApproval: true,
+        windowsSignerSha256: 'a'.repeat(64),
+    }));
+    const { readFile } = fs;
+    t.mock.method(fs, 'readFile', (file: string, encoding: Parameters<typeof readFile>[1]) =>
+        file === windowsServiceConfig ? Promise.resolve('{}') : readFile(file, encoding));
+    const sha512 = createHash('sha512').update('expected installer').digest('base64');
+    let feedRedirect = 'https://updates.example/feed';
+    let offline = false;
+    let loop = false;
+    const calls: string[] = [];
+    t.mock.method(globalThis, 'fetch', async(url: string | URL, options: RequestInit) => {
+        assert.equal(options.redirect, 'manual');
+        const address = String(url);
+        calls.push(address);
+        if (offline) throw new TypeError('network failure with private URL');
+        if (loop) return new Response(null, { status: 302, headers: { location: address } });
+        if (address.endsWith('.yml')) {
+            return new Response(null, { status: 302, headers: { location: feedRedirect } });
+        }
+        if (address === 'https://updates.example/feed') {
+            return new Response(`version: 1.0.2\npath: router.exe\nsha512: ${sha512}\n`);
+        }
+        if (address.endsWith('/router.exe')) {
+            return new Response(null, { status: 302, headers: { location: 'https://updates.example/package' } });
+        }
+        assert.equal(address, 'https://updates.example/package');
+        return new Response('tampered installer');
+    });
+    const healthy = async() => assert.fail('Approval mode must not touch the services');
+    assert.match(await updateAction(directory, 'check-update', healthy), /1\.0\.2 is available/);
+    await assert.rejects(updateAction(directory, 'auto-update', healthy), /checksum verification/);
+    assert.equal(calls.length, 6);
+    feedRedirect = 'http://updates.example/feed';
+    await assert.rejects(updateAction(directory, 'check-update', healthy), /HTTPS/);
+    feedRedirect = 'https://user:pass@updates.example/feed';
+    await assert.rejects(updateAction(directory, 'check-update', healthy), /HTTPS/);
+    offline = true;
+    await assert.rejects(updateAction(directory, 'check-update', healthy), error => {
+        assert.match(String(error), /update feed could not be reached over HTTPS/);
+        assert.doesNotMatch(String(error), /private URL/);
+        return true;
+    });
+    offline = false;
+    loop = true;
+    await assert.rejects(updateAction(directory, 'check-update', healthy), /redirected too many times/);
+});
+
+test('scheduled update records the failing stage and safe error code without exception details', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-update-diagnostic-test-'));
+    t.after(async() => fs.rm(directory, { recursive: true, force: true }));
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...originalPlatform, value: 'win32' });
+    t.after(() => { Object.defineProperty(process, 'platform', originalPlatform); });
+    await fs.writeFile(path.join(directory, 'update-policy.json'), JSON.stringify({ windowsSignerSha256: 'a'.repeat(64) }));
+    const { readFile } = fs;
+    t.mock.method(fs, 'readFile', (file: string, encoding: Parameters<typeof readFile>[1]) =>
+        file === windowsServiceConfig
+            ? Promise.resolve(JSON.stringify({ WINDOWS_UPDATE: { automatic: true, requireApproval: true } }))
+            : readFile(file, encoding));
+    const sha512 = createHash('sha512').update('installer').digest('base64');
+    t.mock.method(globalThis, 'fetch', async() => new Response(`version: 1.0.2\npath: router.exe\nsha512: ${sha512}\n`));
+    t.mock.method(fs, 'mkdtemp', async() => { throw Object.assign(new Error('private-token-in-error'), { code: 'EACCES' }); });
+    await assert.rejects(updateAction(directory, 'auto-update', async() => assert.fail('Approval mode should not check health')), /private-token-in-error/);
+    const status = JSON.parse(await fs.readFile(path.join(directory, 'update-status', 'auto-update.json'), 'utf8'));
+    const result = await fs.readFile(path.join(directory, 'update-result.txt'), 'utf8');
+    assert.equal(status.stage, 'preparing-stage');
+    assert.equal(status.errorType, 'Error');
+    assert.equal(status.errorCode, 'EACCES');
+    assert.match(result, /preparing-stage \(Error, EACCES\)/);
+    assert.doesNotMatch(JSON.stringify(status) + result, /private-token-in-error/);
+});
+
+test('Windows approval mode downloads without touching services and rejects a changed release', async(t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'spark-approval-test-'));
+    t.after(async() => fs.rm(directory, { recursive: true, force: true }));
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...originalPlatform, value: 'win32' });
+    t.after(() => { Object.defineProperty(process, 'platform', originalPlatform); });
+    await fs.writeFile(path.join(directory, 'update-policy.json'), JSON.stringify({
+        requireApproval: true,
+        windowsSignerSha256: 'a'.repeat(64),
+    }));
+    let sitePreferences: object | undefined;
+    const readFile = fs.readFile;
+    t.mock.method(fs, 'readFile', (file: string, encoding: BufferEncoding) =>
+        file === windowsServiceConfig ? Promise.resolve(JSON.stringify({ WINDOWS_UPDATE: sitePreferences })) : readFile(file, encoding));
+    const sha512 = createHash('sha512').update('expected installer').digest('base64');
+    const fetcher = t.mock.method(globalThis, 'fetch', async(url: string | URL) => {
+        if (String(url).endsWith('.yml')) {
+            return new Response(`version: 1.0.2\npath: router.exe\nsha512: ${sha512}\n`);
+        }
+        return new Response('tampered installer');
+    });
+    const healthy = async() => assert.fail('Approval mode must not touch the services before approval');
+    await assert.rejects(updateAction(directory, 'auto-update', healthy), /checksum verification/);
+    assert.equal(fetcher.mock.callCount(), 2);
+    assert.deepEqual((await fs.readdir(directory)).sort(), ['update-policy.json', 'update-result.txt', 'update-status']);
+    await assert.rejects(updateAction(directory, 'install-update', healthy, '1.0.1'), /check for updates and approve/i);
+    await assert.rejects(updateAction(directory, 'install-update', healthy), /check for updates and approve/i);
+    assert.equal(fetcher.mock.callCount(), 4);
+    sitePreferences = { automatic: false };
+    assert.match(await updateAction(directory, 'auto-update', healthy), /disabled/);
+    assert.equal(fetcher.mock.callCount(), 4);
+    sitePreferences = { updateTime: '25:00' };
+    await assert.rejects(updateAction(directory, 'auto-update', healthy), /HH:mm/);
+    assert.equal(fetcher.mock.callCount(), 4);
 });
 
 test('managed startup checks are advisory and throttle feed attempts for the installed version', { skip: process.platform === 'win32' }, async(t) => {

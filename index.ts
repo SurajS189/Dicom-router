@@ -7,6 +7,7 @@
 import { startFHIRServer } from './router-manager/hl7-manager/fhir-manager/server';
 import { startHL7Server } from './router-manager/hl7-manager/hl7-2x-manager/server';
 import { startOrthancServer } from './router-manager/orthanc-manager/server';
+import { ensureOrthancReady } from './router-manager/orthanc-manager/orthanc-starter-stop/starter-stoper';
 import { isLabmatConfigured, startLabmatServer } from './router-manager/labmat-manager/server';
 import LabmatOrderQueue from './router-manager/labmat-manager/worker/labmat-order-queue';
 import { vendorReportRetryQueue } from './router-manager/reports-manager/queues/vendor-report-retry.queue';
@@ -21,18 +22,22 @@ import { startTrasherSystem } from './router-manager/utilities/trasher';
 import { reportProcessingQueue } from './router-manager/reports-manager/queues/retrieve-reports.queue';
 import { reportDeliveryQueue } from './router-manager/reports-manager/queues/report-delivery.queue';
 import { initDb } from './router-manager/db-manager/knex';
-import net from 'net';
 import path from 'node:path';
+import os from 'node:os';
+import { startModalitySync } from './service/control/modality-sync';
+import { windowsServiceConfig } from './service/control/service-actions';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startConnectivityServer } from './service/control/connectivity-server';
-import { connectivityStatus, refreshConnectivity } from './service/control/local-diagnostics';
+import { connectivityStatus, refreshConnectivity, routerEndpointInfo } from './service/control/local-diagnostics';
+import { sendSupportLogs } from './service/control/support-logs';
 import { checkForStartupUpdate } from './service/control/router-update';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
-import { AuthClient, OrthancClient } from './router-manager/api-manager';
+import { AuthClient } from './router-manager/api-manager';
 import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
 import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
 import { startRadioPolling } from './router-manager/radio/radio-polling';
 import { startRouterHeartbeat } from './router-manager/heartbeat/heartbeat-service';
+import { acquireRouterSingleton } from './router-manager/utilities/router-singleton';
 
 async function InitializingDB() {
     try {
@@ -52,45 +57,8 @@ async function InitializingDB() {
     } catch (error) {
         report('fail', 'Database', (error as Error)?.message ?? 'initialisation failed');
         loggerService.error(`Failed to initialize DB: ${inspect(error)}`);
+        throw error;
     }
-}
-
-const isPortInUse = (port: number): Promise<boolean> =>
-    new Promise((resolve) => {
-        const socket = net.connect(port);
-        socket.setTimeout(CONSTANT.IS_PORT_IN_USE_TIMEOUT);
-        socket.once('connect', () => {
-            socket.destroy();
-            resolve(true);
-        });
-        socket.once('error', () => {
-            socket.destroy();
-            resolve(false);
-        });
-        socket.once('timeout', () => {
-            socket.destroy();
-            resolve(false);
-        });
-    });
-
-async function checkIfRouterAlreadyRunning(): Promise<boolean> {
-    const ports = [
-        ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT,
-        ENVIRONMENT.HL7_PORT ?? CONSTANT.HL7.PORT,
-        ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
-    ];
-    if (isLabmatConfigured()) {
-        ports.push(ENVIRONMENT.LABMAT_PORT ?? CONSTANT.LABMAT.PORT);
-    }
-
-    if ((await Promise.all(ports.map(isPortInUse))).some(Boolean)) {
-        console.info('DICOM Router appears to be already running. Check the ports: ', ports.join(', '));
-        return true;
-    }
-
-    report('ok', 'Ports', `free — ${ports.join(', ')}`);
-
-    return false;
 }
 
 async function startAllServers(): Promise<boolean> {
@@ -98,8 +66,11 @@ async function startAllServers(): Promise<boolean> {
     startRouterHeartbeat();
 
     try {
+        await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => {
+            await ensureOrthancReady();
+            return true;
+        });
         await check('SPARK backend', ENVIRONMENT.SERVER_API_URL ?? '(no SERVER_API_URL set)', async() => Boolean(await AuthClient.getToken()));
-        await check('Orthanc', ENVIRONMENT.ORTHANC_STATUS_URL ?? '(no ORTHANC_STATUS_URL set)', async() => Boolean(await OrthancClient.checkOrthancStatus()));
 
         await startFHIRServer();
         report('ok', 'FHIR listener', `port ${ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT}`);
@@ -166,19 +137,48 @@ async function bootstrap(): Promise<void> {
     beginReport();
     report('ok', 'Configuration', `${process.env.HOME ?? '~'}/.spark-dicom-router/config.json`);
 
-    if (await checkIfRouterAlreadyRunning()) {
+    const singleton = await acquireRouterSingleton({
+        managerPort: ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
+    });
+    if (singleton && !singleton.owned) {
+        report('ok', 'Router singleton', `already running (PID ${singleton.status.pid}, started ${singleton.status.startedAt})`);
         // Exit, don't return: modules start setInterval pollers at import time, so a returned
         // duplicate kept polling and (relaunched by the health-checker) left a window open each time.
         process.exit(0);
     }
+    if (singleton?.owned) report('ok', 'Router singleton', `acquired (PID ${singleton.status.pid})`);
 
-    await InitializingDB();
+    try {
+        await InitializingDB();
+    } catch {
+        endReport(logFile);
+        // Don't advertise a healthy router or accept DICOM when its local
+        // database upgrade did not complete. The service manager can retry it.
+        process.exit(1);
+    }
     const started = await startAllServers();
     endReport(logFile);
+    if (!started) {
+        // Do not leave a partially started listener alive. WinSW must observe a
+        // failed child so it can record the clear bind error and apply its
+        // normal restart policy.
+        process.exit(1);
+    }
     if (started && process.env.IXC_ROUTER_MANAGED_SERVICE === '1') {
         void checkUpdatesAfterStartup();
+        const configPath = process.platform === 'win32' ? windowsServiceConfig
+            : path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME, 'config.json');
+        startModalitySync(configPath, path.join(path.dirname(process.execPath), 'update-status'),
+            () => loggerService.warn('Could not process the local modality sync queue.'),
+            (attempt, _warningAttempt, reason) => loggerService.warn(`Modality sync attempt ${attempt} failed: ${reason}`));
         void startConnectivityServer(path.join(path.dirname(process.execPath), 'update-status'), () => connectivityStatus({ ...ENVIRONMENT }),
-            (target, snapshot) => refreshConnectivity({ ...ENVIRONMENT }, target, snapshot))
+            (target, snapshot) => refreshConnectivity({ ...ENVIRONMENT }, target, snapshot),
+            (files) => sendSupportLogs(
+                { ...ENVIRONMENT },
+                path.join(os.homedir(), CONSTANT.CONFIGURATION.DEFAULT_CONFIG_DIR_NAME),
+                files,
+            ),
+            () => routerEndpointInfo({ ...ENVIRONMENT }))
             .catch(() => loggerService.warn('The local connectivity status panel is unavailable.'));
     }
 }

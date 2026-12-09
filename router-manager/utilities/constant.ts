@@ -272,6 +272,7 @@ export default {
         REPLACE_ORTHANC_CONFIG_JSON: true,
         REPLACE_ORTHANC_LUA_SCRIPT: true,
         REPLACE_ORTHANC_RUN_SCRIPT: true,
+        ENABLE_PNG_CONVERSION: false,
         STABLE_SERIES_ENDPOINT: '/orthanc-handler/stableseries',
         DICOM_MODALITIES: {
             'dvtk': [ 'DVTK', 'IP-ADDRESS', 104 ] as [string, string, number],

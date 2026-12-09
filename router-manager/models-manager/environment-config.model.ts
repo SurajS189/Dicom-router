@@ -29,6 +29,7 @@ export type EnvironmentConfig = {
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;
   ORTHANC_STATUS_URL?: string;
+  DICOM_CLOUD_UPLOAD_MODE?: 'all' | 'sr-only';
   /** Credential the router uses for Orthanc's REST API; generated on first start (R-02). */
   ORTHANC_API_USERNAME?: string;
   ORTHANC_API_PASSWORD?: string;
@@ -82,6 +83,7 @@ export type EnvironmentConfig = {
   REPLACE_ORTHANC_BINARY_AND_PLUGIN?: boolean;
   REPLACE_ORTHANC_LUA_SCRIPT?: boolean;
   REPLACE_ORTHANC_RUN_SCRIPT?: boolean;
+  ENABLE_PNG_CONVERSION?: boolean;
   TRASHER_CRON_SCHEDULE: string;
   MAX_LOG_FILE_SIZE_MB: number;
   DICOM_MODALITIES?: Record<string, [string, string, number]>;

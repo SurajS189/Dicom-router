@@ -39,6 +39,11 @@ export async function startHL7Server(): Promise<void> {
             }
         });
 
+        const listening = new Promise<void>((resolve, reject) => {
+            inboundListener.once('listen', () => resolve());
+            inboundListener.once('error', (error: Error) => reject(new Error(`HL7 listener cannot bind ${bindAddress ?? 'all interfaces'}:${PORT}: ${error.message}`)));
+        });
+
         inboundListener.on('listen', () => {
             loggerService.info(`HL7 Router Server listening on port ${PORT}`);
         });
@@ -63,7 +68,9 @@ export async function startHL7Server(): Promise<void> {
         process.on('unhandledRejection', (reason) => {
             loggerService.error(`unhandledRejection: ${inspect(reason)}`);
         });
+        await listening;
     } catch (error) {
         loggerService.error(`Fatal error: ${inspect(error)}`);
+        throw error;
     }
 }

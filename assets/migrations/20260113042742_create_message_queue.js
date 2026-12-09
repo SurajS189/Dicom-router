@@ -1,3 +1,5 @@
+const { ensureColumns } = require('../migration-helpers');
+
 /**
  * @file  [20260113042742_create_message_queue.sql]
  * @description message queue functional tables
@@ -8,7 +10,7 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-    await knex.schema.createTable('tb_message_queue', (table) => {
+    await knex.schema.createTableIfNotExists('tb_message_queue', (table) => {
         table.text('id').notNullable().primary();
         table.text('queue_name').notNullable();
         table.text('payload').notNullable();
@@ -19,6 +21,20 @@ exports.up = async function (knex) {
         table.timestamp('created_at').notNullable().defaultTo(knex.fn.now());
         table.timestamp('updated_at').notNullable().defaultTo(knex.fn.now());
     });
+
+    await ensureColumns(knex, 'tb_message_queue', {
+        queue_name: (table) => table.text('queue_name'),
+        payload: (table) => table.text('payload'),
+        status: (table) => table.integer('status'),
+        retry_count: (table) => table.integer('retry_count'),
+        error_message: (table) => table.text('error_message'),
+        priority: (table) => table.integer('priority'),
+        created_at: (table) => table.timestamp('created_at'),
+        updated_at: (table) => table.timestamp('updated_at'),
+    });
+    await knex('tb_message_queue').whereNull('status').update({ status: 0 });
+    await knex('tb_message_queue').whereNull('retry_count').update({ retry_count: 0 });
+    await knex('tb_message_queue').whereNull('priority').update({ priority: 0 });
 
     // Indexes
     await knex.raw(`
@@ -58,7 +74,6 @@ exports.up = async function (knex) {
       END
     `);
 };
-
 /**
  * @param {import('knex').Knex} knex
  */
