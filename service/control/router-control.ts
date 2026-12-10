@@ -10,6 +10,20 @@ import { sendWindowsSupportLogsThroughService } from './support-log-client';
 
 const installDir = path.dirname(process.execPath);
 
+function stopManagedOrthancForConfigChange(): void {
+    if (process.platform !== 'win32') return;
+    const powershell = path.join(windowsRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    try {
+        // WinSW can exit the router before its asynchronous signal handler stops detached Orthanc.
+        runServiceCommand(powershell, [
+            '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+            '-File', path.join(installDir, 'install-services.ps1'), '-OrthancOnly',
+        ]);
+    } catch {
+        throw new OperatorError('The managed Orthanc process could not be stopped before applying the configuration.');
+    }
+}
+
 async function waitForModalities(): Promise<void> {
     const deadline = Date.now() + CONSTANT.ROUTER_HEALTH_CHECK.RESTART_TIMEOUT_MS;
     let detail = '';
@@ -77,6 +91,7 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
         maintenanceStarted = true;
         // Stop the checker first so it cannot restart the router during maintenance.
         await stopRouterServices();
+        if (selected) stopManagedOrthancForConfigChange();
         const port = selected ? await editAsServiceUser(modalityChange ? 'install-modalities' : 'install', selected) : '';
         changed = Boolean(selected);
         await serviceAction(routerService, true);
@@ -125,6 +140,7 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
             // A failed stop before any write only requires bringing services back up.
             if (changed) {
                 await stopRouterServices();
+                stopManagedOrthancForConfigChange();
                 await editAsServiceUser('restore');
             }
             await serviceAction(routerService, true);

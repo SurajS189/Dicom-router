@@ -70,7 +70,9 @@ test('modality tests use the saved Orthanc entry and verify the live configurati
     assert.match(await checkModality(config, 'Scanner'), /echo succeeded/);
     echoStatus = 500;
     assert.deepEqual(await modalityEchoResult(config, 'Scanner'), { connected: false, detail: 'DICOM echo failed (HTTP 500)' });
+    const callsBeforeVerification = mock.mock.callCount();
     assert.equal(await verifyModalities(config), 'ok');
+    assert.equal(mock.mock.callCount(), callsBeforeVerification + 1, 'Saving verifies Orthanc configuration without testing the DICOM connection');
     assert.equal(await verifyModalities({ ...config, DICOM_MODALITIES: {} }), '');
 });
 

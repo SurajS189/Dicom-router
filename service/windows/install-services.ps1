@@ -12,32 +12,35 @@
 param(
     [string]$WinSwPath,
     [string]$InstallDir,
-    [switch]$StopOnly
+    [switch]$StopOnly,
+    [switch]$OrthancOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $services = @('IXCRouter', 'IXCRouterHealth')
-if (-not $StopOnly -and (-not $WinSwPath -or -not $InstallDir)) {
+if (-not $StopOnly -and -not $OrthancOnly -and (-not $WinSwPath -or -not $InstallDir)) {
     throw 'WinSwPath and InstallDir are required to install the services.'
 }
 
 # Stop the checker first so it cannot restart the router during an upgrade.
-foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
-    $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
-    if (-not $service) { continue }
+if (-not $OrthancOnly) {
+    foreach ($svc in @('IXCRouterHealth', 'IXCRouter')) {
+        $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
+        if (-not $service) { continue }
 
-    Stop-Service -InputObject $service
-    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(40))
-    $service.Dispose()
-    if (-not $StopOnly) {
-        & sc.exe delete $svc | Out-Null
-        if ($LASTEXITCODE -notin @(0, 1072)) { throw "Could not remove the existing $svc service." }
-        # SCM defers deletion until all service handles are closed.
-        $deletion = [Diagnostics.Stopwatch]::StartNew()
-        while ($pending = Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-            $pending.Dispose()
-            if ($deletion.Elapsed.TotalSeconds -ge 30) { throw "Timed out waiting for $svc to be removed." }
-            Start-Sleep -Milliseconds 250
+        Stop-Service -InputObject $service
+        $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(40))
+        $service.Dispose()
+        if (-not $StopOnly) {
+            & sc.exe delete $svc | Out-Null
+            if ($LASTEXITCODE -notin @(0, 1072)) { throw "Could not remove the existing $svc service." }
+            # SCM defers deletion until all service handles are closed.
+            $deletion = [Diagnostics.Stopwatch]::StartNew()
+            while ($pending = Get-Service -Name $svc -ErrorAction SilentlyContinue) {
+                $pending.Dispose()
+                if ($deletion.Elapsed.TotalSeconds -ge 30) { throw "Timed out waiting for $svc to be removed." }
+                Start-Sleep -Milliseconds 250
+            }
         }
     }
 }
@@ -62,6 +65,8 @@ if (-not [Environment]::Is64BitProcess) {
 $orthancProcesses = @(Get-CimInstance Win32_Process -Filter "Name = 'Orthanc.exe'")
 foreach ($orthancProcess in $orthancProcesses) {
     if (-not $orthancProcess.ExecutablePath) {
+        # Orthanc can exit between the CIM snapshot and this check.
+        if (-not (Get-Process -Id $orthancProcess.ProcessId -ErrorAction SilentlyContinue)) { continue }
         throw "Cannot determine the executable path of Orthanc process $($orthancProcess.ProcessId)."
     }
     $runningPath = [IO.Path]::GetFullPath($orthancProcess.ExecutablePath)
@@ -79,7 +84,7 @@ foreach ($orthancProcess in $orthancProcesses) {
     }
 }
 
-if ($StopOnly) { exit 0 }
+if ($StopOnly -or $OrthancOnly) { exit 0 }
 
 foreach ($svc in $services) {
     $xml = Join-Path $PSScriptRoot "$svc.xml"
