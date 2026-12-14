@@ -38,7 +38,7 @@ export async function startHL7Server(): Promise<void> {
                     await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_ERROR);
                 } else if (!isSenderAllowed(parsedMessage)) {
                     // R-06: refuse before ACK and before queueing; unknown senders never reach tb_message_queue.
-                    loggerService.warn('HL7 message from an unconfigured sender was rejected.');
+                    loggerService.warn(`HL7 message rejected: no HL7 source configured for ${parsedMessage.get(CONSTANT.HL7.MESSAGE_HEADER.SENDING_APP)?.toString()}/${parsedMessage.get(CONSTANT.HL7.MESSAGE_HEADER.SENDING_FACILITY)?.toString()}`);
                     await res.sendResponse(CONSTANT.HL7.ACK_STATUS.APPLICATION_REJECT);
                 } else {
                     await HL7MessageQueue.enqueue(parsedMessage.toString());

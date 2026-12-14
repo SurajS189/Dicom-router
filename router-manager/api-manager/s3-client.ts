@@ -70,6 +70,10 @@ export class S3Client {
         if (typeof signedUrl !== 'string' || signedUrl.trim() === '') {
             throw new Error('Invalid signedUrl: must be a non-empty string.');
         }
+        // R-07: https only, so the certificate check cannot be skipped by an http:// URL.
+        if (!signedUrl.startsWith('https://')) {
+            throw new Error('Invalid signedUrl: must be an https:// URL.');
+        }
 
         if (!(fileBuffer instanceof Buffer) || fileBuffer.length === 0) {
             throw new Error('Invalid fileBuffer: must be a non-empty Buffer.');

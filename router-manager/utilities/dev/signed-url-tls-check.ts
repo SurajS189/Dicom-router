@@ -52,7 +52,9 @@ async function main(): Promise<void> {
 
         assert.strictEqual(await uploadOutcome(url, other.cert), 'refused', 'unrelated CA file: server is still refused');
 
-        console.log('signed-url TLS check passed (4/4)');
+        await assert.rejects(S3Client.uploadToSignedUrl(url.replace('https://', 'http://'), Buffer.from('zip-bytes'), server.cert), 'http:// URL must be rejected');
+
+        console.log('signed-url TLS check passed (5/5)');
     } finally {
         https1.close();
         fs.rmSync(dir, { recursive: true, force: true });
