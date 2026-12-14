@@ -245,7 +245,7 @@ if ($Mode -eq 'support-logs') {
     $hint = New-Object Windows.Forms.Label
     $hint.Dock = 'Fill'
     $hint.ForeColor = $script:RouterTheme.Accent
-    $hint.Text = 'Select up to ten logs (3 MB total) to send to tech_support@innovxcare.ai.'
+    $hint.Text = 'Select up to ten logs (3 MB compressed total) to send to tech_support@innovxcare.ai.'
     $choices = New-Object Windows.Forms.FlowLayoutPanel
     $choices.Dock = 'Fill'
     $choices.FlowDirection = 'TopDown'
@@ -337,7 +337,7 @@ if ($Mode -eq 'support-logs') {
             Show-RouterMessage 'Select between one and ten log files.' 'Router Logs'
             return
         }
-        $message = ($chosen -join [Environment]::NewLine) + "`r`n`r`nEmail these original files to tech_support@innovxcare.ai?"
+        $message = ($chosen -join [Environment]::NewLine) + "`r`n`r`nEmail these compressed log files to tech_support@innovxcare.ai?"
         if (-not (Show-RouterDialog $message 'Send Router Logs?' 'Send Logs')) { return }
         $send.Enabled = $false
         $picker.UseWaitCursor = $true

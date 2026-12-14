@@ -137,6 +137,55 @@ local function GetTimestamp()
 end
 
 ----------------------------------------------------------------
+-- Helper: derive a DICOM-style age string (e.g. "045Y", "011M", "010D")
+-- from PatientBirthDate (0010,0030) when the file carries no PatientAge.
+-- Both dates are DICOM DA strings (YYYYMMDD). refDate is the StudyDate, so the
+-- age is stable if a study is re-pushed later; falls back to today if absent.
+-- Returns "" when the DOB is missing/invalid/in the future or implausible, so the
+-- backend can still fall back to the age parsed from the patient name.
+----------------------------------------------------------------
+local function parseDicomDate(s)
+  if type(s) ~= "string" then return nil end
+  local y, m, d = s:match("^(%d%d%d%d)(%d%d)(%d%d)$")
+  if not y then return nil end
+  y, m, d = tonumber(y), tonumber(m), tonumber(d)
+  if m < 1 or m > 12 or d < 1 or d > 31 then return nil end
+  return y, m, d
+end
+
+local function calcAgeFromDob(dob, refDate)
+  local by, bm, bd = parseDicomDate(dob)
+  if not by then return "" end
+  local ry, rm, rd = parseDicomDate(refDate)
+  if not ry then
+    ry, rm, rd = parseDicomDate(os.date("%Y%m%d"))
+  end
+  if not ry then return "" end
+  -- DOB after the reference date
+  if (by * 10000 + bm * 100 + bd) > (ry * 10000 + rm * 100 + rd) then return "" end
+
+  local years = ry - by
+  if rm < bm or (rm == bm and rd < bd) then years = years - 1 end
+  if years > 150 then return "" end
+  if years >= 2 then return string.format("%03dY", years) end
+
+  local months = (ry - by) * 12 + (rm - bm)
+  if rd < bd then months = months - 1 end
+  if months >= 1 then return string.format("%03dM", months) end
+
+  local t1 = os.time({ year = by, month = bm, day = bd, hour = 12 })
+  local t2 = os.time({ year = ry, month = rm, day = rd, hour = 12 })
+  if not t1 or not t2 then return "" end
+  return string.format("%03dD", math.floor((t2 - t1) / 86400 + 0.5))
+end
+
+-- Use the age the modality sent; otherwise derive it from the DOB.
+local function resolveAge(tagAge, dob, studyDate)
+  if type(tagAge) == "string" and tagAge ~= "" then return tagAge end
+  return calcAgeFromDob(dob, studyDate)
+end
+
+----------------------------------------------------------------
 -- Helper: detect Structured Report instances
 -- Recognizes Series/Instance Modality == "SR" and SOP Class UIDs
 -- in the 1.2.840.10008.5.1.4.1.1.88.* SR family.
@@ -427,7 +476,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         anatomy = "",
         referringPhysician = itags.ReferringPhysicianName or "",
         reportingDoctor = "",
-        patientAge = itags.PatientAge or "",
+        patientAge = resolveAge(itags.PatientAge, itags.PatientBirthDate, itags.StudyDate),
         studyUUID = studyUID or "",
         numberOfSeries = "",
         numberOfImages = "1",
@@ -487,7 +536,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
       anatomy = "",
       referringPhysician = itags.ReferringPhysicianName or "",
       reportingDoctor = "",
-      patientAge = itags.PatientAge or "",
+      patientAge = resolveAge(itags.PatientAge, itags.PatientBirthDate, itags.StudyDate),
       studyUUID = studyUID or "",
       numberOfSeries = "",
       numberOfImages = "1",
@@ -745,7 +794,11 @@ function OnStableSeries(seriesId, tags)
   worklist.anatomy = "" -- not typically present in tags; leave blank
   worklist.referringPhysician = shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""
   worklist.reportingDoctor = "" -- not available; leave blank
-  worklist.patientAge = shared.PatientAge or studyTags.PatientAge or ""
+  worklist.patientAge = resolveAge(
+    shared.PatientAge or studyTags.PatientAge,
+    shared.PatientBirthDate or studyTags.PatientBirthDate,
+    shared.StudyDate or studyTags.StudyDate
+  )
   worklist.studyUUID = studyUID or ""
   worklist.numberOfSeries = numberOfSeries
   worklist.numberOfImages = numberOfImages

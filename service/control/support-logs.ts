@@ -7,9 +7,10 @@ import CONSTANT from '../../router-manager/utilities/constant';
 import { OperatorError } from './local-diagnostics';
 
 const compress = promisify(gzip);
-const maxLogBytes = 3_000_000;
-const attachmentLimitMessage = 'The selected logs exceed the 3 MB total attachment limit. Select smaller or fewer logs.';
-const maxCompressedBytes = 3 * 1024 * 1024;
+const maxCompressedBytes = 3_000_000;
+const maxOriginalBytes = 50_000_000;
+const attachmentLimitMessage = 'The selected compressed logs exceed the 3 MB total attachment limit. Select smaller or fewer logs.';
+const originalLimitMessage = 'The selected logs exceed the 50 MB safety limit. Select smaller or fewer logs.';
 
 const logName = /^\d{4}-[\dT.Z-]+\.log$/;
 
@@ -30,7 +31,7 @@ async function readLog(directory: string, filename: string, remaining: number): 
     try {
         const stat = await file.stat();
         if (!stat.isFile() || !stat.size) throw new OperatorError('Select a nonempty router log.');
-        if (stat.size > remaining) throw new OperatorError(attachmentLimitMessage);
+        if (stat.size > remaining) throw new OperatorError(originalLimitMessage);
         const content = Buffer.alloc(stat.size);
         // Snapshot original bytes at the observed size, even if the logger continues appending.
         let offset = 0;
@@ -55,16 +56,16 @@ export async function sendSupportLogs(config: Record<string, unknown>, directory
     if (names.length > 10 || new Set(names).size !== names.length || names.some(name => !available.some(file => file.filename === name))) {
         throw new OperatorError('Select up to ten existing router logs.');
     }
-    let remaining = maxLogBytes;
+    let remaining = maxOriginalBytes;
     let compressedSize = 0;
     const logs = [];
     for (const filename of names) {
         const content = await readLog(directory, filename, remaining);
         remaining -= content.length;
-        // Compress the selected file bytes without changing the attachment contents.
+        // Keep the original-byte ceiling for safety; the user-facing attachment limit applies to gzip bytes.
         const zipped = await compress(content);
         compressedSize += zipped.length;
-        if (compressedSize > maxCompressedBytes) throw new OperatorError('The selected logs are too large for the support upload. Select fewer files.');
+        if (compressedSize > maxCompressedBytes) throw new OperatorError(attachmentLimitMessage);
         logs.push({ filename, gzip: zipped.toString('base64') });
     }
     const base = new URL(String(config.SERVER_API_URL || CONSTANT.SERVER_API_URL));
