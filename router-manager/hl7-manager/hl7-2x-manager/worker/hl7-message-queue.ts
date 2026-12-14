@@ -9,6 +9,7 @@ import { CONSTANT, loggerService } from '../../../utilities';
 import { PersistentQueue } from '../../../db-manager/utilities';
 import { getProcessorByVersion } from '../utils/processor-by-version';
 import { ENVIRONMENT } from '../../../configuration-manager';
+import { isConfiguredHl7Sender } from '../utils/hl7-sender.util';
 
 const HEADER = CONSTANT.HL7.MESSAGE_HEADER;
 
@@ -37,19 +38,9 @@ class HL7MessageQueue extends PersistentQueue<string> {
             const originalSendingFac: string = parsedMessage.get(HEADER.SENDING_FACILITY)?.toString() ?? '';
 
             const configSvc = ENVIRONMENT.CONFIGURATION_SERVICE;
-            const hl7Sources = (configSvc?.SOURCES || []).filter(
-                (src: any) => src.TYPE === 'HL7'
-            );
-
-            const matchedSource = hl7Sources.find(
-                (src: any) =>
-                    src.SENDING_APPLICATION === originalSendingApp &&
-                    src.SENDING_FACILITY === originalSendingFac
-            );
-
             loggerService.info('\nWorker: Processing HL7 message in queue.');
 
-            if (matchedSource) {
+            if (isConfiguredHl7Sender(configSvc?.SOURCES || [], originalSendingApp, originalSendingFac)) {
                 await hl7processor.processMessage(parsedMessage);
                 loggerService.info(
                     `Worker: Processed HL7 message (${originalSendingApp}/${originalSendingFac}) v${hl7Version}`
