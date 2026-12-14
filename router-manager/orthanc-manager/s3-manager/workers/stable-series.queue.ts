@@ -75,7 +75,8 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
      * Not run when the item runs out of attempts, so a later retry still has the name.
      */
     protected async scrubAfterDone(payload: OrthancPayload): Promise<OrthancPayload> {
-        await clearWorklistPatientName(knex, payload?.worklist?.studyUUID);
+        // A failed DB clear must not skip the payload scrub, or the name stays in the stored payload.
+        await clearWorklistPatientName(knex, payload?.worklist?.studyUUID).catch((e) => loggerService.warn(`Could not clear worklist patient name: ${e?.message}`));
         return scrubStableSeriesName(payload);
     }
 

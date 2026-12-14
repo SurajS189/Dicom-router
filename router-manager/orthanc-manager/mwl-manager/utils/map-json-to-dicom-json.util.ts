@@ -33,7 +33,7 @@ export const mapJsonToDicomJson = (jsonData: WorklistQueueItem) => {
     });
     if (missingFields.length) {
         loggerService.warn(
-            `[mapJsonToDicomJson]: Missing or invalid required field(s): ${missingFields.join(', ')} for worklist item with id: ${jsonData.id}${jsonData.patient_name ? ` ~ ${jsonData.patient_name}` : ''}. Skipping this item.`,
+            `[mapJsonToDicomJson]: Missing or invalid required field(s): ${missingFields.join(', ')} for worklist item with id: ${jsonData.id}. Skipping this item.`,
         );
         return null;
     }
