@@ -27,6 +27,8 @@ export type EnvironmentConfig = {
   MANAGER_API_KEY_HASH?: string;
   /** Hash of the key being retired during a rotation; accepted alongside MANAGER_API_KEY_HASH until the portal retires it. */
   MANAGER_API_KEY_HASH_PREVIOUS?: string;
+  /** Optional PEM file with the CA of a TLS-inspecting proxy. Added to the public roots for signed-URL uploads only. */
+  UPLOAD_CA_FILE?: string;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;
