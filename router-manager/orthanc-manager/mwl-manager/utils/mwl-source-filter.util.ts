@@ -14,8 +14,8 @@ import { ENVIRONMENT } from '../../../configuration-manager';
  * for one of them — the other was silently skipped. `MWL_SOURCES` supersedes it and
  * falls back to the old value, so existing deployments behave exactly as before.
  *
- * It lives here rather than in a queue because BOTH worklist-file paths consult it:
- * the Spark fetch queue and vendor ingestion.
+ * It lives here rather than in a queue so the check has one home. Only the Spark fetch
+ * path writes .wl files (WorklistDataQueue); vendor orders reach the modality through it.
  */
 export function getAllowedSources(): string[] {
     const configured = (ENVIRONMENT.MWL_SOURCES ?? []).map((source) => String(source ?? '').trim()).filter(Boolean);
@@ -23,11 +23,7 @@ export function getAllowedSources(): string[] {
     return configured.length ? configured : ([ENVIRONMENT.REPORT_DEFAULT_SOURCE].filter(Boolean) as string[]);
 }
 
-/** '*' anywhere in the list allows every source — handy for a single-tenant site. */
+/** Deny by default: only sources explicitly listed in MWL_SOURCES pass. No wildcard. */
 export function isSourceAllowed(source: string | undefined): boolean {
-    const allowed = getAllowedSources();
-
-    if (allowed.includes('*')) return true;
-
-    return Boolean(source) && allowed.includes(source as string);
+    return Boolean(source) && getAllowedSources().includes(source as string);
 }
