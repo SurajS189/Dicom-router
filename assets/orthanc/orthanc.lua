@@ -429,8 +429,10 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
 end
 
 ----------------------------------------------------------------
--- Zip every non-SR instance of the series (SR is exported separately). Ultrasound PNGs were
--- dropped: the recipient does not need them (confirmed by Suraj).
+-- Zip every non-SR instance of the series (SR is exported separately). Ultrasound PNGs are not
+-- exported here. Ris-pacs ingestion (R1-5973) renders them and must ship with or before this
+-- change, or Ultrasound print images and the PNDT form lose their images. The recipient itself
+-- does not need them (confirmed by Suraj).
 local function CreateSeriesZip(seriesId, exportFolder, seriesUID, timestamp, isUltrasound)
   local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify'))
   if type(instances) ~= "table" or #instances == 0 then
