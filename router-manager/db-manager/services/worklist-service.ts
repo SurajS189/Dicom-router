@@ -5,6 +5,7 @@
 
 import { inspect } from 'util';
 import { WorklistClient } from '../../api-manager';
+import { unwrapResponseBody } from '../../api-manager/unwrap-response';
 import { PatientVisitModel, ServiceRequestModel } from '../../models-manager';
 import { CONSTANT, convertKeysToSnakeCase, loggerService, normalizeGender } from '../../utilities';
 import { PatientRepository, VisitRepository, WorklistRepository, WorklistsIntervalRepository } from '../repository';
@@ -66,7 +67,7 @@ class WorklistService {
             response = await WorklistClient.createPatientVisitStudy(fullPayload);
 
             // Store locally using unified response
-            const { patient, visit, study } = response?.data || {};
+            const { patient, visit, study } = unwrapResponseBody(response) || {};
 
             if (!existingPatient) {
                 const patientToSave = {
@@ -201,7 +202,7 @@ class WorklistService {
             // Fetch worklists using fromDate/toDate
             const response = await WorklistClient.getWorklists(fromDate, toDate);
 
-            const raw = response?.data ?? [];
+            const raw = unwrapResponseBody(response) ?? [];
             const worklists: WorklistModel[] = Array.isArray(raw) ? raw : [];
             const convertedWorklists: WorklistQueueItem[] = convertKeysToSnakeCase(worklists);
 
