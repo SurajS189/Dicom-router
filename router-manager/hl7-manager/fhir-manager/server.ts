@@ -13,7 +13,7 @@ import { inspect } from 'util';
 
 const app = express();
 // R-05 (R1-5812): every /fhir route requires X-API-Key. Guarded here, not in the route file, to avoid a module cycle.
-const requireManagerApiKey = apiKeyAuth(() => ENVIRONMENT.MANAGER_API_KEY_HASH);
+const requireManagerApiKey = apiKeyAuth(() => [ENVIRONMENT.MANAGER_API_KEY_HASH, ENVIRONMENT.MANAGER_API_KEY_HASH_PREVIOUS]);
 const PORT: number = ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT;
 
 export async function startFHIRServer(): Promise<void> {

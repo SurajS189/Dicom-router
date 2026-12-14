@@ -16,7 +16,7 @@ import { apiKeyAuth } from '../utilities/api-key-auth';
 
 const app = express();
 // R-04 (R1-5812): callers of the manager API must send X-API-Key.
-const requireManagerApiKey = apiKeyAuth(() => ENVIRONMENT.MANAGER_API_KEY_HASH);
+const requireManagerApiKey = apiKeyAuth(() => [ENVIRONMENT.MANAGER_API_KEY_HASH, ENVIRONMENT.MANAGER_API_KEY_HASH_PREVIOUS]);
 const PORT = ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
 
 export async function startOrthancServer(): Promise<void> {
