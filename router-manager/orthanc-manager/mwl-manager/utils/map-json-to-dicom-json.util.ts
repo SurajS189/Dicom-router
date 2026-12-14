@@ -4,7 +4,6 @@
  * @author Quest-Global
  */
 
-import { ENVIRONMENT } from '../../../configuration-manager';
 import { WorklistQueueItem } from '../../../models-manager/worklist.model';
 import { loggerService } from '../../../utilities';
 import { formatAge, formatDateToDA, formatDateToDT, formatDicomName, formatPatientSex, formatTimeToTM, isValidDateFormat } from '../../../utilities/dicom-formatting';
