@@ -11,10 +11,10 @@ async function main(): Promise<void> {
     const hash = crypto.createHash('sha256').update(key).digest('hex');
 
     const app = express();
-    app.get('/guarded', apiKeyAuth(() => hash), (_req, res) => {
+    app.get('/guarded', apiKeyAuth(() => [hash]), (_req, res) => {
         res.json({ ok: true });
     });
-    app.get('/no-hash', apiKeyAuth(() => ''), (_req, res) => {
+    app.get('/no-hash', apiKeyAuth(() => ['']), (_req, res) => {
         res.json({ ok: true });
     });
 

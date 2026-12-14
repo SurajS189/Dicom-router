@@ -16,6 +16,7 @@ import { ENVIRONMENT } from '../../../configuration-manager';
 import { maskPhi } from '../../../utilities/phi-mask';
 import knex from '../../../db-manager/knex';
 import { clearWorklistPatientName, scrubStableSeriesName } from '../../../db-manager/utilities/payload-scrub';
+import { unwrapResponseBody } from '../../../api-manager/unwrap-response';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel
@@ -116,16 +117,15 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
             } else {
                 loggerService.info(`Creating worklist entry via WorklistClient.create() for seriesId=${stableSeries?.seriesId} and patient=${maskPhi(worklist?.patientID)}`);
                 const response = await WorklistService.createAndStoreServiceRequest(worklistData);
-                const { study } = response?.data || {};
-                innovxcareId = study?.id;
+                innovxcareId = unwrapResponseBody(response)?.study?.id;
 
-                if (innovxcareId && stableSeries) {
-                    worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
-                    stableSeries.studyId = innovxcareId;
-                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${maskPhi(worklist?.patientID)}`);
-                } else {
-                    loggerService.warn('WorklistClient.create() returned no id. stableSeries.studyId not set.');
+                // No study id = the images can't be linked to an order. Fail the event before any upload.
+                if (!innovxcareId) {
+                    throw new Error(`Backend returned no study id for seriesId=${stableSeries?.seriesId}; image push not attempted.`);
                 }
+                worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
+                stableSeries.studyId = innovxcareId;
+                loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${maskPhi(worklist?.patientID)}`);
             }
 
             // Push images only if imagePush is not explicitly false
