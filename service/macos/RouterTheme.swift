@@ -4,6 +4,7 @@ enum RouterTheme {
     static let background = NSColor(srgbRed: 0.098, green: 0.102, blue: 0.212, alpha: 1)
     static let surface = NSColor(srgbRed: 0.137, green: 0.153, blue: 0.282, alpha: 1)
     static let border = NSColor(srgbRed: 0.227, green: 0.259, blue: 0.412, alpha: 1)
+    static let buttonOutline = NSColor(srgbRed: 0.66, green: 0.68, blue: 0.74, alpha: 1)
     static let accent = NSColor(srgbRed: 0.51, green: 0.85, blue: 0.97, alpha: 1)
 
     static func connectionHelp(_ check: String, detail: String) -> String {
@@ -40,11 +41,52 @@ enum RouterTheme {
     }
 }
 
+class SparkButton: NSButton {
+    var isPrimary = false { didSet { needsDisplay = true } }
+    var showsSparkBackground = true
+    var alignsToFullFrame = false
+
+    override var alignmentRectInsets: NSEdgeInsets {
+        // Our custom outline follows the frame. Native bezel insets would consume the row gap.
+        alignsToFullFrame ? NSEdgeInsetsZero : super.alignmentRectInsets
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 3), xRadius: 6, yRadius: 6)
+        let activePrimary = isPrimary && isEnabled
+        if showsSparkBackground {
+            if activePrimary || isHighlighted {
+                let fill = activePrimary ? RouterTheme.accent : NSColor.white.withAlphaComponent(0.12)
+                fill.setFill()
+                shape.fill()
+            }
+            if !activePrimary || window?.firstResponder === self {
+                RouterTheme.buttonOutline.withAlphaComponent(isEnabled ? 1 : 0.45).setStroke()
+                shape.lineWidth = window?.firstResponder === self ? 2 : 1
+                shape.stroke()
+            }
+        }
+        if image != nil {
+            cell?.drawInterior(withFrame: bounds, in: self)
+            return
+        }
+
+        // Measure the label independently of the native bezel to center it in the outline.
+        let color: NSColor = activePrimary ? RouterTheme.background : .white.withAlphaComponent(isEnabled ? 1 : 0.45)
+        let label = NSAttributedString(string: title, attributes: [
+            .font: font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize),
+            .foregroundColor: color
+        ])
+        let size = label.size()
+        label.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
+    }
+}
+
 final class RouterDialog: NSObject, NSWindowDelegate {
     var messageText = ""
     var informativeText = ""
 
-    private final class ActionButton: NSButton {
+    private final class ActionButton: SparkButton {
         var response = NSApplication.ModalResponse.alertFirstButtonReturn
     }
 
@@ -123,7 +165,7 @@ final class RouterDialog: NSObject, NSWindowDelegate {
             let buttonWidth = max(82, button.fittingSize.width + 16)
             let x = index == 0 && buttons.count > 1 ? inset : right - buttonWidth
             button.frame = NSRect(x: x, y: 15, width: buttonWidth, height: 27)
-            if index == 1 || buttons.count == 1 { button.bezelColor = RouterTheme.accent }
+            if index == 1 || buttons.count == 1 { button.isPrimary = true }
             content.addSubview(button)
             if index != 0 { right = x - 8 }
         }

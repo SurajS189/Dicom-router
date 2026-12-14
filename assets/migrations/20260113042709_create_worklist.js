@@ -1,3 +1,5 @@
+const { ensureColumns } = require('../migration-helpers');
+
 /**
  * @file  [20260113042709_create_worklist.sql]
  * @description MWL functional tables
@@ -8,7 +10,7 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function (knex) {
-    await knex.schema.createTable('tb_worklist', (table) => {
+    await knex.schema.createTableIfNotExists('tb_worklist', (table) => {
         table.text('id').notNullable().primary();
 
         table.text('patient_name');
@@ -56,6 +58,40 @@ exports.up = async function (knex) {
         table.check('is_deleted IN (0, 1)');
     });
 
+    // Databases from older router builds contain a compatible but incomplete
+    // worklist table. Add missing columns in place; never recreate its rows.
+    await ensureColumns(knex, 'tb_worklist', {
+        patient_name: (table) => table.text('patient_name'),
+        patient_id: (table) => table.text('patient_id'),
+        patient_age: (table) => table.text('patient_age'),
+        patient_sex: (table) => table.text('patient_sex'),
+        study_date: (table) => table.text('study_date'),
+        study_number: (table) => table.text('study_number'),
+        study_description: (table) => table.text('study_description'),
+        modality: (table) => table.text('modality'),
+        anatomy: (table) => table.text('anatomy'),
+        reporting_doctor: (table) => table.text('reporting_doctor'),
+        institution_name: (table) => table.text('institution_name'),
+        pacs_sync_status: (table) => table.text('pacs_sync_status'),
+        study_uuid: (table) => table.text('study_uuid'),
+        source: (table) => table.text('source'),
+        transfer_status: (table) => table.text('transfer_status'),
+        visit_id: (table) => table.text('visit_id'),
+        router_id: (table) => table.text('router_id'),
+        innovxcare_id: (table) => table.text('innovxcare_id'),
+        external_id: (table) => table.text('external_id'),
+        mwl_created: (table) => table.boolean('mwl_created'),
+        mwl_created_at: (table) => table.timestamp('mwl_created_at'),
+        retry_count: (table) => table.integer('retry_count'),
+        last_error: (table) => table.text('last_error'),
+        is_deleted: (table) => table.boolean('is_deleted'),
+        created_at: (table) => table.timestamp('created_at'),
+        updated_at: (table) => table.timestamp('updated_at'),
+    });
+    await knex('tb_worklist').whereNull('mwl_created').update({ mwl_created: false });
+    await knex('tb_worklist').whereNull('retry_count').update({ retry_count: 0 });
+    await knex('tb_worklist').whereNull('is_deleted').update({ is_deleted: false });
+
     // Indexes
     await knex.raw(`
       CREATE INDEX IF NOT EXISTS idx_worklist_status
@@ -96,7 +132,6 @@ exports.up = async function (knex) {
       END
     `);
 };
-
 /**
  * @param {import('knex').Knex} knex
  */

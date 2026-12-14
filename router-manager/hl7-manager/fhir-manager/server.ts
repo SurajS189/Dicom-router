@@ -28,7 +28,7 @@ export async function startFHIRServer(): Promise<void> {
     });
     /* Route for FHIR: every /fhir route (Patient, Encounter, DiagnosticReport, ServiceRequest, Bundle) needs the key */
     if (!ENVIRONMENT.MANAGER_API_KEY_HASH) {
-        loggerService.warn('MANAGER_API_KEY_HASH is not set: every FHIR request will be refused with 401 until it is configured.');
+        loggerService.warn('MANAGER_API_KEY_HASH is not set: FHIR API-key enforcement is temporarily disabled for legacy callers.');
     }
     app.use('/fhir', requireManagerApiKey);
     app.use('/fhir', commonFhirRoutes);
@@ -55,11 +55,13 @@ export async function startFHIRServer(): Promise<void> {
     });
 
     const host = ENVIRONMENT.FHIR_BIND_ADDRESS;
-    const onListening = () => loggerService.info(`FHIR Router Server listening on ${host ?? 'all interfaces'}:${PORT}`);
-    if (host) {
-        app.listen(PORT, host, onListening);
-    } else {
-        app.listen(PORT, onListening);
-    }
+    await new Promise<void>((resolve, reject) => {
+        const server = host ? app.listen(PORT, host) : app.listen(PORT);
+        server.once('listening', () => {
+            loggerService.info(`FHIR Router Server listening on ${host ?? 'all interfaces'}:${PORT}`);
+            resolve();
+        });
+        server.once('error', (error) => reject(new Error(`FHIR listener cannot bind ${host ?? 'all interfaces'}:${PORT}: ${error.message}`)));
+    });
 
 }

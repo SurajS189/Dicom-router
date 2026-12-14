@@ -21,7 +21,7 @@ const PORT = ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
 
 export async function startOrthancServer(): Promise<void> {
     if (!ENVIRONMENT.MANAGER_API_KEY_HASH) {
-        loggerService.warn('MANAGER_API_KEY_HASH is not set: manager MWL requests (/orthanc-mwl) will be refused with 401 until it is configured.');
+        loggerService.warn('MANAGER_API_KEY_HASH is not set: /orthanc-mwl API-key enforcement is temporarily disabled for legacy callers.');
     }
     //middleware setup
     app.use(express.json());
@@ -44,7 +44,12 @@ export async function startOrthancServer(): Promise<void> {
 
     // R-12: only Orthanc on this host calls this API, so it listens on loopback unless configured otherwise.
     const host = ENVIRONMENT.ORTHANC_MANAGER_BIND_ADDRESS || '127.0.0.1';
-    app.listen(PORT, host, () => {
-        loggerService.info(`Orthanc Router Server listening on ${host}:${PORT}`);
+    await new Promise<void>((resolve, reject) => {
+        const server = app.listen(PORT, host);
+        server.once('listening', () => {
+            loggerService.info(`Orthanc Router Server listening on ${host}:${PORT}`);
+            resolve();
+        });
+        server.once('error', (error) => reject(new Error(`Orthanc manager cannot bind ${host}:${PORT}: ${error.message}`)));
     });
 }

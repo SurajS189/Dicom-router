@@ -36,6 +36,9 @@ test('a quick send uses the newest modified router log and selected files retain
     uploadStatus = 200;
     await sendSupportLogs(config, directory, [older, newest].join(','));
     await assert.rejects(sendSupportLogs(config, directory, '../config.json'), /existing router logs/);
+    await fs.truncate(path.join(logs, newest), 1_500_000);
+    await fs.truncate(path.join(logs, older), 1_500_001);
+    await assert.rejects(sendSupportLogs(config, directory, [older, newest].join(',')), /3 MB total attachment limit/);
     assert.deepEqual(sent.map(group => group.map(file => file.filename)), [[newest], [older, newest]]);
     assert.deepEqual(sent.map(group => group.map(file => gunzipSync(Buffer.from(file.gzip, 'base64')))), [[newestBytes], [olderBytes, newestBytes]]);
 });

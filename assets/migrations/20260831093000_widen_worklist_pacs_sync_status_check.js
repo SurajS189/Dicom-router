@@ -69,9 +69,23 @@ async function rebuildWorklistTable(knex, pacsSyncStatusLength) {
 
     // Copy existing rows over. Dropping the old table takes its indexes and
     // trigger with it, so both are recreated below.
+    // Spell out the columns so legacy tables that gained compatibility columns
+    // in a different order can be copied without shifting patient/worklist data.
     await knex.raw(`
-      INSERT INTO tb_worklist_rebuild
-      SELECT * FROM tb_worklist
+      INSERT INTO tb_worklist_rebuild (
+        id, patient_name, patient_id, patient_age, patient_sex, study_date,
+        study_number, study_description, modality, anatomy, reporting_doctor,
+        institution_name, pacs_sync_status, study_uuid, source, transfer_status,
+        visit_id, router_id, innovxcare_id, external_id, mwl_created,
+        mwl_created_at, retry_count, last_error, is_deleted, created_at, updated_at
+      )
+      SELECT
+        id, patient_name, patient_id, patient_age, patient_sex, study_date,
+        study_number, study_description, modality, anatomy, reporting_doctor,
+        institution_name, pacs_sync_status, study_uuid, source, transfer_status,
+        visit_id, router_id, innovxcare_id, external_id, mwl_created,
+        mwl_created_at, retry_count, last_error, is_deleted, created_at, updated_at
+      FROM tb_worklist
     `);
 
     await knex.raw(`DROP TRIGGER IF EXISTS trg_tb_worklist_touch_updated_at`);

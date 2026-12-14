@@ -6,6 +6,7 @@
 
 export type StableSeriesData = {
     event?: string;
+    orthancInstanceId?: string;
     seriesId: string;
     studyId: string;
     timestamp: string;

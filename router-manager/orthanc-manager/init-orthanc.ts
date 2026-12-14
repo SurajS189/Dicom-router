@@ -108,6 +108,9 @@ export async function ensureOrthancAssetsOnDisk(commandPath: string): Promise<vo
     }
 
     await mkdir(destRoot, { recursive: true });
+    // The worklist plugin fails every C-FIND with UnableToProcess when this
+    // directory is missing, even if there are simply no scheduled items yet.
+    await mkdir(ENVIRONMENT.ORTHANC_WORKLIST_FOLDER_PATH, { recursive: true });
 
     const jsonsrcPath = path.join(platformAssetsDir, configRealName);
     const jsondestPath = path.join(destRoot, configRealName);

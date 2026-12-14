@@ -7,7 +7,7 @@
 import axios from 'axios';
 import { CONSTANT, loggerService } from '../utilities';
 import { ENVIRONMENT } from '../configuration-manager';
-import { inspect } from 'util';
+import { orthancErrorSummary } from './orthanc-error-summary';
 
 const orthancStatusURL = ENVIRONMENT.ORTHANC_STATUS_URL ?? CONSTANT.ORTHANC.STATUS_URL;
 
@@ -24,13 +24,13 @@ export class OrthancClient {
      *
      * @returns `true` if the server responds with a 200 OK status, otherwise `false`
      */
-    static async checkOrthancStatus() {
+    static async checkOrthancStatus(options: { quiet?: boolean } = {}) {
         try {
             const response = await orthancHttp.get(`${orthancStatusURL}/system`);
 
             return response.status === CONSTANT.STATUS_CODE.SUCCESS;
         } catch (error) {
-            loggerService.error(`OrthancClient: checkOrthancStatus, Check orthanc status error: ${inspect(error)}`);
+            if (!options.quiet) loggerService.error(`OrthancClient: checkOrthancStatus: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }
@@ -48,7 +48,7 @@ export class OrthancClient {
 
             return studyIds;
         } catch (error) {
-            loggerService.error(`OrthancClient: fetchStudies, Fetch studies error: ${inspect(error)}`);
+            loggerService.error(`OrthancClient: fetchStudies: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }
@@ -67,7 +67,7 @@ export class OrthancClient {
 
             return study;
         } catch (error) {
-            loggerService.error(`OrthancClient: fetchStudyDetails, Fetch studies error: ${inspect(error)}`);
+            loggerService.error(`OrthancClient: fetchStudyDetails: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }
@@ -84,7 +84,7 @@ export class OrthancClient {
         try {
             await orthancHttp.delete(`${orthancStatusURL}/studies/${studyId}`);
         } catch (error) {
-            loggerService.error(`OrthancClient: deleteStudies, Delete studies error: ${inspect(error)}`);
+            loggerService.error(`OrthancClient: deleteStudies: ${orthancErrorSummary(error)}`);
             throw error;
         }
     }

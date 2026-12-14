@@ -3,9 +3,10 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import CONSTANT from '../../router-manager/utilities/constant';
 import { OperatorError } from './local-diagnostics';
-import { runUpdate, updateAction } from './router-update';
-import { healthService, routerService, serviceAction, stopRouterServices, waitForHealth } from './service-actions';
-import { editAsServiceUser, editConfig, isConfigOperation, isTrayConfigAction } from './service-configuration';
+import { loadWindowsUpdateSettings, runUpdate, updateAction } from './router-update';
+import { healthService, routerService, serviceAction, stopRouterServices, waitForHealth, runServiceCommand, windowsRoot } from './service-actions';
+import { editAsServiceUser, editConfig, initializeWindowsUpdateSettings, isConfigOperation, isTrayConfigAction, saveWindowsUpdateSettings } from './service-configuration';
+import { sendWindowsSupportLogsThroughService } from './support-log-client';
 
 const installDir = path.dirname(process.execPath);
 
@@ -24,6 +25,14 @@ async function waitForModalities(): Promise<void> {
     throw new OperatorError(`Orthanc did not load the expected modality configuration.${detail ? ` ${detail}` : ''}`);
 }
 
+function registerWindowsUpdateSchedule(): void {
+    const powershell = path.join(windowsRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    runServiceCommand(powershell, [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+        '-File', path.join(installDir, 'install-update-task.ps1'), '-InstallDir', installDir,
+    ]);
+}
+
 async function manage(action: string, selected?: string, verifyTarget?: string): Promise<string | undefined> {
     // Multiple login sessions can open a tray, so serialize maintenance in the shared install directory.
     const lock = path.join(installDir, '.router-control.lock');
@@ -38,7 +47,17 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
     try {
         if (action === 'stop') {
             // The health checker must stay down while the operator has the router stopped.
-            await stopRouterServices();
+            try {
+                await stopRouterServices();
+            } catch (error) {
+                try {
+                    // Leave a recovery path available if the router did not stop cleanly.
+                    await serviceAction(healthService, true);
+                } catch {
+                    throw new OperatorError(`${(error as Error).message} The health checker could not be restarted.`);
+                }
+                throw new OperatorError(`${(error as Error).message} The health checker was restarted.`);
+            }
             return undefined;
         }
         if (action === 'start') {
@@ -82,6 +101,14 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
                 });
             }
         }
+        if (changed && modalityChange) await editAsServiceUser('queue-modality-sync');
+        if (changed && !modalityChange && process.platform === 'win32') {
+            try {
+                registerWindowsUpdateSchedule();
+            } catch {
+                throw new OperatorError('The Windows update schedule could not be applied.');
+            }
+        }
         if (changed) {
             // The new configuration is live and healthy. A failure to delete the backup must not roll it back;
             // the leftover backup is reported by the next replacement.
@@ -95,19 +122,27 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
     } catch (error) {
         if (!maintenanceStarted) throw error;
         try {
-            await stopRouterServices();
-            if (changed) await editAsServiceUser('restore');
-            await serviceAction(routerService, true);
-            if (changed && modalityChange) {
-                await waitForHealth(await editAsServiceUser('current'));
-                await waitForModalities();
+            // A failed stop before any write only requires bringing services back up.
+            if (changed) {
+                await stopRouterServices();
+                await editAsServiceUser('restore');
             }
-            await serviceAction(healthService, true);
+            await serviceAction(routerService, true);
+            // Restore the checker even if verification of the previous config fails.
+            try {
+                if (changed) {
+                    await waitForHealth(await editAsServiceUser('current'));
+                    if (modalityChange) await waitForModalities();
+                }
+            } finally {
+                await serviceAction(healthService, true);
+            }
             if (changed) await editAsServiceUser('finish');
         } catch {
-            throw new Error('Service recovery failed. Contact support before retrying. Any previous configuration backup has been kept.');
+            const cause = error instanceof OperatorError ? ` ${error.message}` : '';
+            throw new OperatorError(`Service recovery could not be verified.${cause} Check the service status before retrying. Any previous configuration backup has been kept.`);
         }
-        const result = changed ? 'The new configuration failed startup. The previous configuration was restored.' : 'Router maintenance failed. The services were started again.';
+        const result = changed ? 'The new configuration could not be applied. The previous configuration was restored.' : 'Router maintenance failed. The services were started again.';
         throw new OperatorError(error instanceof OperatorError ? `${result} ${error.message}` : result);
     } finally {
         fs.rmdirSync(lock);
@@ -121,7 +156,26 @@ async function main(): Promise<void> {
         if (!isConfigOperation(argument)) throw new OperatorError('Invalid configuration operation.');
         console.log(await editConfig(argument, selected));
     } else if (['check-update', 'install-update', 'auto-update', 'update-status'].includes(action)) {
-        console.log(await updateAction(installDir, action, healthy));
+        console.log(await updateAction(installDir, action, healthy, argument));
+    } else if (process.platform === 'win32' && action === 'initialize-update-settings') {
+        initializeWindowsUpdateSettings();
+    } else if (process.platform === 'win32' && action === 'update-settings') {
+        console.log(JSON.stringify(await loadWindowsUpdateSettings(installDir)));
+    } else if (process.platform === 'win32' && action === 'save-update-settings') {
+        const lock = path.join(installDir, '.router-control.lock');
+        try {
+            fs.mkdirSync(lock);
+        } catch {
+            throw new OperatorError('Another router maintenance operation is in progress. Try again when it finishes.');
+        }
+        try {
+            saveWindowsUpdateSettings(argument, selected, registerWindowsUpdateSchedule);
+            console.log('Windows update settings saved.');
+        } finally {
+            fs.rmdirSync(lock);
+        }
+    } else if (process.platform === 'win32' && action === 'support-send') {
+        console.log(await sendWindowsSupportLogsThroughService(installDir, argument));
     } else if (action === 'run-update') {
         await runUpdate(Number(argument), selected, previous, {
             stop: stopRouterServices,
