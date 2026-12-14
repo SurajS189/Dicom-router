@@ -124,12 +124,14 @@ export async function imagePushHandler(data: StableSeriesData, worklist: any): P
         await WorklistClient.updateWorklistById(studyId, worklistUpdatePayload);
         await deleteCompletedWorklists(studyId);
 
-        // Delete entire folder including all ZIPs
-        try {
-            await fsPromises.rm(seriesFolderPath, { recursive: true, force: true });
-            loggerService.info(`Deleted folder: ${seriesFolderPath}`);
-        } catch (rmErr) {
-            loggerService.warn(`Failed to delete folder: ${seriesFolderPath}: ${inspect((rmErr as Error))}`);
+        // seriesFolder is the shared export folder now, so delete only this series' ZIPs
+        for (const zip of matchingZips) {
+            try {
+                await fsPromises.rm(path.join(seriesFolderPath, zip.name), { force: true });
+                loggerService.info(`Deleted uploaded ZIP: ${zip.name}`);
+            } catch (rmErr) {
+                loggerService.warn(`Failed to delete ZIP ${zip.name}: ${inspect((rmErr as Error))}`);
+            }
         }
 
     } catch (error) {
