@@ -1,6 +1,6 @@
 /**
  * @file router-identity-client.ts
- * @description Fetches the authenticated router identity used for Labmat fallbacks.
+ * @description Fetches the authenticated router site name for worklist institution fallbacks.
  */
 
 import { ENVIRONMENT } from '../configuration-manager';
@@ -17,7 +17,7 @@ let pendingLookup: Promise<string | undefined> | undefined;
 
 /**
  * Return the configured router's site name. Cache successful lookups to avoid
- * an API request for every Labmat order, and briefly throttle failed lookups
+ * an API request for every order, and briefly throttle failed lookups
  * while the cloud API is unavailable.
  */
 export class RouterIdentityClient {
@@ -42,9 +42,12 @@ export class RouterIdentityClient {
                     : '';
                 cachedSiteName = siteName || undefined;
                 cacheUpdatedAt = Date.now();
+                if (!cachedSiteName) {
+                    loggerService.warn('Router identity returned no site name; missing Institution Name remains unset.');
+                }
                 return cachedSiteName;
-            } catch (error) {
-                loggerService.warn(`RouterIdentityClient: unable to fetch site name for Labmat institution fallback: ${String(error)}`);
+            } catch {
+                loggerService.warn('Router identity lookup failed; missing Institution Name remains unset.');
                 return undefined;
             } finally {
                 pendingLookup = undefined;

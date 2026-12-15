@@ -26,7 +26,7 @@ export function earliestStudyDate(studies: { studyDate?: string }[]): Date | und
  * Map one Labmat order to an array of ServiceRequestModel — one per study.
  *
  * @param order  - the validated Labmat order
- * @param source   - source tag stored on the worklist (CONSTANT.LABMAT.SOURCE)
+ * @param source - source tag stored on the worklist (CONSTANT.LABMAT.SOURCE)
  * @param siteName - router's configured site name used only when Labmat omits Institution Name
  */
 export function mapLabmatOrderToServiceRequests(
