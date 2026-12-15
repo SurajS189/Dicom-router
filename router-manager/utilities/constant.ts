@@ -269,7 +269,8 @@ export default {
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
         DATA_RETENTION_DAYS: 14,
         REPLACE_ORTHANC_BINARY_AND_PLUGIN: false,
-        REPLACE_ORTHANC_CONFIG_JSON: true,
+        // R-17 (R1-5816): copy the bundled template once; keep the operator's orthanc.json on restart.
+        REPLACE_ORTHANC_CONFIG_JSON: false,
         REPLACE_ORTHANC_LUA_SCRIPT: true,
         REPLACE_ORTHANC_RUN_SCRIPT: true,
         ENABLE_PNG_CONVERSION: false,
