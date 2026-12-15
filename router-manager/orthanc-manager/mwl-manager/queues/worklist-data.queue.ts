@@ -10,10 +10,16 @@ import { loggerService } from '../../../utilities';
 import { inspect } from 'util';
 import { getAllowedSources, isSourceAllowed } from '../utils/mwl-source-filter.util';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';
+import { scrubWorklistItemName } from '../../../db-manager/utilities/payload-scrub';
 
 export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
     constructor() {
         super('Worklist-DataQueue');
+    }
+
+    /** Drops the patient name from the stored payload once the item has succeeded. */
+    protected async scrubAfterDone(item: WorklistQueueItem): Promise<WorklistQueueItem> {
+        return scrubWorklistItemName(item);
     }
 
     /**
@@ -29,9 +35,9 @@ export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
 
             if (isSourceAllowed(payload?.source)) {
                 await convertJsonToDicomJson(payload, payload?.id);
-                loggerService.info(`Processed worklist data with id: ${payload.id} ~ ${payload?.patient_name} successfully.`);
+                loggerService.info(`Processed worklist data with id: ${payload.id} successfully.`);
             } else {
-                loggerService.info(`Skipping worklist item with id: ${payload.id} ~ ${payload?.patient_name} for source: ${payload?.source} as it is not in the allowed sources: ${getAllowedSources().join(', ')}`);
+                loggerService.info(`Skipping worklist item with id: ${payload.id} for source: ${payload?.source} as it is not in the allowed sources: ${getAllowedSources().join(', ')}`);
             }
         } catch (error) {
             loggerService.error(`Failed processing worklist data: ${inspect(error)}`);

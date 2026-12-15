@@ -105,6 +105,8 @@ const knex = Knex({
         max: 5,
         afterCreate: (conn: any, done: any) => {
             conn.run('PRAGMA foreign_keys = ON');
+            // R-10 (R1-5804): zero freed pages on delete/update so removed patient data does not stay in the file.
+            conn.run('PRAGMA secure_delete = ON');
             conn.run('PRAGMA journal_mode = WAL');
             conn.run('PRAGMA synchronous = NORMAL');
             conn.run('PRAGMA busy_timeout = 5000');

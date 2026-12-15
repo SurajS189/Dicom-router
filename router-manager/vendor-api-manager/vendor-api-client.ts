@@ -16,6 +16,7 @@ import axios, { AxiosInstance } from 'axios';
 import { VendorApiSource } from '../models-manager/configuration-service.model';
 import { VendorApiConnection, VendorApiEnvelope, VendorApiRow, VendorApiToken } from '../models-manager/vendor-api.model';
 import { CONSTANT, loggerService, withRetry } from '../utilities';
+import { maskPhi } from '../utilities/phi-mask';
 
 /** One axios instance and one token per VENDOR key — keyed, never global. */
 const clients = new Map<string, AxiosInstance>();
@@ -223,7 +224,7 @@ export async function fetchWorkList(source: VendorApiSource, modalityFilter: str
     loggerService.info(`VENDOR-API [2/6] RESPONSE status=${envelope?.status} message="${envelope?.message ?? ''}" rows=${rows.length} in ${Date.now() - startedAt}ms`);
     if (rows.length) {
         const first = rows[0] as Record<string, unknown>;
-        loggerService.info(`VENDOR-API [2/6] sample row: Test_ID=${first.Test_ID} PatientID=${first.PatientID} name="${first.PatientName}" modality=${first.ModalityName} proc="${first.ReqProcedureDescription}" at=${first.datetimeplo}`);
+        loggerService.info(`VENDOR-API [2/6] sample row: Test_ID=${first.Test_ID} PatientID=${maskPhi(first.PatientID)} modality=${first.ModalityName} proc="${first.ReqProcedureDescription}" at=${first.datetimeplo}`);
     }
     return rows;
 }
