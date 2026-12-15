@@ -7,6 +7,7 @@ import { loadWindowsUpdateSettings, runUpdate, updateAction } from './router-upd
 import { healthService, routerService, serviceAction, stopRouterServices, waitForHealth, runServiceCommand, windowsRoot } from './service-actions';
 import { editAsServiceUser, editConfig, initializeWindowsUpdateSettings, isConfigOperation, isTrayConfigAction, saveWindowsUpdateSettings } from './service-configuration';
 import { sendWindowsSupportLogsThroughService } from './support-log-client';
+import { recoverAfterMaintenanceFailure } from './router-recovery';
 
 const installDir = path.dirname(process.execPath);
 
@@ -137,23 +138,20 @@ async function manage(action: string, selected?: string, verifyTarget?: string):
     } catch (error) {
         if (!maintenanceStarted) throw error;
         try {
-            // A failed stop before any write only requires bringing services back up.
-            if (changed) {
-                await stopRouterServices();
-                stopManagedOrthancForConfigChange();
-                await editAsServiceUser('restore');
-            }
-            await serviceAction(routerService, true);
-            // Restore the checker even if verification of the previous config fails.
-            try {
-                if (changed) {
+            await recoverAfterMaintenanceFailure({
+                changed,
+                stopServices: stopRouterServices,
+                stopOrthanc: stopManagedOrthancForConfigChange,
+                restore: async() => { await editAsServiceUser('restore'); },
+                startRouter: async() => { await serviceAction(routerService, true); },
+                verify: async() => {
                     await waitForHealth(await editAsServiceUser('current'));
                     if (modalityChange) await waitForModalities();
-                }
-            } finally {
-                await serviceAction(healthService, true);
-            }
-            if (changed) await editAsServiceUser('finish');
+                },
+                startChecker: async() => { await serviceAction(healthService, true); },
+                finish: async() => { await editAsServiceUser('finish'); },
+                reportStopFailure: () => console.error('Managed Orthanc could not be stopped during recovery; continuing with configuration restoration.'),
+            });
         } catch {
             const cause = error instanceof OperatorError ? ` ${error.message}` : '';
             throw new OperatorError(`Service recovery could not be verified.${cause} Check the service status before retrying. Any previous configuration backup has been kept.`);
