@@ -11,6 +11,7 @@ import { imagePushHandler } from '../processors/image-push-handler.processor';
 import { inspect } from 'util';
 import { WorklistService } from '../../../db-manager/services';
 import { normalizePatientAge } from '../../../utilities/normalize-age';
+import { formatPatientName } from '../../../utilities/format-patient-name';
 import { worklistMapRepository } from '../../../db-manager/repository';
 import { ENVIRONMENT } from '../../../configuration-manager';
 
@@ -18,9 +19,11 @@ import { ENVIRONMENT } from '../../../configuration-manager';
  * Maps incoming order/worklist data into a ServiceRequestModel
  */
 export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
+    // DICOM PN carries empty components as "^" (e.g. "NIMBALKAR^^^^"); send a plain name to SPARK.
+    const patientName = formatPatientName(worklist?.patientName);
     const patient = {
         id: worklist?.patientID ? String(worklist?.patientID) : undefined,
-        name: worklist?.patientName ? String(worklist?.patientName) : CONSTANT.DEFAULT_PATIENT_NAME,
+        name: patientName ?? CONSTANT.DEFAULT_PATIENT_NAME,
         gender: worklist?.patientSex ? String(worklist?.patientSex) : undefined,
         age: normalizePatientAge(worklist?.patientAge),
     };
@@ -36,6 +39,7 @@ export function mapToServiceRequestModel(worklist: any): ServiceRequestModel {
     };
 
     worklist.patientID = worklist?.patientID ? String(worklist?.patientID) : undefined;
+    worklist.patientName = patientName ?? worklist?.patientName;
     worklist.studyDateVal = rawStudyDate ? String(rawStudyDate) : null;
     // Preserve the DICOM calendar date when the worklist payload is serialized to UTC.
     worklist.studyDate = rawStudyDate ? parseDate(String(rawStudyDate), 'utc') : null;

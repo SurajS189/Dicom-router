@@ -139,6 +139,7 @@ export const itdoseVendor: VendorDefinition = {
                 modality,
                 ascensionNumber: clean(row.AccessionNumber) ?? studyKey,
                 studyUUID: studyUidFromKey(studyKey),
+                institutionName: clean(row.InstitutionName) ?? clean(ctx.siteName),
                 referringPhysician: clean(row.ReferDoctor),
                 source: ctx.source,
                 externalId: studyKey,
