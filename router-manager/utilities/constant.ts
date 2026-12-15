@@ -353,7 +353,8 @@ export default {
             COMMIT: 'COMMIT;',
             ROLLBACK: 'ROLLBACK;',
         },
-        RETENTION_DAYS: 14,
+        // R-10 (R1-5804): 7 days, matching log retention. Override with LOCAL_DB_RETENTION_DAYS.
+        RETENTION_DAYS: 7,
         BUSY: 'SQLITE_BUSY',
         RETRY_COUNT: 1,
         DELAY: 50,
@@ -370,7 +371,8 @@ export default {
         RETRY_COUNT: 3,
         /** Base delay before a failed item is re-attempted; multiplied by the attempt number. */
         RETRY_BACKOFF_MS: 30000,
-        RETENTION_DAYS: 14,
+        // R-10 (R1-5804): 7 days. Override with QUEUE_RETENTION_DAYS.
+        RETENTION_DAYS: 7,
         CONCURRENCY: 1,
         /**
          * Queues whose items must survive an outage longer than three quick attempts
