@@ -22,6 +22,8 @@ export type VendorMapContext = {
      * (see `rowModality`). This is only a fallback for a row that does not.
      */
     modalityName?: string;
+    /** Router site name used when a vendor row has no Institution Name. */
+    siteName?: string;
 };
 
 export type VendorDefinition = {
