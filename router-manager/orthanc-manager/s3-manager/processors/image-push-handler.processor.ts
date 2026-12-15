@@ -7,6 +7,7 @@
 import path from 'path';
 import fsPromises from 'fs/promises';
 import { CONSTANT, loggerService } from '../../../utilities';
+import { maskPhi } from '../../../utilities/phi-mask';
 import { S3Client, WorklistClient } from '../../../api-manager';
 import { StableSeriesData, UploadSeriesInfo } from '../../../models-manager';
 import { inspect } from 'util';
@@ -116,7 +117,7 @@ export async function imagePushHandler(data: StableSeriesData, worklist: any): P
         const success = await S3Client.uploadToSignedUrl(seriesEntry.uploadUrl, fileBuffer);
 
         if (!success) {
-            throw new Error(`Upload failed for seriesId: ${seriesId} for patient: ${worklist?.patientName}`);
+            throw new Error(`Upload failed for seriesId: ${seriesId} for patient: ${maskPhi(worklist?.patientID)}`);
         }
 
         const worklistUpdatePayload = mapStableSeriesDataToWorklistPayload(worklist);
