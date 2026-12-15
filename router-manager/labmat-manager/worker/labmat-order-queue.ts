@@ -12,6 +12,7 @@ import { WorklistService } from '../../db-manager/services';
 import { CONSTANT, loggerService } from '../../utilities';
 import { LabmatOrder } from '../../models-manager';
 import { mapLabmatOrderToServiceRequests } from '../mapper/labmat-to-model.util';
+import { RouterIdentityClient } from '../../api-manager';
 import { inspect } from 'util';
 
 class LabmatOrderQueue extends PersistentQueue<string> {
@@ -26,7 +27,13 @@ class LabmatOrderQueue extends PersistentQueue<string> {
     async handle(rawOrder: string) {
         try {
             const order: LabmatOrder = JSON.parse(rawOrder);
-            const requests = mapLabmatOrderToServiceRequests(order, CONSTANT.LABMAT.SOURCE);
+            // Preserve Labmat's per-study institution name; look up the configured
+            // site only when at least one study needs the agreed fallback.
+            const needsInstitutionFallback = order.studies.some((study) => !study.institutionName?.trim());
+            const siteName = needsInstitutionFallback
+                ? await RouterIdentityClient.getSiteName()
+                : undefined;
+            const requests = mapLabmatOrderToServiceRequests(order, CONSTANT.LABMAT.SOURCE, siteName);
 
             loggerService.info(
                 `Labmat Queue: processing visitId=${order?.visit?.visitId} with ${requests.length} study(ies).`,

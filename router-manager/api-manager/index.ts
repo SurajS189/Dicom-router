@@ -10,6 +10,7 @@ import { PatientClient } from './patient-client';
 import { S3Client } from './s3-client';
 import { WorklistClient } from './worklist-client';
 import { ReportClient } from './report-client';
+import { RouterIdentityClient } from './router-identity-client';
 
 export {
     AuthClient,
@@ -18,4 +19,5 @@ export {
     WorklistClient,
     OrthancClient,
     ReportClient,
+    RouterIdentityClient,
 };

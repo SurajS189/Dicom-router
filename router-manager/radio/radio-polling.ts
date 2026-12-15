@@ -10,6 +10,7 @@ import { inspect } from 'util';
 import { queryRisStudies, dropPool, POLL_INTERVAL_MS, RisStudyRow } from './radio-client';
 import { mapRisRow, parseRegNo, risStudyKey } from './radio-mapper.util';
 import { WorklistService } from '../db-manager/services';
+import { RouterIdentityClient } from '../api-manager';
 import { WorklistRepository, WorklistsIntervalRepository } from '../db-manager/repository';
 import { ENVIRONMENT } from '../configuration-manager';
 import { CONSTANT, loggerService } from '../utilities';
@@ -137,7 +138,8 @@ async function pollOnce(): Promise<void> {
             }
 
             try {
-                await WorklistService.createAndStoreServiceRequest(mapRisRow(row));
+                const siteName = await RouterIdentityClient.getSiteName();
+                await WorklistService.createAndStoreServiceRequest(mapRisRow(row, siteName));
                 pushed++;
             } catch (err) {
                 const detail = (err as { response?: { data?: unknown } })?.response?.data ?? err;

@@ -13,6 +13,7 @@ import { WorklistRepository } from '../../db-manager/repository';
 import { VendorApiRow } from '../../models-manager/vendor-api.model';
 import { CONSTANT, loggerService } from '../../utilities';
 import { getVendor } from '../vendors';
+import { RouterIdentityClient } from '../../api-manager';
 
 export type VendorQueueItem = {
     vendor: string;
@@ -51,7 +52,18 @@ class VendorOrderQueue extends PersistentQueue<string> {
                 return;
             }
 
-            const request = vendor.mapRow(item.row, { source: item.source, modalityName: item.modalityName });
+            // IT Dose does not currently provide Institution Name. Preserve it if a row
+            // ever includes the field, otherwise use the router's configured site name.
+            const rowInstitutionName = item.row.InstitutionName;
+            const hasInstitutionName = typeof rowInstitutionName === 'string' && rowInstitutionName.trim().length > 0;
+            const siteName = vendor.key.toUpperCase() === 'ITDOSE' && !hasInstitutionName
+                ? await RouterIdentityClient.getSiteName()
+                : undefined;
+            const request = vendor.mapRow(item.row, {
+                source: item.source,
+                modalityName: item.modalityName,
+                siteName,
+            });
             if (!request) {
                 loggerService.warn(`VENDOR-API [${item.vendor}]: row ${studyKey} could not be mapped — skipping`);
                 return;
