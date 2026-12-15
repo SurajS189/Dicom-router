@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,7 +20,11 @@ test('a quick send uses the newest modified router log and selected files retain
     await fs.writeFile(path.join(logs, older), olderBytes);
     await fs.utimes(path.join(logs, older), new Date(0), new Date(0));
     await fs.writeFile(path.join(directory, 'config.json'), 'not a log');
-    await fs.symlink(path.join(directory, 'config.json'), path.join(logs, '2026-11-24T00-00-00-000Z.log'));
+    try {
+        await fs.symlink(path.join(directory, 'config.json'), path.join(logs, '2026-11-24T00-00-00-000Z.log'));
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
+    }
     assert.deepEqual((await listSupportLogs(directory)).map(file => file.filename), [newest, older]);
     const sent: { filename: string; gzip: string }[][] = [];
     let uploadStatus = 201;
@@ -36,9 +41,13 @@ test('a quick send uses the newest modified router log and selected files retain
     uploadStatus = 200;
     await sendSupportLogs(config, directory, [older, newest].join(','));
     await assert.rejects(sendSupportLogs(config, directory, '../config.json'), /existing router logs/);
-    await fs.truncate(path.join(logs, newest), 1_500_000);
-    await fs.truncate(path.join(logs, older), 1_500_001);
-    await assert.rejects(sendSupportLogs(config, directory, [older, newest].join(',')), /3 MB total attachment limit/);
-    assert.deepEqual(sent.map(group => group.map(file => file.filename)), [[newest], [older, newest]]);
-    assert.deepEqual(sent.map(group => group.map(file => gunzipSync(Buffer.from(file.gzip, 'base64')))), [[newestBytes], [olderBytes, newestBytes]]);
+    await fs.truncate(path.join(logs, newest), 4_000_000);
+    await sendSupportLogs(config, directory, newest);
+    const largeCompressed = Buffer.from(sent[2][0].gzip, 'base64');
+    assert(largeCompressed.length <= 3_000_000);
+    assert.equal(gunzipSync(largeCompressed).length, 4_000_000);
+    await fs.writeFile(path.join(logs, newest), randomBytes(3_000_000));
+    await assert.rejects(sendSupportLogs(config, directory, newest), /compressed logs exceed the 3 MB total attachment limit/);
+    assert.deepEqual(sent.map(group => group.map(file => file.filename)), [[newest], [older, newest], [newest]]);
+    assert.deepEqual(sent.slice(0, 2).map(group => group.map(file => gunzipSync(Buffer.from(file.gzip, 'base64')))), [[newestBytes], [olderBytes, newestBytes]]);
 });
