@@ -135,8 +135,9 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
     return Object.freeze({
         HL7_PORT: loadedConfig.HL7_PORT ?? CONSTANT.HL7.PORT,
         ORTHANC_MANAGER_BIND_ADDRESS: loadedConfig.ORTHANC_MANAGER_BIND_ADDRESS || '127.0.0.1',
-        HL7_BIND_ADDRESS: loadedConfig.HL7_BIND_ADDRESS || undefined,
-        FHIR_BIND_ADDRESS: loadedConfig.FHIR_BIND_ADDRESS || undefined,
+        // R-12 (R1-5802): HL7 and FHIR listen on loopback unless the config names another interface.
+        HL7_BIND_ADDRESS: loadedConfig.HL7_BIND_ADDRESS || '127.0.0.1',
+        FHIR_BIND_ADDRESS: loadedConfig.FHIR_BIND_ADDRESS || '127.0.0.1',
         LABMAT_BIND_ADDRESS: loadedConfig.LABMAT_BIND_ADDRESS || undefined,
         FHIR_PORT: loadedConfig.FHIR_PORT ?? CONSTANT.FHIR.PORT,
         ORTHANC_MANAGER_PORT: loadedConfig.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
