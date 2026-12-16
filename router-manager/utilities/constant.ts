@@ -269,7 +269,8 @@ export default {
         MWL_FILE_AGE_THRESHOLD_DAYS: 14,
         DATA_RETENTION_DAYS: 14,
         REPLACE_ORTHANC_BINARY_AND_PLUGIN: false,
-        REPLACE_ORTHANC_CONFIG_JSON: true,
+        // R-17 (R1-5816): copy the bundled template once; keep the operator's orthanc.json on restart.
+        REPLACE_ORTHANC_CONFIG_JSON: false,
         REPLACE_ORTHANC_LUA_SCRIPT: true,
         REPLACE_ORTHANC_RUN_SCRIPT: true,
         ENABLE_PNG_CONVERSION: false,
@@ -353,7 +354,8 @@ export default {
             COMMIT: 'COMMIT;',
             ROLLBACK: 'ROLLBACK;',
         },
-        RETENTION_DAYS: 14,
+        // R-10 (R1-5804): 7 days, matching log retention. Override with LOCAL_DB_RETENTION_DAYS.
+        RETENTION_DAYS: 7,
         BUSY: 'SQLITE_BUSY',
         RETRY_COUNT: 1,
         DELAY: 50,
@@ -370,7 +372,8 @@ export default {
         RETRY_COUNT: 3,
         /** Base delay before a failed item is re-attempted; multiplied by the attempt number. */
         RETRY_BACKOFF_MS: 30000,
-        RETENTION_DAYS: 14,
+        // R-10 (R1-5804): 7 days. Override with QUEUE_RETENTION_DAYS.
+        RETENTION_DAYS: 7,
         CONCURRENCY: 1,
         /**
          * Queues whose items must survive an outage longer than three quick attempts

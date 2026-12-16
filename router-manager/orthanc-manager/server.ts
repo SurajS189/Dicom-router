@@ -13,11 +13,26 @@ import '../reports-manager/workers/retrieve-reports.worker';
 import { ENVIRONMENT } from '../configuration-manager';
 import { CONSTANT, loggerService } from '../utilities';
 import { apiKeyAuth } from '../utilities/api-key-auth';
+import { OrthancClient } from '../api-manager/orthanc-client';
 
 const app = express();
 // R-04 (R1-5812): callers of the manager API must send X-API-Key.
-const requireManagerApiKey = apiKeyAuth(() => ENVIRONMENT.MANAGER_API_KEY_HASH);
+const requireManagerApiKey = apiKeyAuth(() => [ENVIRONMENT.MANAGER_API_KEY_HASH, ENVIRONMENT.MANAGER_API_KEY_HASH_PREVIOUS]);
 const PORT = ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT;
+const ORTHANC_HEALTH_TIMEOUT_MS = 1000;
+
+/** True when Orthanc answers within the timeout, so a hung Orthanc cannot hang /health. */
+async function isOrthancUp(): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), ORTHANC_HEALTH_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([OrthancClient.checkOrthancStatus().catch(() => false), timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 export async function startOrthancServer(): Promise<void> {
     if (!ENVIRONMENT.MANAGER_API_KEY_HASH) {
@@ -32,7 +47,10 @@ export async function startOrthancServer(): Promise<void> {
         res.send('Orthanc Manager Router Path.');
     });
 
-    app.get('/health', (req: any, res: any) => {
+    // The body stays exactly 'Router is healthy.': index.ts, service-actions and the health-checker compare it.
+    // Orthanc state goes in a header (R-18, R1-5816).
+    app.get('/health', async(req: any, res: any) => {
+        res.set('X-Orthanc-Status', (await isOrthancUp()) ? 'up' : 'down');
         res.send('Router is healthy.');
     });
 

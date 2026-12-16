@@ -7,6 +7,7 @@
 import path from 'path';
 import fsPromises from 'fs/promises';
 import { CONSTANT, loggerService } from '../../../utilities';
+import { maskPhi } from '../../../utilities/phi-mask';
 import { S3Client, WorklistClient } from '../../../api-manager';
 import { StableSeriesData, UploadSeriesInfo } from '../../../models-manager';
 import { inspect } from 'util';
@@ -113,7 +114,7 @@ export async function imagePushHandler(data: StableSeriesData, worklist: any): P
         const success = await S3Client.uploadToSignedUrl(seriesEntry.uploadUrl, fileBuffer);
 
         if (!success) {
-            throw new Error(`Upload failed for seriesId: ${seriesId} for patient: ${worklist?.patientName}`);
+            throw new Error(`Upload failed for seriesId: ${seriesId} for patient: ${maskPhi(worklist?.patientID)}`);
         }
 
         const worklistUpdatePayload = mapStableSeriesDataToWorklistPayload(worklist);
@@ -121,13 +122,17 @@ export async function imagePushHandler(data: StableSeriesData, worklist: any): P
         await WorklistClient.updateWorklistById(studyId, worklistUpdatePayload);
         await deleteCompletedWorklists(studyId);
 
-        // Delete entire folder including all ZIPs
         if (verifySR || !seriesFolder) return;
-        try {
-            await fsPromises.rm(seriesFolder, { recursive: true, force: true });
-            loggerService.info(`Deleted folder: ${seriesFolder}`);
-        } catch (rmErr) {
-            loggerService.warn(`Failed to delete folder: ${seriesFolder}: ${inspect((rmErr as Error))}`);
+        // seriesFolder is the shared export folder, so delete only this series' ZIPs
+        const zips = (await fsPromises.readdir(seriesFolder))
+            .filter(file => file.startsWith(`${seriesId}_`) && file.endsWith('.zip'));
+        for (const zip of zips) {
+            try {
+                await fsPromises.rm(path.join(seriesFolder, zip), { force: true });
+                loggerService.info(`Deleted uploaded ZIP: ${zip}`);
+            } catch (rmErr) {
+                loggerService.warn(`Failed to delete ZIP ${zip}: ${inspect((rmErr as Error))}`);
+            }
         }
 
     } catch (error) {

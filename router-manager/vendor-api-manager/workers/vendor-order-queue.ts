@@ -12,6 +12,7 @@ import { WorklistService } from '../../db-manager/services';
 import { WorklistRepository } from '../../db-manager/repository';
 import { VendorApiRow } from '../../models-manager/vendor-api.model';
 import { CONSTANT, loggerService } from '../../utilities';
+import { unwrapResponseBody } from '../../api-manager/unwrap-response';
 import { getVendor } from '../vendors';
 import { RouterIdentityClient } from '../../api-manager';
 
@@ -71,7 +72,7 @@ class VendorOrderQueue extends PersistentQueue<string> {
 
             // STEP 6 — pushes to Spark first, then mirrors into local SQLite.
             const result = await WorklistService.createAndStoreServiceRequest(request);
-            const created = result?.data ?? {};
+            const created = unwrapResponseBody(result) ?? {};
             loggerService.info(`VENDOR-API [6/6] CREATED  ${studyKey} -> spark patient=${created?.patient?.id ?? 'reused'} visit=${created?.visit?.id ?? 'reused'} worklist=${created?.study?.id ?? '?'}`);
         } catch (error) {
             loggerService.error(`VENDOR-API: failed to process order: ${inspect(error)}`);

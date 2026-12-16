@@ -148,6 +148,7 @@ export class PersistentQueue<T> {
 
             // Mark as done
             if (item.id) await this.markDone(item.id);
+            if (item.id) await this.scrubStoredPayload(item.id, item.payload);
         } catch (error: any) {
             const attempt = (item.retryCount ?? 0) + 1;
             loggerService.error(`[${this.queueName}] Processing failed on attempt ${attempt}/${this.maxAttempts}: ${error.message}`);
@@ -179,6 +180,30 @@ export class PersistentQueue<T> {
             }
 
             loggerService.error(`[${this.queueName}] Item ${item.id} exhausted ${this.maxAttempts} attempts; it stays status=0 and will NOT be replayed (initialize() skips retry_count >= ${this.maxAttempts})`);
+        }
+    }
+
+    /**
+     * Override to remove data that is no longer needed once an item has succeeded.
+     * Not called for items that run out of attempts: those can still be retried, so they keep their data.
+     * Default keeps the payload unchanged.
+     */
+    protected async scrubAfterDone(payload: T): Promise<T> {
+        return payload;
+    }
+
+    /**
+     * Writes the scrubbed payload back to the row. Never throws: a failed scrub is logged and the row is left as it was,
+     * so it cannot make handle() run a second time.
+     */
+    private async scrubStoredPayload(id: string, payload: T) {
+        try {
+            const scrubbed = await this.scrubAfterDone(payload);
+            await runWithRetry(async() => {
+                await knex('tb_message_queue').where({ id }).update({ payload: safeStringify(scrubbed) });
+            });
+        } catch (error) {
+            loggerService.error(`[${this.queueName}] Could not scrub patient data from item ${id}: ${error}`);
         }
     }
 

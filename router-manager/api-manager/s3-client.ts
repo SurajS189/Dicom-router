@@ -5,12 +5,24 @@
  */
 
 import axios from 'axios';
+import fs from 'fs/promises';
 import https from 'https';
+import tls from 'tls';
 import { ENVIRONMENT } from '../configuration-manager';
 import { axiosInstance, CONSTANT, loggerService, withRetry } from '../utilities';
 import { inspect } from 'util';
 
 const API_BASE = ENVIRONMENT.SERVER_API_URL || CONSTANT.SERVER_API_URL;
+
+/**
+ * Agent for signed-URL uploads. Public roots are always kept. If UPLOAD_CA_FILE is set, its CA is added
+ * for uploads only (a TLS-inspecting proxy). A missing or unreadable file throws, so it is not retried silently.
+ */
+async function uploadHttpsAgent(caFile: string): Promise<https.Agent | undefined> {
+    if (!caFile) return undefined;
+    const extraCa = await fs.readFile(caFile, 'utf8');
+    return new https.Agent({ ca: [...tls.rootCertificates, extraCa] });
+}
 
 export class S3Client {
     /**
@@ -48,27 +60,26 @@ export class S3Client {
 
     /**
      * Upload a ZIP file buffer to a pre-signed S3 URL.
-     * Disables TLS certificate verification (use with caution).
-     * Retries the upload on failure using `withRetry`.
+     * Certificates are verified against the system trust store (R-07, R1-5814). A certificate error fails the upload.
+     * Only https:// URLs are accepted, so the certificate check cannot be skipped. Retries on failure using `withRetry`.
      *
      * @param signedUrl - The pre-signed S3 URL to upload to (must be a non-empty string)
      * @param fileBuffer - The file content to upload (must be a non-empty Buffer)
      * @returns `true` if the upload succeeded with a 200 OK response, otherwise `false`
      */
-    static async uploadToSignedUrl(signedUrl: string, fileBuffer: Buffer) {
-        if (typeof signedUrl !== 'string' || signedUrl.trim() === '') {
-            throw new Error('Invalid signedUrl: must be a non-empty string.');
+    static async uploadToSignedUrl(signedUrl: string, fileBuffer: Buffer, caFile: string = ENVIRONMENT.UPLOAD_CA_FILE ?? '') {
+        if (typeof signedUrl !== 'string' || !signedUrl.startsWith('https://')) {
+            throw new Error('Invalid signedUrl: must be an https:// URL.');
         }
 
         if (!(fileBuffer instanceof Buffer) || fileBuffer.length === 0) {
             throw new Error('Invalid fileBuffer: must be a non-empty Buffer.');
         }
 
+        const httpsAgent = await uploadHttpsAgent(caFile);
+
         try {
             return await withRetry(async() => {
-                const httpsAgent = new https.Agent({
-                    rejectUnauthorized: false,
-                });
                 const response = await axios.put(signedUrl, fileBuffer, {
                     headers: {
                         'Content-Type': CONSTANT.S3MANAGE.CONTENT_TYPE_ZIP,
@@ -82,6 +93,11 @@ export class S3Client {
                 return response.status >= CONSTANT.STATUS_CODE.SUCCESS && response.status < CONSTANT.STATUS_CODE.MULTIPLE_CHOICES;
             }, 'uploadToSignedUrl');
         } catch (error) {
+            // TLS certificate failures: tell the operator what to do (R1-5814). Node's TLS error codes all mention CERT or ISSUER.
+            const code = String((error as { code?: string }).code ?? '');
+            if (/CERT|SELF_SIGNED|UNABLE_TO_(VERIFY|GET_ISSUER)/.test(code)) {
+                loggerService.error(`S3Client: uploadToSignedUrl, certificate of the upload host is not trusted (${code}). The network may inspect HTTPS; set UPLOAD_CA_FILE to the proxy CA.`);
+            }
             loggerService.error(`S3Client: uploadToSignedUrl, S3 signed upload failed: ${inspect(error)}`);
             throw error;
         }

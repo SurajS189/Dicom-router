@@ -25,6 +25,10 @@ export type EnvironmentConfig = {
   LABMAT_API_KEY_HASH?: string;
   /** SHA-256 hex of the key that callers of the manager API (3500) and FHIR Patient (3000) send in X-API-Key. */
   MANAGER_API_KEY_HASH?: string;
+  /** Hash of the key being retired during a rotation; accepted alongside MANAGER_API_KEY_HASH until the portal retires it. */
+  MANAGER_API_KEY_HASH_PREVIOUS?: string;
+  /** Optional PEM file with the CA of a TLS-inspecting proxy. Added to the public roots for signed-URL uploads only. */
+  UPLOAD_CA_FILE?: string;
   DICOM_AETITLE?: string;
   DICOM_PORT?: number;
   DATABASE_SCHEMA?: string;
@@ -54,7 +58,7 @@ export type EnvironmentConfig = {
   REPORT_DEFAULT_SOURCE?: string;
   /**
    * Worklist sources that become MWL (.wl) files for the modality.
-   * Defaults to [REPORT_DEFAULT_SOURCE] when unset; '*' allows every source.
+   * Defaults to [REPORT_DEFAULT_SOURCE] when unset. Exact match only; no wildcard.
    */
   MWL_SOURCES?: string[];
   REPORT_FETCH_INTERVAL_NAME?: string;
