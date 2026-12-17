@@ -1,0 +1,26 @@
+diff --git a/node_modules/node-hl7-server/lib/cjs/server/inbound.js b/node_modules/node-hl7-server/lib/cjs/server/inbound.js
+index f1754dd..4a2b74d 100644
+--- a/node_modules/node-hl7-server/lib/cjs/server/inbound.js
++++ b/node_modules/node-hl7-server/lib/cjs/server/inbound.js
+@@ -78,7 +78,7 @@ class Inbound extends events_1.default {
+         socket.on("error", (err) => {
+             this.emit("error", err);
+         });
+-        socket.listen({ port, ipv6Only: ipv6, hostname: bindAddress }, () => {
++        socket.listen({ port, ipv6Only: ipv6, host: bindAddress }, () => {
+             this.emit("listen");
+         });
+         return socket;
+diff --git a/node_modules/node-hl7-server/lib/esm/server/inbound.js b/node_modules/node-hl7-server/lib/esm/server/inbound.js
+index 061ce83..34fa196 100644
+--- a/node_modules/node-hl7-server/lib/esm/server/inbound.js
++++ b/node_modules/node-hl7-server/lib/esm/server/inbound.js
+@@ -72,7 +72,7 @@ export class Inbound extends EventEmitter {
+         socket.on("error", (err) => {
+             this.emit("error", err);
+         });
+-        socket.listen({ port, ipv6Only: ipv6, hostname: bindAddress }, () => {
++        socket.listen({ port, ipv6Only: ipv6, host: bindAddress }, () => {
+             this.emit("listen");
+         });
+         return socket;
