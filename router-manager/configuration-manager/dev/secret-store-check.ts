@@ -6,7 +6,7 @@ import assert from 'assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { CommandRunner, resolveConfigSecrets } from '../secret-store';
+import { CommandRunner, resolveConfigSecrets, secretStoreNotices } from '../secret-store';
 
 function fakeRunner(keychain: Map<string, string>, opts: { keychainDropsWrites?: boolean } = {}): CommandRunner {
     return (file, args, input = '') => {
@@ -46,33 +46,37 @@ function sampleConfig(): Record<string, any> {
 function main(): void {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'secret-store-check-'));
     try {
-        // 1. macOS: plain values are moved to the Keychain, config.json keeps markers, memory keeps plain values.
+        // 1. macOS: the router runs as a launchd daemon, which cannot use the login Keychain (R1-5800).
+        //    Values stay plain, nothing touches the Keychain, config.json becomes owner-only and a notice is recorded.
         const file = path.join(dir, 'config.json');
-        fs.writeFileSync(file, JSON.stringify(sampleConfig(), null, 2));
+        fs.writeFileSync(file, JSON.stringify(sampleConfig(), null, 2), { mode: 0o644 });
         const keychain = new Map<string, string>();
+        secretStoreNotices.length = 0;
         const resolved = resolveConfigSecrets(file, JSON.parse(fs.readFileSync(file, 'utf8')), fakeRunner(keychain), 'darwin');
         assert.strictEqual(resolved.SERVER_API_PASSWORD, 'p@ss "quoted" \\slash');
         assert.strictEqual(resolved.CONFIGURATION_SERVICE.DESTINATIONS[0].PASSWORD, 'sftp-pw');
-        assert.strictEqual(resolved.CONFIGURATION_SERVICE.SOURCES[0].PASSWORD, 'vendor-pw');
-        const onDisk = JSON.parse(fs.readFileSync(file, 'utf8'));
-        assert.strictEqual(onDisk.SERVER_API_PASSWORD, 'keychain:SERVER_API_PASSWORD');
-        assert.strictEqual(onDisk.CONFIGURATION_SERVICE.DESTINATIONS[0].PASSWORD, 'keychain:DESTINATIONS.RIS-REPORT.PASSWORD');
-        assert.strictEqual(onDisk.SERVER_API_USERNAME, 'keychain:SERVER_API_USERNAME');
-        assert.strictEqual(onDisk.CONFIGURATION_SERVICE.SOURCES[0].STATIC_TOKEN, '', 'empty values are left alone');
-        assert.ok(!fs.readFileSync(file, 'utf8').includes('sftp-pw'), 'no plain secret left on disk');
+        assert.strictEqual(keychain.size, 0, 'macOS never writes to the Keychain');
+        assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).SERVER_API_PASSWORD, 'p@ss "quoted" \\slash', 'value left plain on macOS');
+        assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600, 'config.json with plain secrets is owner-only');
+        assert.ok(secretStoreNotices.some((n) => /plain text/.test(n)), 'plain-text notice recorded for the router log');
 
-        // 2. Second start: markers are read back from the Keychain, file is not rewritten.
-        const before = fs.readFileSync(file, 'utf8');
-        const second = resolveConfigSecrets(file, JSON.parse(before), fakeRunner(keychain), 'darwin');
-        assert.strictEqual(second.CONFIGURATION_SERVICE.DESTINATIONS[0].PASSWORD, 'sftp-pw');
-        assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'file unchanged on second start');
-
-        // 3. Keychain that silently drops writes: the secret stays plain, no marker is written.
+        // 2. macOS: a keychain marker written by an older build is still read back, and the file is not rewritten.
         const file2 = path.join(dir, 'config2.json');
-        fs.writeFileSync(file2, JSON.stringify(sampleConfig(), null, 2));
-        const dropped = resolveConfigSecrets(file2, JSON.parse(fs.readFileSync(file2, 'utf8')), fakeRunner(new Map(), { keychainDropsWrites: true }), 'darwin');
-        assert.strictEqual(dropped.SERVER_API_PASSWORD, 'p@ss "quoted" \\slash');
-        assert.strictEqual(JSON.parse(fs.readFileSync(file2, 'utf8')).SERVER_API_PASSWORD, 'p@ss "quoted" \\slash', 'plain value kept when Keychain write is not verified');
+        const legacy = { SERVER_API_USERNAME: 'api-user', SERVER_API_PASSWORD: 'keychain:SERVER_API_PASSWORD' };
+        fs.writeFileSync(file2, JSON.stringify(legacy, null, 2));
+        const before = fs.readFileSync(file2, 'utf8');
+        const kc2 = new Map([['SERVER_API_PASSWORD', 'from-keychain']]);
+        const second = resolveConfigSecrets(file2, JSON.parse(before), fakeRunner(kc2), 'darwin');
+        assert.strictEqual(second.SERVER_API_PASSWORD, 'from-keychain');
+        assert.strictEqual(fs.readFileSync(file2, 'utf8'), before, 'file unchanged when the marker resolves');
+
+        // 3. macOS: an unreadable optional marker is blanked and the reason is recorded for the router log.
+        const file3m = path.join(dir, 'config3m.json');
+        fs.writeFileSync(file3m, JSON.stringify({ SERVER_API_USERNAME: 'u', SERVER_API_PASSWORD: 'p', LABMAT_API_KEY: 'keychain:LABMAT_API_KEY' }, null, 2));
+        secretStoreNotices.length = 0;
+        const blank = resolveConfigSecrets(file3m, JSON.parse(fs.readFileSync(file3m, 'utf8')), fakeRunner(new Map()), 'darwin');
+        assert.strictEqual(blank.LABMAT_API_KEY, '');
+        assert.ok(secretStoreNotices.some((n) => n.includes('LABMAT_API_KEY') && n.includes('cannot be decrypted')), 'decrypt failure recorded for the router log');
 
         // 4. Windows: DPAPI round trip through the same code path.
         const file3 = path.join(dir, 'config3.json');
@@ -80,16 +84,6 @@ function main(): void {
         const win = resolveConfigSecrets(file3, JSON.parse(fs.readFileSync(file3, 'utf8')), fakeRunner(new Map()), 'win32');
         assert.strictEqual(win.CONFIGURATION_SERVICE.DESTINATIONS[0].PASSWORD, 'sftp-pw');
         assert.match(JSON.parse(fs.readFileSync(file3, 'utf8')).CONFIGURATION_SERVICE.DESTINATIONS[0].PASSWORD, /^dpapi:[0-9a-f]+$/);
-
-        // 5. Two entries with the same id (no UNIQUE_SOURCE_ID) must not share one Keychain account: both stay plain.
-        const file4 = path.join(dir, 'config4.json');
-        const dup = { CONFIGURATION_SERVICE: { SOURCES: [{ TYPE: 'VENDOR_API', PASSWORD: 'a-pw' }, { TYPE: 'VENDOR_API', PASSWORD: 'b-pw' }] } };
-        fs.writeFileSync(file4, JSON.stringify(dup, null, 2));
-        const kc4 = new Map<string, string>();
-        const dupResolved = resolveConfigSecrets(file4, JSON.parse(fs.readFileSync(file4, 'utf8')), fakeRunner(kc4), 'darwin');
-        assert.strictEqual(dupResolved.CONFIGURATION_SERVICE.SOURCES[0].PASSWORD, 'a-pw');
-        assert.strictEqual(dupResolved.CONFIGURATION_SERVICE.SOURCES[1].PASSWORD, 'b-pw');
-        assert.strictEqual(kc4.size, 0, 'duplicate ids are not written to the Keychain');
 
         console.log('secret-store checks passed');
     } finally {
