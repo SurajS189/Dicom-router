@@ -74,6 +74,21 @@ async function snapshotBeforeMigrations(): Promise<string | undefined> {
     return markerPath;
 }
 
+const SCRUB_NAMES_MIGRATION = '20261217100000_scrub_stored_patient_names';
+
+/** Deletes the snapshot the marker points to. A failure is logged; the migration itself has already succeeded. */
+async function removeKeptBackup(markerPath: string): Promise<void> {
+    try {
+        const { backupPath } = JSON.parse(await fs.promises.readFile(markerPath, 'utf8')) as { backupPath?: string };
+        if (backupPath && path.dirname(path.resolve(backupPath)) === path.resolve(path.dirname(markerPath))) {
+            await fs.promises.rm(backupPath, { force: true });
+            loggerService.info('Removed the pre-migration backup: it was taken before patient names were scrubbed.');
+        }
+    } catch (error) {
+        loggerService.warn(`Could not remove the pre-migration backup: ${inspect(error)}`);
+    }
+}
+
 /** Keep the newest successful pre-migration snapshot; older copies also contain PHI. */
 async function pruneOlderMigrationBackups(markerPath: string): Promise<void> {
     try {
@@ -133,6 +148,8 @@ export async function initDb(): Promise<void> {
         });
         if (backupMarkerPath) {
             await pruneOlderMigrationBackups(backupMarkerPath);
+            // R1-5804: that snapshot was taken before patient names were scrubbed; keeping it would keep the names.
+            if (log.some((file: string) => file.includes(SCRUB_NAMES_MIGRATION))) await removeKeptBackup(backupMarkerPath);
             await fs.promises.rm(backupMarkerPath, { force: true });
         }
 
