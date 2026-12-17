@@ -30,7 +30,6 @@ class PatientRepository extends RepositoryBase {
 
             await this.insert({
                 id,
-                name: patient.name,
                 email: patient.email,
                 address: patient.address,
                 phone: patient.phone,
