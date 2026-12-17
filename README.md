@@ -132,10 +132,12 @@ When protection is available, the router keeps the plain value only in memory. T
 with the new plain value. If a protected required value cannot be decrypted, startup fails with instructions to
 re-enter it instead of continuing with an empty credential.
 
-**Manager API key rollout.** FHIR and `/orthanc-mwl` require `X-API-Key` when `MANAGER_API_KEY_HASH` is configured.
-If the hash is absent, enforcement remains disabled temporarily so existing clients continue to work. Provision the
-same key hash to the router and the updated clients together; once the hash is present, missing or incorrect keys are
-rejected.
+**Manager API key rollout.** Every FHIR request (port 3000) requires `X-API-Key`. The router checks it against
+`MANAGER_API_KEY_HASH` (and `MANAGER_API_KEY_HASH_PREVIOUS` during a rotation). Without a configured hash every FHIR
+request is refused with 401, so a site whose HIS calls FHIR must get its key and hash before upgrading. The
+stable-series webhook on the manager API (`/orthanc-handler`, port 3500) is called only by the router's own Orthanc:
+its Lua script sends the router's Orthanc API password as `X-API-Key`, so it needs no site setup. The test-only
+`/orthanc-mwl` routes were removed.
 
 **DICOM access preflight.** Before upgrading a site, confirm that `DICOM_MODALITIES` contains each modality and that
 its configured AE title matches the modality's calling AE title. Orthanc now refuses to start with an empty modality
