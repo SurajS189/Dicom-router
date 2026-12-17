@@ -15,8 +15,6 @@ import { formatPatientName } from '../../../utilities/format-patient-name';
 import { worklistMapRepository } from '../../../db-manager/repository';
 import { ENVIRONMENT } from '../../../configuration-manager';
 import { maskPhi } from '../../../utilities/phi-mask';
-import knex from '../../../db-manager/knex';
-import { clearWorklistPatientName, scrubStableSeriesName } from '../../../db-manager/utilities/payload-scrub';
 import { unwrapResponseBody } from '../../../api-manager/unwrap-response';
 
 /**
@@ -72,17 +70,6 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
         // quick attempts silently loses it during any internet outage. Keep retrying
         // (the zip stays on disk until it uploads; re-uploading is idempotent).
         super('Orthanc-StableSeriesQueue', { maxAttempts: CONSTANT.QUEUE.LONG_RETRY.MAX_ATTEMPTS, maxBackoffMs: CONSTANT.QUEUE.LONG_RETRY.MAX_BACKOFF_MS });
-    }
-
-    /**
-     * Once the item has succeeded, clears the name from the local worklist row and from the stored payload.
-     * The cloud worklist and the .wl file already hold it, and nothing else reads it back from the local DB.
-     * Not run when the item runs out of attempts, so a later retry still has the name.
-     */
-    protected async scrubAfterDone(payload: OrthancPayload): Promise<OrthancPayload> {
-        // A failed DB clear must not skip the payload scrub, or the name stays in the stored payload.
-        await clearWorklistPatientName(knex, payload?.worklist?.studyUUID).catch((e) => loggerService.warn(`Could not clear worklist patient name: ${e?.message}`));
-        return scrubStableSeriesName(payload);
     }
 
     /**

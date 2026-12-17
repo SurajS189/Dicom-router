@@ -184,12 +184,14 @@ export class PersistentQueue<T> {
     }
 
     /**
-     * Override to remove data that is no longer needed once an item has succeeded.
-     * Not called for items that run out of attempts: those can still be retried, so they keep their data.
-     * Default keeps the payload unchanged.
+     * What stays stored once an item has succeeded (R-10, R1-5804). Finished rows (status 1) are never read
+     * again (only status 0 rows are replayed), so by default nothing is kept: payloads hold patient data
+     * (names in HL7/FHIR messages, orders, reports). Not called for items that run out of attempts:
+     * those keep their payload so they can still be retried.
      */
-    protected async scrubAfterDone(payload: T): Promise<T> {
-        return payload;
+    // eslint-disable-next-line no-unused-vars
+    protected async scrubAfterDone(_payload: T): Promise<T | null> {
+        return null;
     }
 
     /**

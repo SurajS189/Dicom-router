@@ -10,16 +10,10 @@ import { loggerService } from '../../../utilities';
 import { inspect } from 'util';
 import { getAllowedSources, isSourceAllowed } from '../utils/mwl-source-filter.util';
 import { convertJsonToDicomJson } from '../controllers/mwl.controller';
-import { scrubWorklistItemName } from '../../../db-manager/utilities/payload-scrub';
 
 export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
     constructor() {
         super('Worklist-DataQueue');
-    }
-
-    /** Drops the patient name from the stored payload once the item has succeeded. */
-    protected async scrubAfterDone(item: WorklistQueueItem): Promise<WorklistQueueItem> {
-        return scrubWorklistItemName(item);
     }
 
     /**
