@@ -59,6 +59,19 @@ if exportFolder == nil then
   error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
 end
 
+-- R-01 (R1-5801): refuse an instance with a malformed Study, Series or SOP Instance UID before Orthanc
+-- stores it. Runs for C-STORE, REST and every other way an instance arrives.
+-- Raising an error (not returning false) is deliberate: Orthanc 1.12.8 reports a filtered-out instance as
+-- success, while an error makes the sender see a failure (C-STORE 0xA700, REST 500). Nothing is stored.
+-- The export-time checks below stay as a second line of defence.
+function ReceivedInstanceFilter(dicom, origin, info)
+  if isValidUid(dicom.StudyInstanceUID) and isValidUid(dicom.SeriesInstanceUID) and isValidUid(dicom.SOPInstanceUID) then
+    return true
+  end
+  print("ReceivedInstanceFilter: rejected instance with an invalid Study/Series/SOP Instance UID from " .. tostring(origin and origin.RequestOrigin))
+  error("Invalid Study/Series/SOP Instance UID: digits and dots only, max 64 characters")
+end
+
 
 -- Generic notifier using HttpPost for external URLs
 local function notifyWebhook(eventName, payloadTable)
