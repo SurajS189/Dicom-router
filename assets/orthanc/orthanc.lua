@@ -364,6 +364,11 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
     print("OnStoredInstance: SeriesInstanceUID not found in tags. Skipping.")
     return
   end
+  -- Second layer behind ReceivedInstanceFilter: never send an unvalidated UID to the router (R1-5801).
+  if not isValidUid(seriesId) or not isValidUid(itags.StudyInstanceUID) then
+    print("OnStoredInstance: rejected invalid Study/Series Instance UID for instance " .. iid)
+    return
+  end
   seenSeries = seenSeries or {}
   if seenSeries[seriesId] then
     print("OnStoredInstance: Series " .. seriesId .. " already processed. Skipping.")
@@ -463,8 +468,8 @@ function OnStableSeries(seriesId, tags)
   local studyUID  = shared.StudyInstanceUID or ""
   local seriesUID = shared.SeriesInstanceUID or ""
 
-  if not isValidUid(seriesUID) then
-    print("OnStableSeries: rejected invalid SeriesInstanceUID for series " .. tostring(seriesId))
+  if not isValidUid(seriesUID) or not isValidUid(studyUID) then
+    print("OnStableSeries: rejected invalid Study/Series Instance UID for series " .. tostring(seriesId))
     return
   end
 
