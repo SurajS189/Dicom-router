@@ -7,12 +7,16 @@
  * rewritten with markers; protected values are decrypted in memory only.
  *
  *  - Windows: DPAPI (current-user scope). config.json keeps `dpapi:<hex>`.
- *  - macOS:   login Keychain, service `spark-router`. config.json keeps `keychain:<account>`.
+ *  - macOS:   no protection. The router runs as a launchd daemon, which cannot use the login Keychain, so
+ *             writes failed and values silently stayed plain. Values now stay plain on purpose, config.json is
+ *             made owner-only (0600) and the router log says so. `keychain:<account>` markers written by older
+ *             builds are still read.
  *
  * Operators keep editing config.json the way they always did: type the plain value and start
  * the router. Consumers still read plain values from ENVIRONMENT, so nothing else changes.
  *
- * Runs inside loadConfigFile(), before the logger exists, so it reports through console.
+ * Runs inside loadConfigFile(), before the logger exists, so it reports through console and records
+ * each message in `secretStoreNotices` for index.ts to write to the router log once the logger is up.
  */
 
 import { execFileSync } from 'child_process';
@@ -54,6 +58,14 @@ const defaultRunner: CommandRunner = (file, args, input) =>
 
 type ConfigRecord = Record<string, any>;
 
+/** Messages from the last load, for the router log (the logger does not exist yet when this runs). */
+export const secretStoreNotices: string[] = [];
+
+function notice(level: 'warn' | 'error', message: string): void {
+    secretStoreNotices.push(message);
+    console[level](message);
+}
+
 /** One credential location in the config: `holder[key]` is the value. `id` is stable across restarts. */
 type Slot = { id: string; holder: ConfigRecord; key: string };
 
@@ -75,11 +87,9 @@ export function isProtected(value: unknown): value is string {
     return typeof value === 'string' && (value.startsWith(DPAPI_PREFIX) || value.startsWith(KEYCHAIN_PREFIX));
 }
 
-/** Which store protects secrets on this OS, or null when none is available. */
-export function protectionBackend(platform: string = process.platform): 'dpapi' | 'keychain' | null {
-    if (platform === 'win32') return 'dpapi';
-    if (platform === 'darwin') return 'keychain';
-    return null;
+/** Which store protects secrets on this OS, or null when none is available. macOS has none: see the file header. */
+export function protectionBackend(platform: string = process.platform): 'dpapi' | null {
+    return platform === 'win32' ? 'dpapi' : null;
 }
 
 function dpapiProtect(plain: string, run: CommandRunner): string {
@@ -101,19 +111,6 @@ function keychainRead(account: string, run: CommandRunner): string {
     return run('/usr/bin/security', ['find-generic-password', '-a', account, '-s', KEYCHAIN_SERVICE, '-w']).replace(/\r?\n$/, '');
 }
 
-function keychainWrite(account: string, plain: string, run: CommandRunner): void {
-    // `security -i` reads the command from stdin, so the password is not in the process list.
-    const quoted = plain.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    run('/usr/bin/security', ['-i'], `add-generic-password -U -a "${account}" -s "${KEYCHAIN_SERVICE}" -w "${quoted}"\n`);
-}
-
-/** Stores the secret in the Keychain and reads it back before reporting success. */
-function keychainProtect(account: string, plain: string, run: CommandRunner): string {
-    keychainWrite(account, plain, run);
-    if (keychainRead(account, run) !== plain) throw new Error(`Keychain did not keep ${account}`);
-    return `${KEYCHAIN_PREFIX}${account}`;
-}
-
 export function unprotectSecret(stored: string, run: CommandRunner = defaultRunner): string {
     if (stored.startsWith(DPAPI_PREFIX)) return dpapiUnprotect(stored, run);
     if (stored.startsWith(KEYCHAIN_PREFIX)) return keychainRead(stored.slice(KEYCHAIN_PREFIX.length), run);
@@ -131,7 +128,7 @@ export function resolveConfigSecretsReadOnly<T extends ConfigRecord>(config: T, 
         } catch (error) {
             const detail = `[secret-store] ${slot.id} cannot be decrypted on this machine (${(error as Error).message}). Enter the value again in config.json.`;
             if (REQUIRED_SECRET_CONFIG_KEYS.has(slot.id)) throw new Error(detail);
-            console.error(detail);
+            notice('error', detail);
             slot.holder[slot.key] = '';
         }
     }
@@ -156,10 +153,7 @@ export function resolveConfigSecrets<T extends ConfigRecord>(configFile: string,
     const resolvedSlots = slotsOf(resolved);
     const diskSlots = slotsOf(onDisk);
     let needsRewrite = false;
-
-    // Two entries with the same id would share one Keychain account and overwrite each other.
-    const idCount = new Map<string, number>();
-    for (const slot of resolvedSlots) idCount.set(slot.id, (idCount.get(slot.id) ?? 0) + 1);
+    secretStoreNotices.length = 0;
 
     resolvedSlots.forEach((slot, i) => {
         const value = slot.holder[slot.key];
@@ -172,7 +166,7 @@ export function resolveConfigSecrets<T extends ConfigRecord>(configFile: string,
                 // Typically the file was copied from another account or machine.
                 const detail = `[secret-store] ${slot.id} cannot be decrypted on this machine (${(error as Error).message}). Enter the value again in config.json.`;
                 if (REQUIRED_SECRET_CONFIG_KEYS.has(slot.id)) throw new Error(detail);
-                console.error(detail);
+                notice('error', detail);
                 slot.holder[slot.key] = '';
             }
             return;
@@ -180,32 +174,34 @@ export function resolveConfigSecrets<T extends ConfigRecord>(configFile: string,
 
         if (!backend) return;
 
-        if (backend === 'keychain' && (idCount.get(slot.id) ?? 0) > 1) {
-            console.warn(`[secret-store] ${slot.id} is shared by several entries; give each a unique UNIQUE_SOURCE_ID. Left unchanged.`);
-            return;
-        }
-
         try {
-            const marker = backend === 'dpapi' ? dpapiProtect(value, run) : keychainProtect(slot.id, value, run);
+            const marker = dpapiProtect(value, run);
             diskSlots[i].holder[diskSlots[i].key] = marker;
             needsRewrite = true;
         } catch (error) {
             // Keep the router working; the secret stays plain and is retried on the next start.
-            console.warn(`[secret-store] ${slot.id} could not be protected, left unchanged: ${(error as Error).message}`);
+            notice('warn', `[secret-store] ${slot.id} could not be protected, left unchanged: ${(error as Error).message}`);
         }
     });
 
     if (needsRewrite) {
         try {
             writeConfigAtomically(configFile, onDisk);
-            console.info(`[secret-store] Secrets in config.json are now protected (${backend === 'dpapi' ? 'Windows DPAPI' : 'macOS Keychain'}).`);
+            console.info('[secret-store] Secrets in config.json are now protected (Windows DPAPI).');
         } catch (error) {
-            console.warn(`[secret-store] Could not rewrite ${configFile}: ${(error as Error).message}`);
+            notice('warn', `[secret-store] Could not rewrite ${configFile}: ${(error as Error).message}`);
         }
     }
 
     if (!backend && slotsOf(config).some(({ holder, key }) => typeof holder[key] === 'string' && holder[key] !== '' && !isProtected(holder[key]))) {
-        console.warn('[secret-store] Secret protection is not available on this OS; config.json keeps these values as plain text. Restrict who can read it.');
+        // No OS store the daemon can use: at least keep other local users out of the file.
+        let access = 'readable only by the router user (0600)';
+        try {
+            fs.chmodSync(configFile, 0o600);
+        } catch (error) {
+            access = `could not be restricted to the router user: ${(error as Error).message}`;
+        }
+        notice('warn', `[secret-store] Secret protection is not available on this OS; config.json keeps credentials as plain text, ${access}.`);
     }
 
     return resolved as T;

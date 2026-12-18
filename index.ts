@@ -33,6 +33,7 @@ import { sendSupportLogs } from './service/control/support-logs';
 import { checkForStartupUpdate } from './service/control/router-update';
 import { ENVIRONMENT } from './router-manager/configuration-manager';
 import { validateStartupConfig } from './router-manager/configuration-manager/startup-validation';
+import { secretStoreNotices } from './router-manager/configuration-manager/secret-store';
 import { AuthClient } from './router-manager/api-manager';
 import { beginReport, check, endReport, report } from './router-manager/utilities/startup-report';
 import { getVendorApiSources } from './router-manager/vendor-api-manager/services/vendor-order.service';
@@ -145,6 +146,10 @@ async function bootstrap(): Promise<void> {
     const logFile = loggerService.logFilePath;
     beginReport();
     report('ok', 'Configuration', `${process.env.HOME ?? '~'}/.spark-dicom-router/config.json`);
+    // R1-5800: the secret store runs before the logger exists, so its warnings only reached the console,
+    // which launchd and WinSW do not keep. Write them to the router log as well.
+    for (const message of secretStoreNotices) loggerService.warn(message);
+    if (secretStoreNotices.length) report('skip', 'Secret protection', `${secretStoreNotices.length} warning(s), see log`);
 
     const singleton = await acquireRouterSingleton({
         managerPort: ENVIRONMENT.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
