@@ -26,6 +26,9 @@ export function applyOrthancSecuritySettings(parsed: any): void {
 
     parsed.AuthenticationEnabled = true;
     parsed.RegisteredUsers = { [username]: password };
+    // R-04 (R1-5812): the Lua script sends this as X-API-Key to /orthanc-handler on the manager API.
+    // Same per-router secret as the REST login, so there is no extra key to provision or store.
+    parsed.LuaScriptsVariables = { ...(parsed.LuaScriptsVariables ?? {}), RouterWebhookKey: password };
     parsed.RemoteAccessAllowed = false;
 
     parsed.DicomCheckCalledAet = true;

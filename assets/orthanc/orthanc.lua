@@ -50,6 +50,8 @@ end
 local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
 local exportFolder = luaConfig["OrthancSeriesExportFolder"]
 local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
+-- R-04 (R1-5812): the router refuses webhook calls without this key (X-API-Key).
+local WEBHOOK_KEY = luaConfig["RouterWebhookKey"] or ""
 -- Kept from release: PNG flag stays opt-in config; SR-only skips the image export.
 local PNG_ENABLED = (luaConfig["EnablePngConversion"] == true
                      or luaConfig["EnablePngConversion"] == "true")
@@ -69,7 +71,7 @@ local function notifyWebhook(eventName, payloadTable)
   local ok, err = HttpPost(
     WEBHOOK_URL,
     jsonPayload,
-    { ["Content-Type"] = "application/json" }
+    { ["Content-Type"] = "application/json", ["X-API-Key"] = WEBHOOK_KEY }
   )
   if ok then
     print(eventName .. ": Notification sent successfully.")
