@@ -38,9 +38,9 @@ test('refuses a key that matches neither hash', () => {
     assert.equal(statusFor([sha256(currentKey), sha256(previousKey)], otherKey), 401);
 });
 
-test('passes requests through while no hash is provisioned (legacy rollout)', () => {
-    assert.equal(statusFor([undefined, undefined], currentKey), 200);
-    assert.equal(statusFor(['', ''], undefined), 200);
+test('refuses every request while no hash is provisioned (fail closed, R1-5812)', () => {
+    assert.equal(statusFor([undefined, undefined], currentKey), 401);
+    assert.equal(statusFor(['', ''], undefined), 401);
 });
 
 test('refuses a configured hash that is not 64 lowercase hex', () => {
