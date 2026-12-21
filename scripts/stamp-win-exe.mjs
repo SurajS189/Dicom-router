@@ -3,10 +3,11 @@
 // R-08 (R1-5816): sets the Windows version resource on a packaged exe. Signing is separate,
 // handled by smctl in infra-jenkins-shared-lib's packageRouterInstallers.groovy.
 //
-// rcedit needs Wine (no Windows build host here). PROJECT_SHOULD_SIGN=Y, Jenkins' existing
+// Uses resedit (pure JS, no Wine/signtool) since the build agent has no Windows host and
+// Homebrew's wine casks are Gatekeeper-disabled. PROJECT_SHOULD_SIGN=Y, Jenkins' existing
 // release-build flag, makes a stamping failure fail the build instead of skipping silently.
-import { readFile } from 'fs/promises';
-import { rcedit } from 'rcedit';
+import { readFile, writeFile, rename } from 'fs/promises';
+import * as ResEdit from 'resedit';
 
 const exePath = process.argv[2];
 const productName = process.argv[3] || 'Spark DICOM Router';
@@ -18,19 +19,27 @@ if (!exePath) {
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const fileVersion = `${pkg.version}.0`; // Windows version resources need four parts
+const lang = { lang: 1033, codepage: 1200 };
 
 try {
-    await rcedit(exePath, {
-        'version-string': {
-            ProductName: productName,
-            FileDescription: productName,
-            CompanyName: 'InnovXcare',
-            InternalName: internalName,
-            OriginalFilename: `${internalName}.exe`,
-        },
-        'file-version': fileVersion,
-        'product-version': fileVersion,
+    const exe = ResEdit.NtExecutable.from(await readFile(exePath));
+    const res = ResEdit.NtExecutableResource.from(exe);
+    const vi = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0] ?? ResEdit.Resource.VersionInfo.createEmpty();
+    vi.setStringValues(lang, {
+        ProductName: productName,
+        FileDescription: productName,
+        CompanyName: 'InnovXcare',
+        InternalName: internalName,
+        OriginalFilename: `${internalName}.exe`,
     });
+    vi.setFileVersion(fileVersion, lang.lang);
+    vi.setProductVersion(fileVersion, lang.lang);
+    vi.outputToResourceEntries(res.entries);
+    res.outputResource(exe);
+
+    const stampedPath = `${exePath}.stamped`;
+    await writeFile(stampedPath, Buffer.from(exe.generate()));
+    await rename(stampedPath, exePath);
     console.log(`[stamp-win-exe] Version resource set to ${fileVersion} on ${exePath}`);
 } catch (err) {
     if (process.env.PROJECT_SHOULD_SIGN === 'Y') {
