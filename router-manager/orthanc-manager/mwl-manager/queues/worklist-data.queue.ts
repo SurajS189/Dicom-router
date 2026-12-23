@@ -29,9 +29,9 @@ export class WorklistDataQueueClass extends PersistentQueue<WorklistQueueItem> {
 
             if (isSourceAllowed(payload?.source)) {
                 await convertJsonToDicomJson(payload, payload?.id);
-                loggerService.info(`Processed worklist data with id: ${payload.id} ~ ${payload?.patient_name} successfully.`);
+                loggerService.info(`Processed worklist data with id: ${payload.id} successfully.`);
             } else {
-                loggerService.info(`Skipping worklist item with id: ${payload.id} ~ ${payload?.patient_name} for source: ${payload?.source} as it is not in the allowed sources: ${getAllowedSources().join(', ')}`);
+                loggerService.info(`Skipping worklist item with id: ${payload.id} for source: ${payload?.source} as it is not in the allowed sources: ${getAllowedSources().join(', ')}`);
             }
         } catch (error) {
             loggerService.error(`Failed processing worklist data: ${inspect(error)}`);

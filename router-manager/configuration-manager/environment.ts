@@ -135,8 +135,9 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
     return Object.freeze({
         HL7_PORT: loadedConfig.HL7_PORT ?? CONSTANT.HL7.PORT,
         ORTHANC_MANAGER_BIND_ADDRESS: loadedConfig.ORTHANC_MANAGER_BIND_ADDRESS || '127.0.0.1',
-        HL7_BIND_ADDRESS: loadedConfig.HL7_BIND_ADDRESS || undefined,
-        FHIR_BIND_ADDRESS: loadedConfig.FHIR_BIND_ADDRESS || undefined,
+        // R-12 (R1-5802): HL7 and FHIR listen on loopback unless the config names another interface.
+        HL7_BIND_ADDRESS: loadedConfig.HL7_BIND_ADDRESS || '127.0.0.1',
+        FHIR_BIND_ADDRESS: loadedConfig.FHIR_BIND_ADDRESS || '127.0.0.1',
         LABMAT_BIND_ADDRESS: loadedConfig.LABMAT_BIND_ADDRESS || undefined,
         FHIR_PORT: loadedConfig.FHIR_PORT ?? CONSTANT.FHIR.PORT,
         ORTHANC_MANAGER_PORT: loadedConfig.ORTHANC_MANAGER_PORT ?? CONSTANT.ORTHANC.PORT,
@@ -145,6 +146,8 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         // LABMAT_API_KEY_HASH is still honoured for installs configured before the plain key.
         LABMAT_API_KEY_HASH: loadedConfig.LABMAT_API_KEY ? crypto.createHash('sha256').update(loadedConfig.LABMAT_API_KEY).digest('hex') : (loadedConfig.LABMAT_API_KEY_HASH ?? ''),
         MANAGER_API_KEY_HASH: loadedConfig.MANAGER_API_KEY_HASH ?? '',
+        MANAGER_API_KEY_HASH_PREVIOUS: loadedConfig.MANAGER_API_KEY_HASH_PREVIOUS ?? '',
+        UPLOAD_CA_FILE: loadedConfig.UPLOAD_CA_FILE ?? '',
         DICOM_AETITLE: loadedConfig.DICOM_AETITLE || CONSTANT.ORTHANC.DICOM_AETITLE,
         DICOM_PORT: loadedConfig.DICOM_PORT || CONSTANT.ORTHANC.DICOM_PORT,
         ROUTER_NAME: loadedConfig.ROUTER_NAME,
@@ -160,10 +163,11 @@ export function getEnvironment(): Readonly<EnvironmentConfig> {
         ORTHANC_EXPORT_FOLDER_PATH: loadedConfig.ORTHANC_EXPORT_FOLDER_PATH || getDefaultOrthancExportFolderPath(),
         ORTHANC_DATA_RETENTION_DAYS: loadedConfig.ORTHANC_DATA_RETENTION_DAYS || CONSTANT.ORTHANC.DATA_RETENTION_DAYS,
         DICOM_MODALITIES: loadedConfig.DICOM_MODALITIES,
-        REPLACE_ORTHANC_CONFIG_JSON: loadedConfig.REPLACE_ORTHANC_CONFIG_JSON || CONSTANT.ORTHANC.REPLACE_ORTHANC_CONFIG_JSON,
-        REPLACE_ORTHANC_BINARY_AND_PLUGIN: loadedConfig.REPLACE_ORTHANC_BINARY_AND_PLUGIN || CONSTANT.ORTHANC.REPLACE_ORTHANC_BINARY_AND_PLUGIN,
-        REPLACE_ORTHANC_LUA_SCRIPT: loadedConfig.REPLACE_ORTHANC_LUA_SCRIPT || CONSTANT.ORTHANC.REPLACE_ORTHANC_LUA_SCRIPT,
-        REPLACE_ORTHANC_RUN_SCRIPT: loadedConfig.REPLACE_ORTHANC_RUN_SCRIPT || CONSTANT.ORTHANC.REPLACE_ORTHANC_RUN_SCRIPT,
+        // Booleans use ?? so an explicit false in config.json is honoured (|| turned false back into the default).
+        REPLACE_ORTHANC_CONFIG_JSON: loadedConfig.REPLACE_ORTHANC_CONFIG_JSON ?? CONSTANT.ORTHANC.REPLACE_ORTHANC_CONFIG_JSON,
+        REPLACE_ORTHANC_BINARY_AND_PLUGIN: loadedConfig.REPLACE_ORTHANC_BINARY_AND_PLUGIN ?? CONSTANT.ORTHANC.REPLACE_ORTHANC_BINARY_AND_PLUGIN,
+        REPLACE_ORTHANC_LUA_SCRIPT: loadedConfig.REPLACE_ORTHANC_LUA_SCRIPT ?? CONSTANT.ORTHANC.REPLACE_ORTHANC_LUA_SCRIPT,
+        REPLACE_ORTHANC_RUN_SCRIPT: loadedConfig.REPLACE_ORTHANC_RUN_SCRIPT ?? CONSTANT.ORTHANC.REPLACE_ORTHANC_RUN_SCRIPT,
         ENABLE_PNG_CONVERSION: loadedConfig.ENABLE_PNG_CONVERSION ?? CONSTANT.ORTHANC.ENABLE_PNG_CONVERSION,
         TOKEN_RETRY_COUNT: loadedConfig.TOKEN_RETRY_COUNT ?? CONSTANT.TOKEN_RETRY_COUNT,
         ORTHANC_WORKLIST_FOLDER_PATH: loadedConfig.ORTHANC_WORKLIST_FOLDER_PATH || getDefaultOrthancWorklistFolderPath(),

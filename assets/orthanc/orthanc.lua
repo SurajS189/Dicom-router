@@ -25,75 +25,24 @@ local function join(...)
   return table.concat(parts, SEP)
 end
  
--- Simple command quoting for cmd/bash
-local function q(s)
-  s = tostring(s or "")
-  if IS_WINDOWS then
-    -- Wrap in double quotes, escape inner double quotes for cmd.exe
-    s = s:gsub('"', '\\"')
-    return '"' .. s .. '"'
-  else
-    -- Prefer single quotes, escape embedded single quotes
-    return "'" .. s:gsub("'", [['"'"']]) .. "'"
-  end
-end
- 
--- PowerShell-safe string literal with double quotes escaped
-local function q_ps(s)
-  s = tostring(s or "")
-  s = s:gsub('"', '\\"')
-  return '"' .. s .. '"'
-end
- 
-local function mkdir_p(path)
-  if IS_WINDOWS then
-    -- Windows mkdir creates intermediate dirs by default
-    return os.execute("mkdir " .. q(path))
-  else
-    return os.execute("mkdir -p " .. q(path))
-  end
-end
- 
-local function remove_tree(path)
-  if IS_WINDOWS then
-    return os.execute("rmdir /S /Q " .. q(path))
-  else
-    return os.execute("rm -rf " .. q(path))
-  end
-end
- 
-local function zip_dir_contents(srcDir, outZip)
-  if IS_WINDOWS then
-    -- tar.exe with -a (creates .zip)
-    local tarCmd = 'tar -a -c -f ' .. q(outZip) .. ' -C ' .. q(srcDir) .. ' .'
-    return os.execute(tarCmd)
-  else
-    -- Standard zip on Linux
-    local zipCmd = 'cd ' .. q(srcDir) ..
-                   ' && zip -r -q -D -X ' .. q(outZip) .. ' .'
-    return os.execute(zipCmd)
-  end
+-- No shell: this script never runs a command. Zips come from Orthanc's own archive API.
+-- DICOM UIDs are digits and dots, max 64 chars. Anything else never reaches a path.
+local function isValidUid(uid)
+  return type(uid) == "string" and #uid > 0 and #uid <= 64 and uid:match("^[0-9%.]+$") ~= nil
 end
 
-local function zip_single_file(baseDir, filename, outZip)
-  if IS_WINDOWS then
-    -- tar.exe needs to run from the base directory
-    local cmd = 'tar -a -c -f '
-      .. q(outZip)
-      .. ' -C '
-      .. q(baseDir)
-      .. ' '
-      .. q(filename)
-    return os.execute(cmd)
-  else
-    local cmd = 'cd '
-      .. q(baseDir)
-      .. ' && zip -q -D -X '
-      .. q(outZip)
-      .. ' '
-      .. q(filename)
-    return os.execute(cmd)
-  end
+local function writeFile(path, bytes)
+  local fh = assert(io.open(path, "wb"))
+  fh:write(bytes)
+  fh:close()
+end
+
+-- Zip the given Orthanc instance IDs. Returns true on success.
+local function createArchive(instanceIds, outZip)
+  local bytes = RestApiPost('/tools/create-archive', DumpJson({ Resources = instanceIds }, true))
+  if bytes == nil or #bytes == 0 then return false end
+  writeFile(outZip, bytes)
+  return true
 end
 -- ===== end OS utilities =====
 
@@ -101,15 +50,28 @@ end
 local luaConfig = (GetOrthancConfiguration()["LuaScriptsVariables"] or {})
 local exportFolder = luaConfig["OrthancSeriesExportFolder"]
 local WEBHOOK_URL = luaConfig["RouterStableSeriesURL"]
--- PNG rendering can delay C-STORE acknowledgements; keep it opt-in via config.
+-- R-04 (R1-5812): the router refuses webhook calls without this key (X-API-Key).
+local WEBHOOK_KEY = luaConfig["RouterWebhookKey"] or ""
+-- Kept from release: PNG flag stays opt-in config; SR-only skips the image export.
 local PNG_ENABLED = (luaConfig["EnablePngConversion"] == true
                      or luaConfig["EnablePngConversion"] == "true")
 local SR_ONLY = luaConfig["RouterCloudUploadMode"] == "sr-only"
 
-if exportFolder ~= nil then
-  mkdir_p(exportFolder)
-else
+if exportFolder == nil then
   error("OrthancSeriesExportFolder is not defined in LuaScriptsVariables")
+end
+
+-- R-01 (R1-5801): refuse an instance with a malformed Study, Series or SOP Instance UID before Orthanc
+-- stores it. Runs for C-STORE, REST and every other way an instance arrives.
+-- Raising an error (not returning false) is deliberate: Orthanc 1.12.8 reports a filtered-out instance as
+-- success, while an error makes the sender see a failure (C-STORE 0xA700, REST 500). Nothing is stored.
+-- The export-time checks below stay as a second line of defence.
+function ReceivedInstanceFilter(dicom, origin, info)
+  if isValidUid(dicom.StudyInstanceUID) and isValidUid(dicom.SeriesInstanceUID) and isValidUid(dicom.SOPInstanceUID) then
+    return true
+  end
+  print("ReceivedInstanceFilter: rejected instance with an invalid Study/Series/SOP Instance UID from " .. tostring(origin and origin.RequestOrigin))
+  error("Invalid Study/Series/SOP Instance UID: digits and dots only, max 64 characters")
 end
 
 
@@ -122,7 +84,7 @@ local function notifyWebhook(eventName, payloadTable)
   local ok, err = HttpPost(
     WEBHOOK_URL,
     jsonPayload,
-    { ["Content-Type"] = "application/json" }
+    { ["Content-Type"] = "application/json", ["X-API-Key"] = WEBHOOK_KEY }
   )
   if ok then
     print(eventName .. ": Notification sent successfully.")
@@ -134,55 +96,6 @@ end
 -- Get current timestamp
 local function GetTimestamp()
   return os.date("%Y%m%d_%H%M%S")
-end
-
-----------------------------------------------------------------
--- Helper: derive a DICOM-style age string (e.g. "045Y", "011M", "010D")
--- from PatientBirthDate (0010,0030) when the file carries no PatientAge.
--- Both dates are DICOM DA strings (YYYYMMDD). refDate is the StudyDate, so the
--- age is stable if a study is re-pushed later; falls back to today if absent.
--- Returns "" when the DOB is missing/invalid/in the future or implausible, so the
--- backend can still fall back to the age parsed from the patient name.
-----------------------------------------------------------------
-local function parseDicomDate(s)
-  if type(s) ~= "string" then return nil end
-  local y, m, d = s:match("^(%d%d%d%d)(%d%d)(%d%d)$")
-  if not y then return nil end
-  y, m, d = tonumber(y), tonumber(m), tonumber(d)
-  if m < 1 or m > 12 or d < 1 or d > 31 then return nil end
-  return y, m, d
-end
-
-local function calcAgeFromDob(dob, refDate)
-  local by, bm, bd = parseDicomDate(dob)
-  if not by then return "" end
-  local ry, rm, rd = parseDicomDate(refDate)
-  if not ry then
-    ry, rm, rd = parseDicomDate(os.date("%Y%m%d"))
-  end
-  if not ry then return "" end
-  -- DOB after the reference date
-  if (by * 10000 + bm * 100 + bd) > (ry * 10000 + rm * 100 + rd) then return "" end
-
-  local years = ry - by
-  if rm < bm or (rm == bm and rd < bd) then years = years - 1 end
-  if years > 150 then return "" end
-  if years >= 2 then return string.format("%03dY", years) end
-
-  local months = (ry - by) * 12 + (rm - bm)
-  if rd < bd then months = months - 1 end
-  if months >= 1 then return string.format("%03dM", months) end
-
-  local t1 = os.time({ year = by, month = bm, day = bd, hour = 12 })
-  local t2 = os.time({ year = ry, month = rm, day = rd, hour = 12 })
-  if not t1 or not t2 then return "" end
-  return string.format("%03dD", math.floor((t2 - t1) / 86400 + 0.5))
-end
-
--- Use the age the modality sent; otherwise derive it from the DOB.
-local function resolveAge(tagAge, dob, studyDate)
-  if type(tagAge) == "string" and tagAge ~= "" then return tagAge end
-  return calcAgeFromDob(dob, studyDate)
 end
 
 ----------------------------------------------------------------
@@ -285,28 +198,6 @@ local function findReferencedSOPInstanceUID(node)
 end
 
 ----------------------------------------------------------------
--- SR document title code (0040,A043) and template id (0040,DB00).
--- Orthanc simplified tags expose sequences as arrays of tables.
-----------------------------------------------------------------
-local function getSRTitleCode(itags)
-  local seq = itags and itags.ConceptNameCodeSequence
-  local item = type(seq) == "table" and seq[1] or nil
-  if type(item) == "table" and item.CodeValue then
-    return tostring(item.CodeValue)
-  end
-  return ""
-end
-
-local function getSRTemplateId(itags)
-  local seq = itags and itags.ContentTemplateSequence
-  local item = type(seq) == "table" and seq[1] or nil
-  if type(item) == "table" and item.TemplateIdentifier then
-    return tostring(item.TemplateIdentifier)
-  end
-  return ""
-end
-
-----------------------------------------------------------------
 -- Helper: Extract modality referenced by an SR instance
 ----------------------------------------------------------------
 local function getReferencedModality(srInstanceId)
@@ -378,32 +269,21 @@ local function getReferencedModality(srInstanceId)
   return ""
 end
 
--- Create a quick ZIP containing a single DICOM instance (SR case)
+-- Create a ZIP containing a single DICOM instance (SR case), flat in the export folder
 local function CreateSingleSRZip(instanceId, exportFolder, timestamp)
   local tags = ParseJson(RestApiGet('/instances/' .. instanceId .. '/tags?simplify'))
-  local sop = tags.SOPInstanceUID or instanceId
-  local seriesUID = tags.SeriesInstanceUID or "UNKNOWN_SERIES"
-  local studyUID = tags.StudyInstanceUID or "UNKNOWN_STUDY"
+  local seriesUID = tags.SeriesInstanceUID or ""
+  local studyUID = tags.StudyInstanceUID or ""
+  local sopUID = tags.SOPInstanceUID or ""
 
-  local seriesFolder = join(exportFolder, seriesUID)
-  mkdir_p(seriesFolder)
+  if not isValidUid(seriesUID) or not isValidUid(studyUID) or not isValidUid(sopUID) then
+    print("[SR] Rejected instance " .. tostring(instanceId) .. ": invalid UID")
+    return nil
+  end
 
-  -- prefix SR_ to the exported file name
-  local filename = "SR_" .. sop .. ".dcm"
-  local dcmPath = join(seriesFolder, filename)
-
-  local dcmBytes = RestApiGet('/instances/' .. instanceId .. '/file')
-
-  local fh = assert(io.open(dcmPath, "wb"))
-  fh:write(dcmBytes)
-  fh:close()
-
-  local zipPath = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
-
-  local ok = zip_single_file(seriesFolder, filename, zipPath)
-  
-  if not ok then
-    print("[ZIP] ERROR: Failed to zip file: " .. filename)
+  local zipPath = join(exportFolder, seriesUID .. "_" .. timestamp .. ".zip")
+  if not createArchive({ instanceId }, zipPath) then
+    print("[ZIP] ERROR: Failed to archive SR instance " .. tostring(instanceId))
     return nil
   end
 
@@ -415,18 +295,9 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
   local iid = tostring(instanceId or "<nil>")
   print("OnStoredInstance triggered for InstanceID: " .. iid)
 
-  -- Orthanc already passes the simplified tags: avoid an extra REST round-trip
-  -- (this callback blocks the C-STORE response). Fall back to REST if absent.
-  local itags = tags
-  if type(itags) ~= "table" or itags.SeriesInstanceUID == nil then
-    itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
-  end
+  -- Load full tags to detect SR
+  local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
   if not itags then return end
-  -- SR handling reads sequence tags (title code / template id), which the
-  -- callback's tags may omit: re-fetch the full simplified tags for SR only.
-  if isStructuredReport(itags) and itags.ConceptNameCodeSequence == nil then
-    itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify')) or itags
-  end
 
   if isStructuredReport(itags) then
     print("SR instance detected. Immediate export trigger.")
@@ -438,7 +309,7 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
     if not SR_ONLY then
       zipPath, studyUID, seriesUID = CreateSingleSRZip(iid, exportFolder, timestamp)
       if not zipPath then return end
-      seriesFolder = join(exportFolder, seriesUID)
+      seriesFolder = exportFolder
       print("SR Export ZIP created: " .. tostring(zipPath))
     end
 
@@ -452,8 +323,6 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
     local payload = {
       event = "OnStoredInstance",
       stableSeries = {
-        event = "OnStoredInstance",
-        orthancInstanceId = iid,
         seriesId = seriesUID,
         studyId = studyUID,
         timestamp = timestamp,
@@ -476,19 +345,13 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
         anatomy = "",
         referringPhysician = itags.ReferringPhysicianName or "",
         reportingDoctor = "",
-        patientAge = resolveAge(itags.PatientAge, itags.PatientBirthDate, itags.StudyDate),
+        patientAge = itags.PatientAge or "",
         studyUUID = studyUID or "",
         numberOfSeries = "",
         numberOfImages = "1",
         ascensionNumber = itags.AccessionNumber or "",
         institutionName = itags.InstitutionName or "",
         institutionAddress = "",
-        -- Hints let the backend normalize the SR's own Modality="SR" to its
-        -- originating modality using series description, SOP class and SR codes.
-        seriesDescription = itags.SeriesDescription or "",
-        sopClassUids = itags.SOPClassUID or "",
-        srTitleCode = getSRTitleCode(itags),
-        srTemplateId = getSRTemplateId(itags),
       }
     }
 
@@ -501,6 +364,11 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
   local seriesId = itags.SeriesInstanceUID or ""
   if seriesId == "" then
     print("OnStoredInstance: SeriesInstanceUID not found in tags. Skipping.")
+    return
+  end
+  -- Second layer behind ReceivedInstanceFilter: never send an unvalidated UID to the router (R1-5801).
+  if not isValidUid(seriesId) or not isValidUid(itags.StudyInstanceUID) then
+    print("OnStoredInstance: rejected invalid Study/Series Instance UID for instance " .. iid)
     return
   end
   seenSeries = seenSeries or {}
@@ -531,12 +399,11 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
       studyDate = itags.StudyDate or "",
       studyNumber = itags.StudyID or "",
       studyDescription = itags.StudyDescription or "",
-      seriesDescription = itags.SeriesDescription or "",
       modality = modality,
       anatomy = "",
       referringPhysician = itags.ReferringPhysicianName or "",
       reportingDoctor = "",
-      patientAge = resolveAge(itags.PatientAge, itags.PatientBirthDate, itags.StudyDate),
+      patientAge = itags.PatientAge or "",
       studyUUID = studyUID or "",
       numberOfSeries = "",
       numberOfImages = "1",
@@ -554,116 +421,44 @@ function OnStoredInstance(instanceId, tags, metadata, origin)
 end
 
 ----------------------------------------------------------------
--- Create a single ZIP that contains DICOM (.dcm) for all series,
--- and PNGs for Ultrasound (US) only when EnablePngConversion is true.
--- Flat archive: no subfolders inside the ZIP.
-----------------------------------------------------------------
-local function CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
-  local function toInstanceId(item)
-    if type(item) == "string" then
-      return item
-    elseif type(item) == "table" then
-      return item.ID or item.Id or item.id or item["ID"] or item["Id"] or item["id"]
-    end
+-- Zip every non-SR instance of the series (SR is exported separately). Ultrasound PNGs are not
+-- exported here. Ris-pacs ingestion (R1-5973) renders them and must ship with or before this
+-- change, or Ultrasound print images and the PNDT form lose their images. The recipient itself
+-- does not need them (confirmed by Suraj).
+local function CreateSeriesZip(seriesId, exportFolder, seriesUID, timestamp, isUltrasound)
+  local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify'))
+  if type(instances) ~= "table" or #instances == 0 then
+    print("[ZIP] No instances found for series " .. tostring(seriesId))
     return nil
   end
 
-  -- Workspace where we place raw DICOMs and (optionally) PNGs before zipping
-  local work = join(seriesFolder, "flat_" .. timestamp)
-  mkdir_p(work)
-
-  -- List all instances in the series
-  local instances = ParseJson(RestApiGet('/series/' .. seriesId .. '/instances?simplify'))
-  if type(instances) ~= "table" or #instances == 0 then
-    print("[FLAT-ZIP] No instances found (or unexpected response) for series " .. tostring(seriesId))
-    return nil, 0, 0
-  end
-
-  local totalPngs, totalDcMs = 0, 0
-  local priority = 0
-
+  local ids = {}
   for _, item in ipairs(instances) do
-    local iid = toInstanceId(item)
-    if not iid then
-      print("[FLAT-ZIP] WARN: Could not resolve instance ID from element: " .. DumpJson(item, true))
-    else
-      -- Read tags to get SOPInstanceUID and number of frames
+    local iid = (type(item) == "string") and item
+                or (type(item) == "table" and (item.ID or item.Id or item.id))
+    if iid then
       local itags = ParseJson(RestApiGet('/instances/' .. iid .. '/tags?simplify'))
-      local sop   = itags.SOPInstanceUID or iid
-      local nframes = tonumber(itags.NumberOfFrames or "1") or 1
-
-      local instanceIsSR = isStructuredReport(itags)
-      if instanceIsSR then
-        print("[FLAT-ZIP] Skipping SR instance (exported separately)")
+      if isStructuredReport(itags) then
+        print("[ZIP] Skipping SR instance (exported separately)")
       else
-        -- 1) Always write the original DICOM
-        local dcmBytes = RestApiGet('/instances/' .. iid .. '/file')
-        do
-          local out = join(work, sop .. ".dcm")
-          local fh = assert(io.open(out, "wb"))
-          fh:write(dcmBytes)
-          fh:close()
-          totalDcMs = totalDcMs + 1
-        end
-
-        -- Keep US series priority even when PNG conversion is disabled.
-        if isUltrasound and (not instanceIsSR) then
-          priority = 1
-        end
-        if PNG_ENABLED and isUltrasound and (not instanceIsSR) then
-          if nframes > 1 then
-            for f = 0, nframes - 1 do
-              local png = RestApiGet('/instances/' .. iid .. '/frames/' .. f .. '/rendered?accept=png')
-              if png ~= nil then
-                local out = join(work, string.format("%s_frame%04d.png", sop, f))
-                local fh = assert(io.open(out, "wb"))
-                fh:write(png)
-                fh:close()
-                totalPngs = totalPngs + 1
-              end
-            end
-          else
-            local png = RestApiGet('/instances/' .. iid .. '/rendered?accept=png')
-            if png ~= nil then
-              local out = join(work, sop .. ".png")
-              local fh = assert(io.open(out, "wb"))
-              fh:write(png)
-              fh:close()
-              totalPngs = totalPngs + 1
-            end
-          end
-        end
+        ids[#ids + 1] = iid
       end
     end
   end
 
-  if totalDcMs == 0 then
-    print("[FLAT-ZIP] No DICOMs exported for series " .. tostring(seriesId))
-  end
-  if not PNG_ENABLED then
-    print("[FLAT-ZIP] PNG rendering disabled (EnablePngConversion is not true).")
-  elseif not isUltrasound then
-    print("[FLAT-ZIP] Skipped PNG rendering (Modality is not US).")
-  elseif totalPngs == 0 then
-    print("[FLAT-ZIP] No PNGs rendered (US modality but zero frames/images?).")
-  end
-  -- Final ZIP path (flat)
-  local flatZip = join(seriesFolder, seriesUID .. "_" .. timestamp .. ".zip")
-
-  -- Zip the *contents* of the workspace so entries are top-level
-  local zOk = zip_dir_contents(work, flatZip)
-  if not zOk then
-    print("[FLAT-ZIP] ERROR: Failed to create ZIP at " .. flatZip)
-    remove_tree(work) -- still try to clean
-    return nil, totalDcMs, totalPngs
+  if #ids == 0 then
+    print("[ZIP] No DICOMs to export for series " .. tostring(seriesId))
+    return nil
   end
 
-  -- Clean up workspace
-  remove_tree(work)
+  local zipPath = join(exportFolder, seriesUID .. "_" .. timestamp .. ".zip")
+  if not createArchive(ids, zipPath) then
+    print("[ZIP] ERROR: Failed to create ZIP at " .. zipPath)
+    return nil
+  end
 
-  print(("Created FLAT ZIP with %d DICOM(s) and %d PNG(s): %s")
-        :format(totalDcMs, totalPngs, flatZip))
-  return flatZip, totalDcMs, totalPngs, priority
+  print(("Created ZIP with %d DICOM(s): %s"):format(#ids, zipPath))
+  return zipPath, #ids, 0, isUltrasound and 1 or 0
 end
 
 
@@ -674,6 +469,11 @@ function OnStableSeries(seriesId, tags)
   local accession = shared.AccessionNumber or ""
   local studyUID  = shared.StudyInstanceUID or ""
   local seriesUID = shared.SeriesInstanceUID or ""
+
+  if not isValidUid(seriesUID) or not isValidUid(studyUID) then
+    print("OnStableSeries: rejected invalid Study/Series Instance UID for series " .. tostring(seriesId))
+    return
+  end
 
   -- Determine if this series is Ultrasound
   -- Prefer Series-level Modality; fall back to per-instance check if missing.
@@ -722,13 +522,15 @@ function OnStableSeries(seriesId, tags)
   local flatZipPath, seriesFolder
   local priority = 0
   if not SR_ONLY then
-    seriesFolder = join(exportFolder, seriesUID)
-    mkdir_p(seriesFolder)
+    seriesFolder = exportFolder
+    if PNG_ENABLED and isUltrasound then
+      print("WARN: EnablePngConversion is set, but the no-shell export cannot add PNGs to the ZIP (R1-5973).")
+    end
 
-    -- Make one flat ZIP containing DICOMs and optional US PNGs.
+    -- One ZIP of the series DICOMs; priority 1 for US, 0 otherwise
     local dcmCount, pngCount
     flatZipPath, dcmCount, pngCount, priority =
-      CreateFlatZipWithDcmAndPng(seriesId, seriesFolder, seriesUID, timestamp, isUltrasound)
+      CreateSeriesZip(seriesId, exportFolder, seriesUID, timestamp, isUltrasound)
 
     if flatZipPath == nil then
       print("No files were archived for series: " .. tostring(seriesId))
@@ -789,16 +591,11 @@ function OnStableSeries(seriesId, tags)
   worklist.studyDate = shared.StudyDate or studyTags.StudyDate or nil
   worklist.studyNumber = shared.StudyID or studyTags.StudyID or ""
   worklist.studyDescription = shared.StudyDescription or studyTags.StudyDescription or ""
-  worklist.seriesDescription = shared.SeriesDescription or "" -- Helps identify OT dose-report screenshots.
   worklist.modality = modality or ""
   worklist.anatomy = "" -- not typically present in tags; leave blank
   worklist.referringPhysician = shared.ReferringPhysicianName or studyTags.ReferringPhysician or ""
   worklist.reportingDoctor = "" -- not available; leave blank
-  worklist.patientAge = resolveAge(
-    shared.PatientAge or studyTags.PatientAge,
-    shared.PatientBirthDate or studyTags.PatientBirthDate,
-    shared.StudyDate or studyTags.StudyDate
-  )
+  worklist.patientAge = shared.PatientAge or studyTags.PatientAge or ""
   worklist.studyUUID = studyUID or ""
   worklist.numberOfSeries = numberOfSeries
   worklist.numberOfImages = numberOfImages

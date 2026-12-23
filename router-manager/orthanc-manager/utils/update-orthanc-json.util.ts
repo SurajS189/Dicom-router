@@ -26,6 +26,9 @@ export function applyOrthancSecuritySettings(parsed: any): void {
 
     parsed.AuthenticationEnabled = true;
     parsed.RegisteredUsers = { [username]: password };
+    // R-04 (R1-5812): the Lua script sends this as X-API-Key to /orthanc-handler on the manager API.
+    // Same per-router secret as the REST login, so there is no extra key to provision or store.
+    parsed.LuaScriptsVariables = { ...(parsed.LuaScriptsVariables ?? {}), RouterWebhookKey: password };
     parsed.RemoteAccessAllowed = false;
 
     parsed.DicomCheckCalledAet = true;
@@ -60,6 +63,9 @@ export async function updateOrthancJson(srcPath: string, destPath: string): Prom
     parsed.LuaScriptsVariables.RouterCloudUploadMode = ENVIRONMENT.DICOM_CLOUD_UPLOAD_MODE;
     parsed.LuaScriptsVariables.OrthancSeriesExportFolder = ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH;
     parsed.LuaScriptsVariables.EnablePngConversion = ENVIRONMENT.ENABLE_PNG_CONVERSION === true;
+    // The Lua script no longer creates folders (no shell), so the router creates the export folder.
+    if (!ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH) throw new Error('Missing ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH');
+    await fs.mkdir(ENVIRONMENT.ORTHANC_EXPORT_FOLDER_PATH, { recursive: true });
 
     parsed.DicomAet = ENVIRONMENT.DICOM_AETITLE;
     parsed.DicomPort = ENVIRONMENT.DICOM_PORT;

@@ -148,6 +148,7 @@ export class PersistentQueue<T> {
 
             // Mark as done
             if (item.id) await this.markDone(item.id);
+            if (item.id) await this.scrubStoredPayload(item.id, item.payload);
         } catch (error: any) {
             const attempt = (item.retryCount ?? 0) + 1;
             loggerService.error(`[${this.queueName}] Processing failed on attempt ${attempt}/${this.maxAttempts}: ${error.message}`);
@@ -179,6 +180,32 @@ export class PersistentQueue<T> {
             }
 
             loggerService.error(`[${this.queueName}] Item ${item.id} exhausted ${this.maxAttempts} attempts; it stays status=0 and will NOT be replayed (initialize() skips retry_count >= ${this.maxAttempts})`);
+        }
+    }
+
+    /**
+     * What stays stored once an item has succeeded (R-10, R1-5804). Finished rows (status 1) are never read
+     * again (only status 0 rows are replayed), so by default nothing is kept: payloads hold patient data
+     * (names in HL7/FHIR messages, orders, reports). Not called for items that run out of attempts:
+     * those keep their payload so they can still be retried.
+     */
+    // eslint-disable-next-line no-unused-vars
+    protected async scrubAfterDone(_payload: T): Promise<T | null> {
+        return null;
+    }
+
+    /**
+     * Writes the scrubbed payload back to the row. Never throws: a failed scrub is logged and the row is left as it was,
+     * so it cannot make handle() run a second time.
+     */
+    private async scrubStoredPayload(id: string, payload: T) {
+        try {
+            const scrubbed = await this.scrubAfterDone(payload);
+            await runWithRetry(async() => {
+                await knex('tb_message_queue').where({ id }).update({ payload: safeStringify(scrubbed) });
+            });
+        } catch (error) {
+            loggerService.error(`[${this.queueName}] Could not scrub patient data from item ${id}: ${error}`);
         }
     }
 

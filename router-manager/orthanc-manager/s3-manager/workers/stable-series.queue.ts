@@ -14,6 +14,8 @@ import { normalizePatientAge } from '../../../utilities/normalize-age';
 import { formatPatientName } from '../../../utilities/format-patient-name';
 import { worklistMapRepository } from '../../../db-manager/repository';
 import { ENVIRONMENT } from '../../../configuration-manager';
+import { maskPhi } from '../../../utilities/phi-mask';
+import { unwrapResponseBody } from '../../../api-manager/unwrap-response';
 
 /**
  * Maps incoming order/worklist data into a ServiceRequestModel
@@ -80,7 +82,7 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
     async handle(payload: OrthancPayload) {
         const { stableSeries, worklist } = payload;
 
-        loggerService.info(`Processing seriesId: ${stableSeries?.seriesId} for patient: ${worklist?.patientName} with studyInstanceUID: ${worklist?.studyUUID} and acsensionNumber: ${worklist?.ascensionNumber}`);
+        loggerService.info(`Processing seriesId: ${stableSeries?.seriesId} for patient: ${maskPhi(worklist?.patientID)} with studyInstanceUID: ${worklist?.studyUUID} and acsensionNumber: ${worklist?.ascensionNumber}`);
 
         try {
             // Normalize worklist
@@ -102,32 +104,31 @@ export class OrthancStableSeriesQueueClass extends PersistentQueue<OrthancPayloa
 
             if (innovxcareId) {
                 stableSeries.studyId = innovxcareId;
-                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
+                loggerService.info(`Already existing worklist, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${maskPhi(worklist?.patientID)}`);
             } else {
-                loggerService.info(`Creating worklist entry via WorklistClient.create() for seriesId=${stableSeries?.seriesId} and patient=${worklist?.patientName}`);
+                loggerService.info(`Creating worklist entry via WorklistClient.create() for seriesId=${stableSeries?.seriesId} and patient=${maskPhi(worklist?.patientID)}`);
                 const response = await WorklistService.createAndStoreServiceRequest(worklistData);
-                const { study } = response?.data || {};
-                innovxcareId = study?.id;
+                innovxcareId = unwrapResponseBody(response)?.study?.id;
 
-                if (innovxcareId && stableSeries) {
-                    worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
-                    stableSeries.studyId = innovxcareId;
-                    loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${worklist?.patientName}`);
-                } else {
-                    loggerService.warn('WorklistClient.create() returned no id. stableSeries.studyId not set.');
+                // No study id = the images can't be linked to an order. Fail the event before any upload.
+                if (!innovxcareId) {
+                    throw new Error(`Backend returned no study id for seriesId=${stableSeries?.seriesId}; image push not attempted.`);
                 }
+                worklist?.studyUUID && (await worklistMapRepository.insertOrUpdate(innovxcareId, worklist.studyUUID));
+                stableSeries.studyId = innovxcareId;
+                loggerService.info(`Worklist created, innovxcareId=${innovxcareId} assigned to stableSeries.studyId for patient=${maskPhi(worklist?.patientID)}`);
             }
 
             // Push images only if imagePush is not explicitly false
             if (stableSeries?.imagePush !== false) {
                 await imagePushHandler(stableSeries, worklist);
             } else {
-                loggerService.info(`Image push skipped for seriesId ${stableSeries?.seriesId} for patient: ${worklist?.patientName} as imagePush is set to false.`);
+                loggerService.info(`Image push skipped for seriesId ${stableSeries?.seriesId} for patient: ${maskPhi(worklist?.patientID)} as imagePush is set to false.`);
             }
 
-            loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully for patient ${worklist?.patientName}.`);
+            loggerService.info(`Processed seriesId ${stableSeries?.seriesId} successfully for patient ${maskPhi(worklist?.patientID)}.`);
         } catch (error) {
-            loggerService.error(`Failed processing seriesId ${payload?.stableSeries?.seriesId} for patient ${payload?.worklist?.patientName}: ${inspect(error)}`);
+            loggerService.error(`Failed processing seriesId ${payload?.stableSeries?.seriesId} for patient ${maskPhi(payload?.worklist?.patientID)}: ${inspect(error)}`);
             throw error; // VERY IMPORTANT — lets parent increment retry
         }
     }

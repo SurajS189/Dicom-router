@@ -15,6 +15,11 @@ import { createFhirResourceValidator } from '../../utils/validator/fhir-resource
 
 const { STATUS_CODE } = CONSTANT;
 
+const validatePatient = createFhirResourceValidator({
+    resourceType: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
+    label: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
+});
+
 /**
  * Receives patient data and add data to patient list database.
  *
@@ -24,6 +29,12 @@ const { STATUS_CODE } = CONSTANT;
 export async function createPatient(data: Patient) {
     try {
         loggerService.info('FHIR R4: createPatient called.');
+        // R-05 (R1-5812): refuse a malformed Patient before it is accepted and queued.
+        const validation = validatePatient(data);
+        if (!validation.isValid) {
+            loggerService.warn(`FHIR R4: createPatient refused: ${validation.message}`);
+            return { statusCode: STATUS_CODE.BAD_REQUEST, data: { error: validation.message } };
+        }
         const payload: FHIRQueuePayload = {
             resourceType: CONSTANT.FHIR.RESOURCE_TYPE.PATIENT,
             resourceData: data,

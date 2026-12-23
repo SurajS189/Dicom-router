@@ -13,7 +13,7 @@ import { inspect } from 'util';
 
 const app = express();
 // R-05 (R1-5812): every /fhir route requires X-API-Key. Guarded here, not in the route file, to avoid a module cycle.
-const requireManagerApiKey = apiKeyAuth(() => ENVIRONMENT.MANAGER_API_KEY_HASH);
+const requireManagerApiKey = apiKeyAuth(() => [ENVIRONMENT.MANAGER_API_KEY_HASH, ENVIRONMENT.MANAGER_API_KEY_HASH_PREVIOUS]);
 const PORT: number = ENVIRONMENT.FHIR_PORT ?? CONSTANT.FHIR.PORT;
 
 export async function startFHIRServer(): Promise<void> {
@@ -28,7 +28,7 @@ export async function startFHIRServer(): Promise<void> {
     });
     /* Route for FHIR: every /fhir route (Patient, Encounter, DiagnosticReport, ServiceRequest, Bundle) needs the key */
     if (!ENVIRONMENT.MANAGER_API_KEY_HASH) {
-        loggerService.warn('MANAGER_API_KEY_HASH is not set: FHIR API-key enforcement is temporarily disabled for legacy callers.');
+        loggerService.warn('MANAGER_API_KEY_HASH is not set: every FHIR request is refused (401) until a key is configured.');
     }
     app.use('/fhir', requireManagerApiKey);
     app.use('/fhir', commonFhirRoutes);
